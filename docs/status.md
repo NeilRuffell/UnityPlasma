@@ -23,3 +23,5 @@ Direct protocol backend built at 3004caf; KWin rejected the interface declaratio
 Direct window backend and task gate passed at 02f600c without libPlasma/libtaskmanager. Independent Dash/KService/KIO candidate next; no installed changes.
 
 Standalone Dash and native KIO fixture launch passed at b12f537, 134 apps, exact private launch environment, task/restart regression passed. Independent desktop background candidate next. Real systemd launch and physical input still pending.
+
+Independent desktop background gate passed at e7209fe; full-output geometry, stacking, capture continuity and task/Dash/reload regressions. Standalone global menu initial import/rendering candidate next. No physical deployment.

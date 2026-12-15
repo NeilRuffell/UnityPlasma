@@ -54,4 +54,4 @@ First standalone gate at 05ae444 compiled, ldd no Plasma libs, runtime readiness
 Standalone edge surfaces passed at 5e8c568; next bash qualify-standalone-reload.sh, actual maximized fixture persists across shell-free gap. No installed changes. See standalone-architecture.md.
 ## Next concrete task
 
-Standalone Dash/application fixture launch passed at b12f537. Run `bash qualify-standalone-desktop.sh` to qualify independent desktop backgrounds, stacking and restart persistence. Then native service/session integration, indicators, direct standalone login and rollback. HUD last. See [standalone architecture](standalone-architecture.md).
+Independent desktop backgrounds passed at e7209fe. Run `bash qualify-standalone-menu.sh` for initial direct global menu import, labels, fixture action and update regression. Popup/input and indicator work then native service/session integration, standalone direct login and live-update rollback. HUD last.

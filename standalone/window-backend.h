@@ -27,7 +27,7 @@ private:
         WindowBackend *owner=nullptr;
         org_kde_plasma_window *proxy=nullptr;
         int key=0;
-        QString uuid,title,appId,icon;
+        QString uuid,title,appId,icon,menuService,menuPath;
         QRect geometry;
         uint32_t state=0,pid=0;
         bool initial=false,unmapped=false,transient=false;

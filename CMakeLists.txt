@@ -65,11 +65,12 @@ if(UNITY_STANDALONE_TEST)
     add_executable(unityqt-shell-probe standalone/shell-probe.cpp
         standalone/window-backend.cpp standalone/window-backend.h
         standalone/application-catalog.cpp standalone/application-catalog.h
+        standalone/menu-backend.cpp standalone/menu-backend.h
         "${protocol_header}" "${protocol_code}")
     set_target_properties(unityqt-shell-probe PROPERTIES AUTOMOC ON)
     target_include_directories(unityqt-shell-probe PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
     target_link_libraries(unityqt-shell-probe PRIVATE PkgConfig::WAYLAND_CLIENT KF6::Service KF6::KIOGui)
-    target_link_libraries(unityqt-shell-probe PRIVATE Qt6::Quick Qt6::Widgets LayerShellQt::Interface)
+    target_link_libraries(unityqt-shell-probe PRIVATE Qt6::Quick Qt6::Widgets Qt6::DBus LayerShellQt::Interface)
     add_executable(unityqt-window-fixture standalone/window-fixture.cpp)
     target_link_libraries(unityqt-window-fixture PRIVATE Qt6::Widgets)
 endif()

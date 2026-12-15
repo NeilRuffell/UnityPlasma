@@ -19,6 +19,8 @@
 #include <QQmlContext>
 #include "window-backend.h"
 #include "application-catalog.h"
+#include "menu-backend.h"
+#include <QSet>
 #include <QQmlEngine>
 #include <LayerShellQt/Window>
 #include <memory>
@@ -63,6 +65,12 @@ int main(int argc, char **argv)
     const bool appGate=qEnvironmentVariable("UNITYQT_APP_GATE")=="1";
     std::unique_ptr<ApplicationCatalog> applications;
     if (appGate) applications=std::make_unique<ApplicationCatalog>();
+    const bool menuGate=qEnvironmentVariable("UNITYQT_MENU_GATE")=="1";
+    std::unique_ptr<MenuBackend> menus;
+    if (menuGate) {
+        if (!backend) return 14;
+        menus=std::make_unique<MenuBackend>(backend.get());
+    }
     std::vector<std::unique_ptr<QQuickView>> dashes;
     std::vector<Surface> surfaces;
     std::vector<Surface> desktops;
@@ -159,6 +167,7 @@ int main(int argc, char **argv)
                              : QSize(64,screen->geometry().height()-24));
             if (live) view->rootContext()->setContextProperty("unityWindowBackend",backend.get());
             view->rootContext()->setContextProperty("unityDashWindow",dashWindow);
+            view->rootContext()->setContextProperty("unityMenuBackend",menus.get());
             view->setSource(QUrl::fromLocalFile(top ? panel.filePath(live ? "StandalonePanel.qml" : "PanelSurface.qml")
                                                    : launcher.filePath(live ? "StandaloneLauncher.qml" : "LauncherSurface.qml")));
             if (view->status() != QQuickView::Ready || !view->rootObject()) {
@@ -186,11 +195,56 @@ int main(int argc, char **argv)
     QString lastTaskCommand, lastDashCommand;
     int dashCommandNumber=0;
     int commandNumber=0;
+    QSet<QString> capturedMenus;
     QTimer timer;
     QObject::connect(&timer,&QTimer::timeout,&app,[&]{
         if (QFileInfo::exists(evidence.filePath("stop"))) {
             app.quit();
             return;
+        }
+        if (captured && menuGate && QFileInfo::exists(evidence.filePath("menu-fixture-pid.txt"))) {
+            const auto model=menus->evidence();
+            QFile pidFile(evidence.filePath("menu-fixture-pid.txt"));
+            if (!pidFile.open(QIODevice::ReadOnly)) {app.exit(14);return;}
+            const uint fixturePid=pidFile.readAll().trimmed().toUInt();
+            const QString caption=model.value("caption").toString();
+            QString phase;
+            QStringList expected;
+            if (model.value("pid").toUInt()==fixturePid && fixturePid>0) {
+                if (caption=="UnityPlasma Menu Fixture A") {phase="A";expected={"ProbeFile","ProbeEdit"};}
+                if (caption=="UnityPlasma Menu Fixture B") {phase="B";expected={"ProbeFile","ProbeView"};}
+                if (caption=="UnityPlasma Menu Fixture C") {phase="C";expected={"ProbeFile","ProbeTools"};}
+            }
+            const bool closed=QFileInfo::exists(evidence.filePath("menu-closed"));
+            if (closed && model.value("pid").toUInt()!=fixturePid && model.value("menus").toList().isEmpty()) phase="closed";
+            QJsonArray panels;
+            QQuickView *target=nullptr;
+            for (const auto &s:surfaces) {
+                if (s.kind!="panel") continue;
+                QVariant value;
+                if (!QMetaObject::invokeMethod(s.view->rootObject(),"menuEvidence",Q_RETURN_ARG(QVariant,value))) {app.exit(14);return;}
+                auto row=QJsonDocument::fromJson(value.toString().toUtf8()).object();
+                row.insert("screen",s.screen->name());
+                panels.append(row);
+                QStringList labels;
+                for (const auto &l:row.value("labels").toArray()) labels.append(l.toString());
+                if (!expected.isEmpty() && labels==expected && row.value("visible").toBool()) target=s.view.get();
+            }
+            QJsonObject record=QJsonObject::fromVariantMap(model);
+            record.insert("panels",panels);
+            qInfo().noquote()<<"UNITYQT_MENU_STATE"<<QJsonDocument(record).toJson(QJsonDocument::Compact);
+            bool noLabels=true;
+            for (const auto &v:panels) if (!v.toObject().value("labels").toArray().isEmpty()) noLabels=false;
+            if (!phase.isEmpty() && !capturedMenus.contains(phase) && (target || (phase=="closed" && noLabels))) {
+                if (target) {
+                    const auto img=target->grabWindow();
+                    if (img.isNull() || !img.save(evidence.filePath("menu-"+phase+".png"))) {app.exit(14);return;}
+                }
+                if (phase=="A") record.insert("dispatched",menus->fixtureClick(fixturePid));
+                QSaveFile out(evidence.filePath("menu-"+phase+".json"));
+                if (!out.open(QIODevice::WriteOnly) || out.write(QJsonDocument(record).toJson())<0 || !out.commit()) {app.exit(14);return;}
+                capturedMenus.insert(phase);
+            }
         }
         if (captured && appGate) {
             QFile cmd(evidence.filePath("dash-command.txt"));
@@ -330,6 +384,6 @@ int main(int argc, char **argv)
         if (!marker(evidence.filePath("ready"))) app.exit(6);
     });
     timer.start(500);
-    QTimer::singleShot(appGate ? 100000 : 60000,&app,[&]{qCritical()<<"UNITYQT_PROBE_TIMEOUT";app.exit(8);});
+    QTimer::singleShot(menuGate ? 150000 : appGate ? 100000 : 60000,&app,[&]{qCritical()<<"UNITYQT_PROBE_TIMEOUT";app.exit(8);});
     return app.exec();
 }

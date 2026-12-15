@@ -9,11 +9,11 @@ socket="$WAYLAND_DISPLAY"
 export QT_QPA_PLATFORM=wayland
 dir="$UNITYQT_EVIDENCE"
 root="$(cd "$(dirname "$0")/.." && pwd)"
-pid= fixture=
+pid= fixture= menu_pid=
 finish() {
     rc=$?
     trap - EXIT
-    for p in "$pid" "$fixture"; do
+    for p in "$pid" "$fixture" "$menu_pid"; do
         [[ -z "$p" ]] || { kill "$p" 2>/dev/null || true; wait "$p" 2>/dev/null || true; }
     done
     printf '%s\n' "$rc" > "$dir/child-status.tmp"
@@ -196,6 +196,24 @@ fi
 if [[ "${UNITYQT_DESKTOP_GATE:-}" == 1 ]]; then
     python3 "$root/tools/check-standalone-desktop.py" "$dir" > "$dir/desktop-check.log" 2>&1
     cmp "$XDG_CONFIG_HOME/unityqt-desktop.ini" "$dir/desktop-settings.ini"
+fi
+if [[ "${UNITYQT_MENU_GATE:-}" == 1 ]]; then
+    # A new real Qt native exporter on the same verified disposable bus.
+    QT_QPA_PLATFORMTHEME=kde "$root/build/standalone/menu-probe" > "$dir/menu-probe.log" 2>&1 &
+    menu_pid=$!
+    printf '%s\n' "$menu_pid" > "$dir/after/menu-fixture-pid.tmp"
+    mv "$dir/after/menu-fixture-pid.tmp" "$dir/after/menu-fixture-pid.txt"
+    wait "$menu_pid"
+    menu_pid=
+    touch "$dir/after/menu-closed"
+    for ((i=0;i<8;i++)); do
+        [[ ! -s "$dir/after/menu-closed.json" ]] || break
+        kill -0 "$pid"
+        sleep 1
+    done
+    awk '$6 ~ /^\/usr\/.*\.so/ {print $6}' "/proc/$pid/maps" | sort -u > "$dir/after/menu-runtime-library-paths.txt"
+    ! grep -Ei '/lib(plasma|KF6Plasma|taskmanager)' "$dir/after/menu-runtime-library-paths.txt"
+    python3 "$root/tools/check-standalone-menu.py" "$dir" > "$dir/menu-check.log" 2>&1
 fi
 stop_shell "$dir/after"
 kill -0 "$fixture"

@@ -30,3 +30,5 @@
 [Direct protocol pass and independent Dash candidate](standalone-architecture.md).
 
 [Standalone Dash pass and desktop background candidate](standalone-architecture.md).
+
+[Independent desktop pass and direct global menu candidate](standalone-architecture.md).

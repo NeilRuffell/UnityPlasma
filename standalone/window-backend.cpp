@@ -142,7 +142,11 @@ void WindowBackend::addWindow(const char *uuid)
         l.pid_changed=[](void *p,W*,uint32_t v){auto *r=static_cast<Row*>(p);r->pid=v;r->owner->changed();};
         l.virtual_desktop_entered=[](void*,W*,const char*){};
         l.virtual_desktop_left=[](void*,W*,const char*){};
-        l.application_menu=[](void*,W*,const char*,const char*){};
+        l.application_menu=[](void *p,W*,const char *service,const char *path){
+            auto *r=static_cast<Row*>(p);
+            r->menuService=QString::fromUtf8(service);r->menuPath=QString::fromUtf8(path);
+            r->owner->changed();
+        };
         return l;
     }();
     org_kde_plasma_window_add_listener(row->proxy,&listener,row.get());
@@ -159,6 +163,7 @@ QVariantList WindowBackend::entries() const
             {"key",key},{"uuid",r->uuid},{"caption",r->title},{"appId",r->appId},
             {"icon",r->icon.isEmpty()?QStringLiteral("application-x-executable"):r->icon},
             {"geometry",r->geometry},{"pid",r->pid},{"pin",QString()},
+            {"menuService",r->menuService},{"menuPath",r->menuPath},
             {"active",bool(r->state&active)},{"minimized",bool(r->state&minimized)},
             {"maximized",bool(r->state&maximized)},{"closable",bool(r->state&closeable)},
             {"minimizable",bool(r->state&minimizable)},{"maximizable",bool(r->state&maximizable)}

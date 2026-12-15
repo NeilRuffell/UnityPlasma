@@ -29,6 +29,7 @@ if [[ "${UNITYQT_RELOAD_GATE:-}" == 1 ]]; then
     child="$root/tools/standalone-reload-child.sh"
     limit=130
 fi
+if [[ "${UNITYQT_MENU_GATE:-}" == 1 ]]; then limit=180; fi
 kwin_wayland --width 1366 --height 768 --scale 1.5 --output-count 2 \
     "$child" > "$UNITYQT_EVIDENCE/kwin.log" 2>&1 &
 pid=$!

@@ -25,6 +25,33 @@ PanelSurface {
 
     readonly property var activeRow: localWindows.find(e=>e.active && !e.minimized) || null
     titleText: activeRow ? activeRow.caption : "Ubuntu Desktop"
+    readonly property var nativeMenus: unityMenuBackend && activeRow &&
+        unityMenuBackend.windowKey===activeRow.key ? unityMenuBackend.menus : []
+    menuVisible: nativeMenus.length>0
+    Row {
+        parent: surface.menuSlot
+        height: parent.height
+        spacing: 12
+        Repeater {
+            id: menuLabels
+            model: surface.nativeMenus
+            delegate: Text {
+                required property var modelData
+                anchors.verticalCenter: parent.verticalCenter
+                text: modelData.label.replace(/_/g,"")
+                color: modelData.enabled ? "#dfdbd2" : "#807d78"
+                font: Application.font
+            }
+        }
+    }
+    function menuEvidence() {
+        const labels=[]
+        for (let i=0;i<menuLabels.count;i++) {
+            const item=menuLabels.itemAt(i)
+            if (item) labels.push(item.text)
+        }
+        return JSON.stringify({labels:labels,visible:surface.menuVisible,title:surface.titleText})
+    }
     controlsAvailable: !!activeRow && activeRow.maximized
     canClose: !!activeRow && activeRow.closable
     canMinimize: !!activeRow && activeRow.minimizable

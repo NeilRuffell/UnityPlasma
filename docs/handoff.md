@@ -61,3 +61,5 @@ Direct protocol build passed at 3004caf; KWin denied interface. Correct trailing
 Direct standalone task gate passed at 02f600c. Next bash qualify-standalone-dash.sh. Independent Dash and native KService/KIO candidate; launch fixture only; no physical deployment.
 
 Standalone Dash gate passed at b12f537; next bash qualify-standalone-desktop.sh. Independent background layer, disposable wallpaper config, preserve current installed session. No host preference changes.
+
+Independent desktop background gate passed at e7209fe. Next bash qualify-standalone-menu.sh; direct KWin menu address and QtDBus import/rendering/fixture action, no applet. Popup/input remain outstanding. No installed changes.
