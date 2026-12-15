@@ -1,0 +1,33 @@
+    Timer {
+        interval: 200
+        repeat: true
+        running: true
+        property int phase: 0
+        property bool pending: false
+        onTriggered: {
+            if (pending || phase >= 4 || !surface.allTilesReady) return
+            var fixture = tracker.entries.find(e => e.caption === "UnityPlasma Launcher Fixture")
+            var name = ""
+            if (phase === 0 && fixture && fixture.active && !fixture.minimized && !fixture.pin) name = "task-running"
+            if (phase === 1 && fixture && fixture.minimized && !fixture.active) name = "task-minimized"
+            if (phase === 2 && fixture && fixture.active && !fixture.minimized) name = "task-reactivated"
+            if (phase === 3 && !fixture) name = "task-closed"
+            if (!name) return
+            pending=true
+            var step=phase
+            var key=fixture ? fixture.key : -1
+            var started=surface.grabToImage(function(result) {
+                var path=decodeURIComponent(Qt.resolvedUrl(name+".png").toString().replace(/^file:\/\//,""))
+                var ok=result.saveToFile(path)
+                console.info("UNITY_TASK_STATE",name,ok)
+                if (ok) {
+                    phase++
+                    var current=tracker.entries.find(e => e.key===key && e.caption==="UnityPlasma Launcher Fixture")
+                    if (current && ((step===0 && current.active && !current.minimized) || (step===1 && current.minimized)))
+                        surface.requestTask(key)
+                }
+                pending=false
+            })
+            if (!started) pending=false
+        }
+    }

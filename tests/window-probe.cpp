@@ -32,6 +32,14 @@ int main(int argc, char **argv) {
     QGuiApplication app(argc,argv);
     app.setDesktopFileName("org.unityplasma.windowprobe");
     FixtureWindow window;
+    if (app.arguments().contains("--launcher")) {
+        window.setTitle("UnityPlasma Launcher Fixture");
+        window.resize(480,320);
+        window.show();
+        window.requestActivate();
+        QTimer::singleShot(16000,&app,[&]{window.close();app.quit();});
+        return app.exec();
+    }
     if (app.arguments().contains("--controls")) {
         window.setTitle("UnityPlasma Control Fixture");
         window.resize(480,320);

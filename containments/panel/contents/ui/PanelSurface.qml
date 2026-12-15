@@ -27,7 +27,7 @@ Item {
     property bool forceControls: false // diagnostic only; false in installed containment
     readonly property bool controlsVisible: controlsAvailable && (panelHover.hovered || forceControls)
     readonly property bool controlsReady: controlsLoader.status === Loader.Ready
-        && controlsLoader.item.artworkReady
+        && controlsLoader.item !== null && controlsLoader.item.artworkReady
     signal controlRequested(string action)
     function requestControl(action) {
         if (!controlsVisible || !controlsReady) return

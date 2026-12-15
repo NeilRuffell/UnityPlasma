@@ -91,10 +91,12 @@ int main(int argc,char **argv) {
         for(int y=0;y<icon.height()&&!visible;++y) for(int x=0;x<icon.width();++x)
             if(icon.pixelColor(x,y).alpha()>32){visible=true;break;}
         if(!visible) {qCritical()<<"Empty fixture icon"<<e.id;return 5;}
-        const bool colored=e.neutral||!e.running;
+        // Generate both states for each application pin, retaining old fixture name.
+        for (bool running : {false,true}) {
+        const bool colored=e.neutral||!running;
         const QColor bg=colored?white:averageColor(icon);
         const QColor bgTint=colored?multiply(launcher,.7):white;
-        const double intensity=(e.system||e.running)?.9:0;
+        const double intensity=(e.system||running)?.9:0;
         QColor edgeTint=mix(white,bg,intensity);
         if(colored) {
             const QColor m=mix(launcher,white,e.system?.2:.16);
@@ -113,8 +115,20 @@ int main(int argc,char **argv) {
         p.drawImage(8,8,shine);
         p.end();
         const QString id=QString::fromLatin1(e.id);
-        if(!tile.save(dir.filePath("tile-"+id+".png"))||!icon.save(dir.filePath("icon-"+id+".png"))) return 6;
-        qInfo()<<id<<"background"<<bg.name()<<"intensity"<<intensity<<"icon"<<icon.size();
+        const QString state=running?"-running":"-stopped";
+        if(!tile.save(dir.filePath("tile-"+id+state+".png"))) return 6;
+        if(running==e.running && (!tile.save(dir.filePath("tile-"+id+".png"))||!icon.save(dir.filePath("icon-"+id+".png")))) return 6;
+        qInfo()<<id<<state<<"background"<<bg.name()<<"intensity"<<intensity<<"icon"<<icon.size();
+        }
     }
+    // Neutral running shell for arbitrary live tasks; icon is provided by TaskManager.
+    QImage shell(124,124,QImage::Format_ARGB32_Premultiplied);
+    shell.fill(Qt::transparent);
+    QPainter p(&shell);
+    p.drawImage(0,0,modulate(shadow,Qt::black,.6));
+    p.drawImage(8,8,modulate(back,multiply(launcher,.7),.9));
+    p.drawImage(8,8,modulate(edge,mix(launcher,white,.2),1));
+    p.end();
+    if (!shell.save(dir.filePath("tile-live-shell.png"))) return 6;
     return 0;
 }

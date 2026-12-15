@@ -4,5 +4,14 @@ import org.kde.plasma.core as PlasmaCore
 
 ContainmentItem {
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
-    LauncherSurface { anchors.fill: parent }
+    LauncherTaskTracker { id: tracker }
+    LauncherSurface {
+        id: surface
+        anchors.fill: parent
+        liveMode: true
+        entries: tracker.entries
+        onTaskRequested: key => tracker.activateOrMinimize(key)
+    }
+    // Launcher qualification hook
+    // Task qualification hook
 }

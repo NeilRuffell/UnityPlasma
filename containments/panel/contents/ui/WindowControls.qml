@@ -18,10 +18,9 @@ Row {
         readonly property string suffix: !allowed ? "_unfocused" :
             mouse.pressed ? "_focused_pressed" : mouse.containsMouse ? "_focused_prelight" : ""
         readonly property bool ready: artwork.status === Image.Ready
-        // Initial 18x18 slot follows the original 16+2 fallback geometry.
-        // Actual theme intrinsic dimensions will be checked from evidence.
-        width: 18
-        height: 18
+        // All twelve pinned Ambiance SVGs have a 19x19 intrinsic extent.
+        width: 19
+        height: 19
         Image {
             id: artwork
             anchors.fill: parent

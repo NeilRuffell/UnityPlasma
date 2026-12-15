@@ -55,8 +55,7 @@ if [[ -n "${UNITY_LAUNCHER_PACKAGE:-}" ]]; then
     python3 - "$UNITY_LAUNCHER_STAGE/contents/ui/main.qml" <<'PYLAUNCH'
 import pathlib,sys
 p=pathlib.Path(sys.argv[1])
-s=p.read_text().replace("LauncherSurface { anchors.fill: parent }", """LauncherSurface { id: surface; anchors.fill: parent }
-    Timer {
+s=p.read_text().replace("    // Launcher qualification hook", """    Timer {
         interval: 1500; running: true; repeat: true
         onTriggered: {
             if (surface.width < 60 || surface.width > 68 || surface.height < 400 || !surface.dashReady || !surface.allTilesReady) return
@@ -69,6 +68,10 @@ s=p.read_text().replace("LauncherSurface { anchors.fill: parent }", """LauncherS
         }
     }""")
 if "UNITY_LAUNCHER_CAPTURE" not in s: raise SystemExit("Launcher hook missing")
+import os
+if os.environ.get("UNITY_TASK_PROBE"):
+    s=s.replace("    // Task qualification hook",pathlib.Path("tests/task-hook.qml.txt").read_text())
+    if "UNITY_TASK_STATE" not in s: raise SystemExit("Task hook missing")
 p.write_text(s)
 PYLAUNCH
 fi

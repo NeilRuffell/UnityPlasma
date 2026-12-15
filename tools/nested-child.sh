@@ -112,11 +112,37 @@ if [[ -n "${UNITY_CONTROL_PROBE:-}" ]]; then
     wait "$fixture_pid"
     grep -q 'fixture close event' "$UNITY_EVIDENCE/control-probe.log"
 fi
+if [[ -n "${UNITY_TASK_PROBE:-}" ]]; then
+    [[ -x "$UNITY_TASK_PROBE" && -n "${UNITY_LAUNCHER_STAGE:-}" ]]
+    "$UNITY_TASK_PROBE" --launcher > "$UNITY_EVIDENCE/task-probe.log" 2>&1 &
+    fixture_pid=$!
+    trap 'kill "$fixture_pid" "$shell_pid" 2>/dev/null || true; wait "$fixture_pid" "$shell_pid" 2>/dev/null || true' EXIT
+    for ((i=0;i<25;i++)); do
+        if [[ -s "$UNITY_LAUNCHER_STAGE/contents/ui/task-closed.png" ]]; then break; fi
+        kill -0 "$shell_pid"
+        sleep 1
+    done
+    failed=0
+    for state in task-running task-minimized task-reactivated task-closed; do
+        if [[ -s "$UNITY_LAUNCHER_STAGE/contents/ui/$state.png" ]]; then
+            cp "$UNITY_LAUNCHER_STAGE/contents/ui/$state.png" "$UNITY_EVIDENCE/$state.png"
+            grep -q "UNITY_TASK_STATE $state true" "$UNITY_EVIDENCE/plasmashell.log" || failed=1
+        else
+            failed=1
+        fi
+    done
+    [[ "$failed" == 0 ]]
+    wait "$fixture_pid"
+    grep -q 'fixture close event' "$UNITY_EVIDENCE/task-probe.log"
+fi
 # Save only the private test configuration, not the operator's host config.
 if [[ -f "$XDG_CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc" ]]; then
     awk '
         /^\[/ { keep = ($0 ~ /^\[Containments\]\[[0-9]+\]$/); section=$0; next }
         keep && /^plugin=org.unityplasma.panel$/ { print section; print; }
     ' "$XDG_CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc" > "$UNITY_EVIDENCE/nested-panel-config.txt"
+fi
+if grep -E 'org\.unityplasma\.(panel|launcher)/.*(TypeError|ReferenceError|Binding loop)' "$UNITY_EVIDENCE/plasmashell.log"; then
+    exit 1
 fi
 touch "$UNITY_EVIDENCE/nested-pass"
