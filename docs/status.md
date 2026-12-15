@@ -23,7 +23,7 @@ Environment observed: Kubuntu 26.10, Plasma/KWin 6.7.5, Qt 6.11.2 in earlier evi
 | Interactive preview | Startup capture and geometry pass | Physical interaction acceptance; matched original VM images |
 | Historical appearance inventory | Ten packages authenticated; original wallpaper candidate rendered and compared | Original VM matching; optional pinned-font resolution failed; no icon theme integration |
 | Performance | Not measured | Matched stock Plasma comparison |
-| Production session | Independent nested shell passed; same-account candidate pending | Nested shell-only restart passed at 11262ad; first namespace gate failed stock byte comparison; recovered diff matches native floating migration, explicit migrated-profile gate pending, AirClassic coexistence, physical login and live update rollback outstanding |
+| Production session | Independent nested shell passed; same-account candidate pending | Nested shell-only restart passed at 11262ad; migrated-profile first-exit isolation and reload passed at 55a767a; final shutdown segfault (139), final config/app env assertions not reached, AirClassic coexistence, physical login and live update rollback outstanding |
 | HUD | Not started | Last phase |
 
 ## Architecture and important decisions

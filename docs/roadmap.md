@@ -12,4 +12,4 @@ The detailed gates below are retained; the operator-approved implementation orde
 
 ## Next concrete task
 
-Recovered namespace diff matches KDE's floating-panel migration. Retry `bash qualify-config-namespace.sh` with explicit opposing floating settings in the disposable stock profile. Keep both bytewise assertions and verify separate Unity settings, application environment and fail-fast cleanup. See [same-account evidence](same-account-session.md). Then qualify native login routing and update rollback, physical outputs, native-styled indicators. HUD last.
+Migrated-profile first-exit isolation and reload passed at 55a767a; restarted shell crashed on final shutdown. Recover final disposable config and scoped crash stack with `python3 tools/recover-config-namespace.py config-namespace-WSZ2sUdc` (no nested run). Diagnose before enabling same-account registration. See [same-account evidence](same-account-session.md). Then native login routing/live update rollback, physical displays and native-styled indicators. HUD last.

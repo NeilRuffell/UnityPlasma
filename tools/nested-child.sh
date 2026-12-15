@@ -447,9 +447,20 @@ if [[ "${UNITY_RELOAD_GATE:-}" == 1 ]]; then
 fi
 if [[ "${UNITY_NAMESPACE_GATE:-}" == 1 ]]; then
     kill -TERM "$shell_pid"
-    wait "$shell_pid"
-    python3 tools/check-config-namespace.py > "$UNITY_EVIDENCE/namespace/check.log"
-    printf '0\n' > "$UNITY_EVIDENCE/namespace/exit-status.txt"
+    shutdown_rc=0
+    wait "$shell_pid" || shutdown_rc=$?
+    printf '%s\n' "$shutdown_rc" > "$UNITY_EVIDENCE/namespace/shutdown-exit-status.txt"
+    # Capture/check the final configuration independently of process exit.
+    # A crash must remain a gate failure even when all settings survived.
+    config_rc=0
+    python3 tools/check-config-namespace.py > "$UNITY_EVIDENCE/namespace/check.log" 2>&1 || config_rc=$?
+    printf '%s\n' "$config_rc" > "$UNITY_EVIDENCE/namespace/config-check-exit-status.txt"
+    if [[ "$shutdown_rc" != 0 ]]; then
+        printf '%s\n' "$shutdown_rc" > "$UNITY_EVIDENCE/namespace/exit-status.txt"
+        exit "$shutdown_rc"
+    fi
+    printf '%s\n' "$config_rc" > "$UNITY_EVIDENCE/namespace/exit-status.txt"
+    [[ "$config_rc" == 0 ]]
 fi
 # Save only the private test configuration, not the operator's host config.
 if [[ -f "$XDG_CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc" ]]; then

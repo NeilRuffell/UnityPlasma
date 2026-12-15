@@ -37,3 +37,5 @@ Nested reload passed at 11262ad. Next `bash qualify-config-namespace.sh` (no ins
 First namespace gate failed; diagnostic recovery (no new nested windows): `python3 tools/recover-config-namespace.py config-namespace-EkaTwJ4T`. See same-account-session.md.
 
 Diagnostic recovered; retry `bash qualify-config-namespace.sh` with a migrated stock profile containing explicit opposing floating values. See same-account-session.md.
+
+Latest namespace gate: first-exit isolation/reload pass, second shutdown crash. Recover diagnostics with `python3 tools/recover-config-namespace.py config-namespace-WSZ2sUdc`; no new nested windows.
