@@ -56,6 +56,7 @@ def main():
     op = sys.argv[1]
     require(op in ("install", "remove") and len(sys.argv) == (3 if op == "install" else 2),
             "Invalid operation")
+    require(op != "install", "Dedicated-account registration retired; see docs/same-account-session.md")
     require_logged_out()
     present = owned()
     if op == "remove":

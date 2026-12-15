@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+printf '%s\n' "The dedicated-account installer is retired. Same-account session integration is under qualification; see docs/same-account-session.md." >&2
+exit 2
 cd "$(dirname "$0")"
 [[ "$(id -u)" != 0 ]] || { echo "Run as your normal development user, not root." >&2; exit 1; }
 [[ $# == 0 ]] || { echo "Usage: bash install-session.sh" >&2; exit 2; }

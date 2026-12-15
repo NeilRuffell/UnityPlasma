@@ -436,6 +436,9 @@ for plugin in ("org.unityplasma.panel","org.unityplasma.launcher"):
 PY
     printf '0\n' > "$UNITY_EVIDENCE/login-shell-config-exit-status.txt"
 fi
+if [[ "${UNITY_RELOAD_GATE:-}" == 1 ]]; then
+    source tools/nested-reload.sh
+fi
 # Save only the private test configuration, not the operator's host config.
 if [[ -f "$XDG_CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc" ]]; then
     awk '

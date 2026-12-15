@@ -23,7 +23,7 @@ Environment observed: Kubuntu 26.10, Plasma/KWin 6.7.5, Qt 6.11.2 in earlier evi
 | Interactive preview | Startup capture and geometry pass | Physical interaction acceptance; matched original VM images |
 | Historical appearance inventory | Ten packages authenticated; original wallpaper candidate rendered and compared | Original VM matching; optional pinned-font resolution failed; no icon theme integration |
 | Performance | Not measured | Matched stock Plasma comparison |
-| Production session | Experimental installer candidate | Independent shell layout, config and two-output gate passed at ed99acd7; experimental registration candidate, physical login pending |
+| Production session | Independent nested shell passed; same-account candidate pending | Dedicated-account registration retired; shared panel-view config, AirClassic coexistence, native login and shell-only update qualification outstanding |
 | HUD | Not started | Last phase |
 
 ## Architecture and important decisions

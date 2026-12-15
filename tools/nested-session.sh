@@ -21,7 +21,9 @@ if [[ -n "${UNITY_PREVIEW:-}" ]]; then
     echo "Preview did not reach readiness" >&2
     exit 1
 fi
-for ((i=0;i<65;i++)); do
+limit=65
+if [[ "${UNITY_RELOAD_GATE:-}" == 1 ]]; then limit=140; fi
+for ((i=0;i<limit;i++)); do
     [[ ! -f "$UNITY_EVIDENCE/nested-pass" ]] || exit 0
     kill -0 "$kwin_pid" || break
     sleep 1

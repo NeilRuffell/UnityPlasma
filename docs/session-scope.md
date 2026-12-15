@@ -11,3 +11,5 @@ KDE Plasma 6.7.5 source: libplasma src/plasma/packagestructure/shell/shellpackag
 Latest preview evidence unityplasma-preview-n2wORAgG.zip at fb5ee6d: 62 entries CRC clean, SHA256 696b37b088f4f8b76c70042e8b2cba4cf61555725fe46aee71b41b78dff08135, outer/native/wallpaper/geometry/capture exit 0, native font policy true, installed Ubuntu and Ubuntu Mono detected. Desktop metadata 2049x1152; compositor 1366x768 scale 1.5, top dock 24 and left dock 64. Oxygen retained. No physical interaction or matched VM qualification.
 
 Alternate shell gate passed at ed99acd7; see experimental-install.md for scoped experimental registration and physical test procedure. The earlier candidate-gate restrictions describe nested qualification, not the separately authorized experimental installer.
+
+**Operator correction:** dedicated test account rejected. Direct login with existing user, in-session shell-only updates; see same-account-session.md. Supersedes earlier dedicated-account proposal.

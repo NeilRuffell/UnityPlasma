@@ -4,6 +4,7 @@ cd "$(dirname "$0")"
 mkdir -p evidence build
 prefix=outputs
 if [[ "${UNITY_LOGIN_SHELL_GATE:-}" == 1 ]]; then prefix=login-shell; fi
+if [[ "${UNITY_RELOAD_GATE:-}" == 1 ]]; then prefix=reload; fi
 dir="$(mktemp -d "$PWD/evidence/$prefix-XXXXXXXX")"
 archive="$HOME/unityplasma-${dir##*/}.zip"
 finish() {

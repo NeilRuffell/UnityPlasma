@@ -1,4 +1,6 @@
-# Experimental installation — dedicated test account
+# Experimental installation — retired dedicated-account candidate
+
+**Historical record only. Do not run the installation instructions below.** Operator rejected a separate account; install registration is disabled pending the [same-account session](same-account-session.md). Legacy uninstall is retained.
 
 The alternate shell gate passed on ed99acd7f3f6c23cfadcb702399176dadeb1816b, archive unityplasma-login-shell-Zp8lZm3r.zip (1306246 bytes, 374 entries, CRC clean, SHA256 3d516b883a5ae8b394406bebe3359c6cedd1869b3e73b0855b81c535167258a9). Outer/native/audit/config exit 0. 64 PNGs fully decoded. Read-only audit screen 0 panel 3 launcher 20; screen 1 panel 21 launcher 23. Independent saved appletsrc contains two Unity panels and launchers and no stock appletsrc in disposable config. KWin WL-0/WL-1 1366x768 logical at scale 1.5, docks top 24/left 64, frames 2049x36/96x1116; fixture on WL-0 only, screen filtering passed; QWindow DPR 1.5, QScreen 2. No new custom QML errors in log; existing portal and plugin warnings. Host stock Exec uses /usr/lib/x86_64-linux-gnu/libexec/plasma-dbus-run-session-if-needed /usr/bin/startplasma-wayland; ShellPackage override empty, existing user service drop-in 90-airclassic.conf. Never modify that override or existing desktop project's files.
 

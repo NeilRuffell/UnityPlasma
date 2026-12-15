@@ -12,4 +12,4 @@ The detailed gates below are retained; the operator-approved implementation orde
 
 ## Next concrete task
 
-Independent alternate shell gate passed at ed99acd7. Install experimental session for dedicated test account, then qualify physical login and multi-monitor operation, logout and recovery. See [experimental installation](experimental-install.md). Next application-styled indicators; HUD last.
+Operator requires same-account direct login and in-session shell-only updates, not a separate test user or running a conversion script in Plasma. Run `bash qualify-reload.sh` to verify the nested reload mechanism, then qualify same-account configuration isolation and scoped native login/update/rollback. See [same-account requirements](same-account-session.md). Physical multi-monitor and native-styled indicator menus next; HUD last.

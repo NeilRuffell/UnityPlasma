@@ -33,3 +33,5 @@ Unity source package 7.4.5+16.04.20190312-0ubuntu1, https://archive.ubuntu.com/u
 [First alternate shell result and audit correction](login-shell-first-results.md).
 
 [Alternate shell success and experimental installation](experimental-install.md).
+
+[Same-account direct login and reload qualification](same-account-session.md): `bash qualify-reload.sh` (candidate, not yet host-tested).
