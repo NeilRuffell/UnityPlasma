@@ -43,6 +43,11 @@ int main(int argc,char **argv) {
     window.activateWindow();
     qInfo().noquote()<<"UNITY_MENU_BUS"<<QDBusConnection::sessionBus().baseService();
     qInfo()<<"menu fixture shown; native"<<bar->isNativeMenuBar();
+    if (app.arguments().contains("--preview")) {
+        window.setWindowTitle("UnityPlasma Preview Test");
+        static_cast<QLabel *>(window.centralWidget())->setText("Test the global menu, window controls and launcher.\nClose this window when finished.");
+        return app.exec();
+    }
     QTimer::singleShot(5000,&app,[&]{
         window.setWindowTitle("UnityPlasma Menu Fixture B");
         edit->setTitle("ProbeView");

@@ -3,7 +3,7 @@ set -euo pipefail
 : "${UNITY_EVIDENCE:?}" "${UNITY_STAGE:?}" "${UNITY_HOST_BUS+x}"
 [[ -n "${DBUS_SESSION_BUS_ADDRESS:-}" && "$DBUS_SESSION_BUS_ADDRESS" != "$UNITY_HOST_BUS" ]]
 export QT_QPA_PLATFORM=wayland
-if [[ -n "${UNITY_PIN_PROBE:-}" || -n "${UNITY_DASH_PROBE:-}" ]]; then
+if [[ -n "${UNITY_PIN_PROBE:-}" || -n "${UNITY_DASH_PROBE:-}" || -n "${UNITY_PREVIEW_PROBE:-}" ]]; then
     # Desktop entry and executable wrapper exist only in the private XDG tree.
     # Explicit environment prevents the fixture from connecting to host Wayland
     # even if the launcher delegates execution to a service.
@@ -16,15 +16,19 @@ wrapper=data/"unity-pin-probe"
 env={k:os.environ[k] for k in ("WAYLAND_DISPLAY","XDG_RUNTIME_DIR","DBUS_SESSION_BUS_ADDRESS","XDG_CONFIG_HOME","XDG_DATA_HOME","XDG_CACHE_HOME","XDG_STATE_HOME")}
 if env["DBUS_SESSION_BUS_ADDRESS"]==os.environ["UNITY_HOST_BUS"]: raise SystemExit("Host bus")
 args=["env","QT_QPA_PLATFORM=wayland"]+[k+"="+v for k,v in env.items()]
+preview=bool(os.environ.get("UNITY_PREVIEW_PROBE"))
 dash=bool(os.environ.get("UNITY_DASH_PROBE"))
-args += [os.environ["UNITY_DASH_PROBE" if dash else "UNITY_PIN_PROBE"],"--dash" if dash else "--pin"]
-log=pathlib.Path(os.environ["UNITY_EVIDENCE"])/("dash-probe.log" if dash else "pin-probe.log")
+if preview:
+    args += ["QT_QPA_PLATFORMTHEME=kde",os.environ["UNITY_PREVIEW_PROBE"],"--preview"]
+else:
+    args += [os.environ["UNITY_DASH_PROBE" if dash else "UNITY_PIN_PROBE"],"--dash" if dash else "--pin"]
+log=pathlib.Path(os.environ["UNITY_EVIDENCE"])/("preview-probe.log" if preview else "dash-probe.log" if dash else "pin-probe.log")
 wrapper.write_text("#!/bin/sh\nexec "+shlex.join(args)+" >> "+shlex.quote(str(log))+" 2>&1\n")
 wrapper.chmod(0o700)
 # Desktop Exec quoting differs from shell quoting; escape the absolute path.
 command='"'+str(wrapper).replace("\\","\\\\").replace('"','\\"').replace("%","%%")+'"'
-(apps/"org.unityplasma.windowprobe.desktop").write_text(
-    "[Desktop Entry]\nType=Application\nName="+("UnityPlasma Dash Fixture" if dash else "UnityPlasma Pin Fixture")+
+(apps/("org.unityplasma.menuprobe.desktop" if preview else "org.unityplasma.windowprobe.desktop")).write_text(
+    "[Desktop Entry]\nType=Application\nName="+("UnityPlasma Preview Test" if preview else "UnityPlasma Dash Fixture" if dash else "UnityPlasma Pin Fixture")+
     "\nIcon=utilities-terminal\nCategories=Utility;\nStartupNotify=false\nExec="+command+"\n")
 PY
     kbuildsycoca6 --noincremental > "$UNITY_EVIDENCE/pin-sycoca.log" 2>&1
@@ -78,7 +82,7 @@ p.floating = false;
 if (p.type !== "org.unityplasma.panel") throw new Error("Unexpected panel type: " + p.type);
 print("UNITY_PANEL " + p.id + " " + p.type + " " + p.height + " " + p.location);
 ' > "$UNITY_EVIDENCE/layout.log" 2>&1
-if [[ -n "${UNITY_INDICATOR_PROBE:-}" || -n "${UNITY_DASH_PROBE:-}" ]]; then
+if [[ -n "${UNITY_INDICATOR_PROBE:-}" || -n "${UNITY_DASH_PROBE:-}" || -n "${UNITY_PREVIEW:-}" ]]; then
     gdbus call --session --dest org.kde.plasmashell --object-path /PlasmaShell --method org.kde.PlasmaShell.evaluateScript '
 var list=panels(); var p=null;
 for(var i=0;i<list.length;++i) if(list[i].type==="org.unityplasma.panel") p=list[i];
@@ -88,7 +92,7 @@ if(!tray) throw new Error("Stock system tray unavailable");
 print("UNITY_TRAY_ADDED "+tray.id);
 ' > "$UNITY_EVIDENCE/indicator-layout.log" 2>&1
 fi
-if [[ -n "${UNITY_MENU_PROBE:-}" || -n "${UNITY_DASH_PROBE:-}" ]]; then
+if [[ -n "${UNITY_MENU_PROBE:-}" || -n "${UNITY_DASH_PROBE:-}" || -n "${UNITY_PREVIEW:-}" ]]; then
     gdbus call --session --dest org.kde.plasmashell --object-path /PlasmaShell --method org.kde.PlasmaShell.evaluateScript '
 var panelsList = panels();
 var p = null;
@@ -140,6 +144,18 @@ if [[ -n "${UNITY_LAUNCHER_STAGE:-}" ]]; then
     done
     [[ -s "$UNITY_EVIDENCE/native-launcher.png" ]]
     grep -q 'UNITY_LAUNCHER_CAPTURE true' "$UNITY_EVIDENCE/plasmashell.log"
+fi
+if [[ -n "${UNITY_PREVIEW:-}" ]]; then
+    # Initial disposable app has no watchdog or scripted interaction.
+    # The private desktop entry also allows reopening it from the Dash.
+    [[ -x "${UNITY_PREVIEW_PROBE:?}" ]]
+    "$XDG_DATA_HOME/unity-pin-probe" &
+    fixture_pid=$!
+    trap 'kill "$fixture_pid" "$shell_pid" 2>/dev/null || true; wait "$fixture_pid" "$shell_pid" 2>/dev/null || true' EXIT
+    touch "$UNITY_EVIDENCE/preview-ready"
+    # Keep the desktop alive after the fixture closes.
+    wait "$shell_pid"
+    exit 0
 fi
 if [[ -n "${UNITY_WINDOW_PROBE:-}" ]]; then
     # This executable is built from our fixture source; the current Wayland
