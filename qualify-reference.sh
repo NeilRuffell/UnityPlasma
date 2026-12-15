@@ -56,13 +56,16 @@ env -u GTK_THEME -u GTK_PATH -u GTK_MODULES \
 bash build.sh > "$dir/build.log" 2>&1
 cp build/panel-package/contents/ui/generated/manifest.json "$dir/strip-manifest.json"
 result=0
-for pair in 1:24 1.25:30 1.5:36 1.75:42 2:48; do
+for mode in baseline aligned fractional-x fractional-qt fractional-44; do
+    mkdir -p "$dir/$mode"
+    for pair in 1:24 1.25:30 1.5:36 1.75:42 2:48; do
     scale="${pair%:*}"
     h="${pair#*:}"
     env -u QT_SCREEN_SCALE_FACTORS -u QT_DEVICE_PIXEL_RATIO \
-        QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_SCALE_FACTOR="$scale" \
+        UNITY_TYPOGRAPHY_MODE="$mode" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_SCALE_FACTOR="$scale" \
         QT_SCALE_FACTOR_ROUNDING_POLICY=PassThrough \
-        timeout 20 ./build/panel-probe "$dir/panel-$scale.png" "$dir/gtk-strip-$h.png" "$dir/diff-$scale.png" "$dir/gtk-title-$h.png" "$dir/title-diff-$scale.png" \
-        > "$dir/panel-$scale.log" 2>&1 || result=1
+        timeout 20 ./build/panel-probe "$dir/$mode/panel-$scale.png" "$dir/gtk-strip-$h.png" "$dir/$mode/diff-$scale.png" "$dir/gtk-title-$h.png" "$dir/$mode/title-diff-$scale.png" \
+        > "$dir/$mode/panel-$scale.log" 2>&1 || result=1
+    done
 done
 exit "$result"

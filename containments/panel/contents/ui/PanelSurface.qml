@@ -20,30 +20,50 @@ Item {
     // Ubuntu Bold 11 is the matched typography trial; original settings pending.
     property string titleText: "Ubuntu Desktop"
     property bool titleActive: true
-    Repeater {
-        model: [{dx:1,dy:0},{dx:-1,dy:0},{dx:0,dy:1},{dx:0,dy:-1}]
-        Text {
-            required property var modelData
-            x: titleLabel.x + modelData.dx
-            y: titleLabel.y + modelData.dy
-            text: titleLabel.text
-            font: titleLabel.font
-            renderType: Text.NativeRendering
-            color: "#333333"
+    // Diagnostic alternatives are selected only by the standalone probe.
+    // Keep the last measured rendering as default until a candidate qualifies.
+    property string typographyMode: "baseline"
+    readonly property bool alignedTitle: typographyMode !== "baseline"
+    readonly property bool largeFontTrial: typographyMode === "fractional-44"
+    readonly property real titleDpr: Math.max(1, root.Screen.devicePixelRatio)
+    readonly property real titleScaleX: largeFontTrial ? 1/3 :
+        (typographyMode === "fractional-x" || typographyMode === "fractional-qt" ? 44/45 : 1)
+    readonly property real titleScaleY: largeFontTrial ? 1/3 : 1
+    Item {
+        id: titleGroup
+        width: titleLabel.implicitWidth * root.titleScaleX
+        height: titleLabel.implicitHeight * root.titleScaleY
+        x: root.alignedTitle ? Math.round(6 * root.titleDpr) / root.titleDpr : 6
+        y: root.alignedTitle ?
+            Math.floor((root.height - Math.ceil(height)) * root.titleDpr / 2) / root.titleDpr :
+            Math.floor((root.height-height)/2)
+        Repeater {
+            model: [{dx:1,dy:0},{dx:-1,dy:0},{dx:0,dy:1},{dx:0,dy:-1}]
+            Text {
+                required property var modelData
+                x: modelData.dx
+                y: modelData.dy
+                text: titleLabel.text
+                font: titleLabel.font
+                renderType: titleLabel.renderType
+                color: "#333333"
+                transform: Scale { xScale: root.titleScaleX; yScale: root.titleScaleY }
+            }
         }
-    }
-    Text {
-        id: titleLabel
-        objectName: "titleLabel"
-        anchors.left: parent.left
-        anchors.leftMargin: 6
-        anchors.verticalCenter: parent.verticalCenter
-        text: root.titleText
-        font.family: "Ubuntu"
-        font.pointSize: 11
-        font.bold: true
-        renderType: Text.NativeRendering
-        color: root.titleActive ? "#dfdbd2" : "#807d78"
+        Text {
+            id: titleLabel
+            objectName: "titleLabel"
+            text: root.titleText
+            font.family: "Ubuntu"
+            // 11pt at 96 DPI = 44/3 logical px. Integer 44px/3
+            // trial avoids the 15px rounding of the standard Qt font.
+            font.pixelSize: root.largeFontTrial ? 44 : 15
+            font.bold: true
+            renderType: root.typographyMode === "fractional-qt" || root.largeFontTrial ?
+                Text.QtRendering : Text.NativeRendering
+            color: root.titleActive ? "#dfdbd2" : "#807d78"
+            transform: Scale { xScale: root.titleScaleX; yScale: root.titleScaleY }
+        }
     }
     Row {
         anchors.right: parent.right

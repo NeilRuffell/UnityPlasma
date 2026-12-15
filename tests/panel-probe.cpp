@@ -7,6 +7,7 @@
 #include <QtMath>
 #include <QFontInfo>
 #include <QRect>
+#include <QVariant>
 
 int main(int argc, char **argv) {
     QGuiApplication app(argc, argv);
@@ -19,6 +20,12 @@ int main(int argc, char **argv) {
     view.setResizeMode(QQuickView::SizeRootObjectToView);
     view.setSource(QUrl::fromLocalFile(QStringLiteral(PANEL_QML)));
     if (view.status() != QQuickView::Ready || !view.rootObject()) return 3;
+    const QString mode=qEnvironmentVariable("UNITY_TYPOGRAPHY_MODE", "baseline");
+    if (mode!="baseline" && mode!="aligned" && mode!="fractional-x" && mode!="fractional-qt" && mode!="fractional-44") {
+        qCritical()<<"Unknown typography mode"<<mode; return 2;
+    }
+    if (!view.rootObject()->setProperty("typographyMode",mode)) return 3;
+    qInfo()<<"typography mode"<<mode;
     view.resize(1366, 24);
     view.setTitle(QStringLiteral("UnityPlasma panel fixture (unqualified)"));
     view.show();
@@ -72,14 +79,17 @@ int main(int argc, char **argv) {
                 const QImage crop=image.copy(0,0,expected.width(),expected.height());
                 QImage diff(crop.size(), QImage::Format_RGB32);
                 QRect a,b;
-                qint64 sum=0, count=0;
+                qint64 sum=0, count=0, lumaSum=0, maskIntersection=0, maskUnion=0;
                 int maxError=0;
                 for(int y=0;y<crop.height();++y) {
                     for(int x=0;x<crop.width();++x) {
                         const QColor got=crop.pixelColor(x,y), ref=expected.pixelColor(x,y);
                         // A bright glyph mask ignores dark shadows and the <100 background.
-                        if(got.red()>120) a=a.united(QRect(x,y,1,1));
-                        if(ref.red()>120) b=b.united(QRect(x,y,1,1));
+                        const bool ga=got.red()>120, gb=ref.red()>120;
+                        if(ga) a=a.united(QRect(x,y,1,1));
+                        if(gb) b=b.united(QRect(x,y,1,1));
+                        maskIntersection+=ga && gb; maskUnion+=ga || gb;
+                        lumaSum+=qAbs(qGray(got.rgb())-qGray(ref.rgb()));
                         const int r=qAbs(got.red()-ref.red()),g=qAbs(got.green()-ref.green()),bl=qAbs(got.blue()-ref.blue());
                         sum+=r+g+bl; count+=3; maxError=qMax(maxError,qMax(r,qMax(g,bl)));
                         diff.setPixelColor(x,y,QColor(qMin(255,r*4),qMin(255,g*4),qMin(255,bl*4)));
@@ -92,6 +102,8 @@ int main(int argc, char **argv) {
                        <<"geometry"<<label->position()<<label->size();
                 qInfo()<<"title glyph bounds Qt"<<a<<"GTK"<<b<<"ROI mean error"<<double(sum)/count
                        <<"max"<<maxError<<"evidence valid"<<titleEvidence;
+                qInfo()<<"title luminance MAE"<<double(lumaSum)/(crop.width()*crop.height())
+                       <<"glyph mask IoU"<<(maskUnion?double(maskIntersection)/maskUnion:0.0);
                 // First typography baseline: record differences, no invented acceptance threshold.
             }
         }
