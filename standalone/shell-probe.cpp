@@ -102,6 +102,7 @@ int main(int argc, char **argv)
         trayModel=std::make_unique<TrayModel>(tray.get());
     }
     std::vector<std::unique_ptr<QQuickView>> dashes;
+    std::vector<std::unique_ptr<QQuickView>> menuPopups;
     std::vector<Surface> surfaces;
     std::vector<Surface> desktops;
     const bool desktopGate=qEnvironmentVariable("UNITYQT_DESKTOP_GATE")=="1";
@@ -171,6 +172,33 @@ int main(int argc, char **argv)
             dashWindow=dash.get();
             dashes.push_back(std::move(dash));
         }
+        QQuickItem *popupRoot=nullptr;
+        if (menuGate) {
+            auto popup=std::make_unique<QQuickView>();
+            popup->setScreen(screen);
+            popup->setFlags(Qt::FramelessWindowHint);
+            popup->setTitle("UnityQt menu dropdown "+screen->name());
+            popup->setResizeMode(QQuickView::SizeRootObjectToView);
+            auto *layer=L::get(popup.get());
+            layer->setScreen(screen);
+            layer->setScope(QStringLiteral("dialog"));
+            layer->setLayer(L::LayerOverlay);
+            layer->setAnchors(L::Anchors(L::AnchorTop|L::AnchorLeft));
+            layer->setExclusiveZone(-1);
+            layer->setKeyboardInteractivity(L::KeyboardInteractivityNone);
+            layer->setActivateOnShow(false);
+            popup->resize(240,28);
+            auto *positioner=new MenuPopupPositioner(popup.get());
+            popup->rootContext()->setContextProperty("unityMenuBackend",menus.get());
+            popup->rootContext()->setContextProperty("unityPopupPositioner",positioner);
+            popup->rootContext()->setContextProperty("unityPopupWindow",popup.get());
+            popup->setSource(QUrl::fromLocalFile(panel.filePath("StandaloneMenuPopup.qml")));
+            if (popup->status()!=QQuickView::Ready || !popup->rootObject()) {
+                qCritical()<<"UNITYQT_MENU_POPUP_QML_FAILED"<<popup->errors();return 14;
+            }
+            popupRoot=popup->rootObject();
+            menuPopups.push_back(std::move(popup));
+        }
         for (const bool top : {true, false}) {
             auto view = std::make_unique<QQuickView>();
             const QString kind = top ? "panel" : "launcher";
@@ -198,6 +226,7 @@ int main(int argc, char **argv)
             if (live) view->rootContext()->setContextProperty("unityWindowBackend",backend.get());
             view->rootContext()->setContextProperty("unityDashWindow",dashWindow);
             view->rootContext()->setContextProperty("unityMenuBackend",menus.get());
+            view->rootContext()->setContextProperty("unityMenuPopup",popupRoot);
             view->rootContext()->setContextProperty("unityTrayModel",trayModel.get());
             view->rootContext()->setContextProperty("unityTrayPrimary",screen==app.primaryScreen());
             view->setSource(QUrl::fromLocalFile(top ? panel.filePath(live ? "StandalonePanel.qml" : "PanelSurface.qml")
@@ -229,6 +258,8 @@ int main(int argc, char **argv)
     int commandNumber=0;
     QSet<QString> capturedMenus;
     const bool menuSignalGate=qEnvironmentVariable("UNITYQT_MENU_SIGNAL_GATE")=="1";
+    const bool menuPopupGate=qEnvironmentVariable("UNITYQT_MENU_POPUP_GATE")=="1";
+    bool popupRequested=false;
     bool traySeen=false,trayRemoved=false;
     const bool trayActionGate=qEnvironmentVariable("UNITYQT_TRAY_ACTION_GATE")=="1";
     const bool traySignalGate=qEnvironmentVariable("UNITYQT_TRAY_SIGNAL_GATE")=="1";
@@ -337,7 +368,38 @@ int main(int argc, char **argv)
                     const auto img=target->grabWindow();
                     if (img.isNull() || !img.save(evidence.filePath("menu-"+phase+".png"))) {app.exit(14);return;}
                 }
-                if (phase=="A") record.insert("dispatched",menus->fixtureClick(fixturePid));
+                if (phase=="A" && menuPopupGate) {
+                    QQuickView *popup=nullptr;
+                    for (const auto &p:menuPopups)
+                        if (target && p->screen()==target->screen()) popup=p.get();
+                    if (!popup || !target) {app.exit(14);return;}
+                    if (!popupRequested) {
+                        QVariant accepted;
+                        if (!QMetaObject::invokeMethod(target->rootObject(),"fixtureOpenMenu",
+                            Q_RETURN_ARG(QVariant,accepted),Q_ARG(QVariant,QVariant(fixturePid)))
+                            || !accepted.toBool()) {app.exit(14);return;}
+                        popupRequested=true;
+                        return;
+                    }
+                    if (!popup->isVisible() || !popup->isExposed()) return;
+                    QVariant value;
+                    if (!QMetaObject::invokeMethod(popup->rootObject(),"evidence",Q_RETURN_ARG(QVariant,value))) {app.exit(14);return;}
+                    auto proof=QJsonDocument::fromJson(value.toString().toUtf8()).object();
+                    proof.insert("screen",popup->screen()->name());
+                    proof.insert("dpr",popup->devicePixelRatio());
+                    auto img=popup->grabWindow();
+                    if (img.isNull() || !img.save(evidence.filePath("menu-dropdown.png"))) {app.exit(14);return;}
+                    QVariant disabled,accepted;
+                    const bool disabledInvoked=QMetaObject::invokeMethod(popup->rootObject(),"fixtureSelect",
+                        Q_RETURN_ARG(QVariant,disabled),Q_ARG(QVariant,QVariant(QStringLiteral("ProbeDisabled"))));
+                    const bool clicked=QMetaObject::invokeMethod(popup->rootObject(),"fixtureSelect",
+                        Q_RETURN_ARG(QVariant,accepted),Q_ARG(QVariant,QVariant(QStringLiteral("ProbeOpen"))))
+                        && accepted.toBool();
+                    proof.insert("disabledRejected",disabledInvoked && !disabled.toBool());
+                    proof.insert("dismissed",!popup->isVisible());
+                    record.insert("popup",proof);
+                    record.insert("dispatched",clicked);
+                } else if (phase=="A") record.insert("dispatched",menus->fixtureClick(fixturePid));
                 QSaveFile out(evidence.filePath("menu-"+phase+".json"));
                 if (!out.open(QIODevice::WriteOnly) || out.write(QJsonDocument(record).toJson())<0 || !out.commit()) {app.exit(14);return;}
                 capturedMenus.insert(phase);

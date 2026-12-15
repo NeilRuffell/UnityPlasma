@@ -43,6 +43,23 @@ if os.environ.get("UNITYQT_MENU_SIGNAL_GATE")=="1":
     assert data[:8]==b"\x89PNG\r\n\x1a\n" and struct.unpack(">II",data[16:24])==(2049,36)
     assert "menu fixture same-title rename" in log
     print("PASS: native layout signal and compatibility refresh of same-window, same-title rename")
+if os.environ.get("UNITYQT_MENU_POPUP_GATE")=="1":
+    proof=read("A")["popup"]
+    assert proof["disabledRejected"] and proof["dismissed"],proof
+    assert proof["screen"]==next(s["screen"] for s in read("A")["panels"] if s["visible"]),proof
+    rows=proof["rows"]
+    assert len(rows)==3,rows
+    assert rows[0]["label"]=="ProbeOpen" and rows[0]["enabled"] and not rows[0]["separator"],rows
+    assert rows[1]["separator"],rows
+    assert rows[2]["label"]=="ProbeDisabled" and not rows[2]["enabled"],rows
+    assert all(r["height"]>0 for r in rows),rows
+    assert "fixture file aboutToShow" in log and log.count("probe action invoked")==1,log
+    assert "UNEXPECTED disabled callback" not in log,log
+    data=(p/"after/menu-dropdown.png").read_bytes()
+    assert data[:8]==b"\x89PNG\r\n\x1a\n"
+    assert struct.unpack(">II",data[16:24])==(round(proof["width"]*proof["dpr"]),round(proof["height"]*proof["dpr"])),proof
+    assert "UNITYQT_MENU_POPUP_CLICK" in (p/"after/shell.log").read_text()
+    print("PASS: independent rendered dropdown, AboutToShow, enabled action, disabled rejection and dismissal")
 assert read("A")["dispatched"] and "probe action invoked" in log,log
 assert "menu fixture closed" in log
 r=read("closed")

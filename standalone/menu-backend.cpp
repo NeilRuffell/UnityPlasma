@@ -6,6 +6,9 @@
 #include <QDBusPendingCallWatcher>
 #include <QDBusVariant>
 #include <QDebug>
+#include <QQuickView>
+#include <QScreen>
+#include <LayerShellQt/Window>
 
 namespace {
 QVariantMap decode(const QDBusArgument &arg,int depth,int &budget)
@@ -31,6 +34,8 @@ QVariantMap decode(const QDBusArgument &arg,int depth,int &budget)
     return {{"id",id},{"label",props.value("label").toString()},
             {"visible",props.value("visible",true).toBool()},
             {"enabled",props.value("enabled",true).toBool()},
+            {"separator",props.value("type").toString()==QStringLiteral("separator")},
+            {"submenu",props.value("children-display").toString()==QStringLiteral("submenu") || !children.isEmpty()},
             {"children",children}};
 }
 QVariantMap leaf(const QVariantList &rows,const QString &label)
@@ -143,7 +148,7 @@ void MenuBackend::refresh()
 {
     if (m_pending || !m_dirty || !hasEndpoint()) return;
     auto msg=QDBusMessage::createMethodCall(m_service,m_path,menuInterface,"GetLayout");
-    msg << 0 << -1 << QStringList{"label","visible","enabled"};
+    msg << 0 << -1 << QStringList{"label","visible","enabled","type","children-display"};
     const int generation=m_generation;
     m_pending=true;m_dirty=false;
     qInfo()<<"UNITYQT_MENU_FETCH"<<m_reason<<m_service<<m_path;
@@ -182,4 +187,77 @@ bool MenuBackend::fixtureClick(uint pid)
        <<QVariant::fromValue(QDBusVariant(0))<<uint(0);
     m_clicked=QDBusConnection::sessionBus().send(msg);
     return m_clicked;
+}
+
+QVariantMap MenuBackend::topMenu(int windowKey,int menuId) const
+{
+    if (windowKey!=m_key || !hasEndpoint()) return {};
+    for (const auto &v:m_menus) {
+        const auto row=v.toMap();
+        if (row.value("id").toInt()==menuId && row.value("visible").toBool()
+            && row.value("enabled").toBool() && row.value("submenu").toBool()) return row;
+    }
+    return {};
+}
+bool MenuBackend::prepareMenu(int windowKey,int menuId)
+{
+    if (topMenu(windowKey,menuId).isEmpty()) return false;
+    auto msg=QDBusMessage::createMethodCall(m_service,m_path,menuInterface,"AboutToShow");
+    msg<<menuId;
+    const int generation=m_generation;
+    auto *watcher=new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(msg,1500),this);
+    connect(watcher,&QDBusPendingCallWatcher::finished,this,[this,generation,menuId](QDBusPendingCallWatcher *w){
+        const auto reply=w->reply();w->deleteLater();
+        if (generation!=m_generation) return;
+        if (reply.type()==QDBusMessage::ReplyMessage) {
+            qInfo()<<"UNITYQT_MENU_ABOUT_TO_SHOW_REPLY"<<menuId;
+            // Qt's exporter returns false even when a callback may change items.
+            schedule(QStringLiteral("about-to-show"));
+        } else qWarning()<<"UNITYQT_MENU_ABOUT_TO_SHOW_FAILED"<<reply.errorMessage();
+    });
+    return true;
+}
+bool MenuBackend::sendEvent(int id,const QString &event)
+{
+    if (!hasEndpoint()) return false;
+    auto msg=QDBusMessage::createMethodCall(m_service,m_path,menuInterface,"Event");
+    msg<<id<<event<<QVariant::fromValue(QDBusVariant(0))<<uint(0);
+    return QDBusConnection::sessionBus().send(msg);
+}
+bool MenuBackend::clickItem(int windowKey,int menuId,int itemId)
+{
+    const auto top=topMenu(windowKey,menuId);
+    for (const auto &v:top.value("children").toList()) {
+        const auto row=v.toMap();
+        if (row.value("id").toInt()!=itemId) continue;
+        if (!row.value("visible").toBool() || !row.value("enabled").toBool()
+            || row.value("separator").toBool() || row.value("submenu").toBool()) return false;
+        const bool sent=sendEvent(itemId,QStringLiteral("clicked"));
+        if (sent) qInfo()<<"UNITYQT_MENU_POPUP_CLICK"<<windowKey<<menuId<<itemId;
+        return sent;
+    }
+    return false;
+}
+void MenuBackend::closeMenu(int windowKey,int menuId)
+{
+    if (!topMenu(windowKey,menuId).isEmpty()) sendEvent(menuId,QStringLiteral("closed"));
+}
+MenuPopupPositioner::MenuPopupPositioner(QQuickView *view):QObject(view),m_view(view) {}
+bool MenuPopupPositioner::showAt(int x,int height)
+{
+    const auto *screen=m_view->screen();
+    if (!screen || height<1 || height>screen->geometry().height()-24) return false;
+    const int width=qMin(240,screen->geometry().width());
+    if (width<1) return false;
+    auto *layer=LayerShellQt::Window::get(m_view);
+    if (!layer) return false;
+    layer->setMargins(QMargins(qBound(0,x,screen->geometry().width()-width),24,0,0));
+    layer->setDesiredSize(QSize(width,height));
+    m_view->resize(width,height);
+    m_view->show();
+    return true;
+}
+void MenuPopupPositioner::dismiss()
+{
+    m_view->hide();
 }

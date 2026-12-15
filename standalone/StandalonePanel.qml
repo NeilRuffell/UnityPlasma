@@ -102,13 +102,32 @@ PanelSurface {
             id: menuLabels
             model: surface.nativeMenus
             delegate: Text {
+                id: menuLabel
                 required property var modelData
                 anchors.verticalCenter: parent.verticalCenter
                 text: modelData.label.replace(/_/g,"")
                 color: modelData.enabled ? "#dfdbd2" : "#807d78"
                 font: Application.font
+                function openDropdown() {
+                    if (!unityMenuPopup || !surface.activeRow || !modelData.enabled) return false
+                    const pos=mapToItem(surface,0,0)
+                    return unityMenuPopup.openAt(surface.activeRow.key,modelData.id,Math.round(pos.x))
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    enabled: !!unityMenuPopup && menuLabel.modelData.enabled
+                    onClicked: menuLabel.openDropdown()
+                }
             }
         }
+    }
+    function fixtureOpenMenu(pid) {
+        if (!activeRow || activeRow.pid!==pid || pid<=0) return false
+        for (let i=0;i<menuLabels.count;i++) {
+            const d=menuLabels.itemAt(i)
+            if (d && d.text==="ProbeFile") return d.openDropdown()
+        }
+        return false
     }
     function menuEvidence() {
         const labels=[]

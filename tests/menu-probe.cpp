@@ -54,6 +54,11 @@ int main(int argc,char **argv) {
     auto *file=bar->addMenu("ProbeFile");
     auto *open=file->addAction("ProbeOpen", [&]{qInfo()<<"probe action invoked";});
     QObject::connect(file,&QMenu::aboutToShow,[]{qInfo()<<"fixture file aboutToShow";});
+    if (qEnvironmentVariable("UNITYQT_MENU_POPUP_GATE")=="1") {
+        file->addSeparator();
+        auto *disabled=file->addAction("ProbeDisabled",[]{qInfo()<<"UNEXPECTED disabled callback";});
+        disabled->setEnabled(false);
+    }
     auto *edit=bar->addMenu("ProbeEdit");
     edit->addAction("ProbeCopy", [&]{qInfo()<<"probe copy invoked";});
     window.show();

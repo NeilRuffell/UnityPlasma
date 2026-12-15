@@ -53,6 +53,6 @@ First standalone gate at 05ae444 compiled, ldd no Plasma libs, runtime readiness
 
 Standalone edge surfaces passed at 5e8c568; next bash qualify-standalone-reload.sh, actual maximized fixture persists across shell-free gap. No installed changes. See standalone-architecture.md.
 ## Next concrete task
-Standalone tray signal gate passed at 72d9f14: exactly two item property fetches, real changed pixmap, retained registration and activation/removal. Next `bash qualify-standalone-menu-signals.sh`: direct menu notifications and active-endpoint refresh, 2s silent-exporter compatibility fallback, extra same-title rename gate. No installation.
+Standalone hybrid menu refresh passed at 66c3b37, including same-title ProbeNavigate rename and native property/layout notifications. Next `bash qualify-standalone-menu-popup.sh`: independent first-level dropdown, native AboutToShow and enabled action callback, disabled/separator handling and dismissal. No installation.
 
-Then actual interactive global-menu dropdowns and remaining indicator controls, standalone native service/login integration and reversible live updates. HUD last.
+Then keyboard/submenu/pointer interaction, remaining indicators, native standalone service/login integration and reversible live updates. HUD last.

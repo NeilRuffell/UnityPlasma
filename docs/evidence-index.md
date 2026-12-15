@@ -44,3 +44,5 @@
 [Standalone tray primary activation pass and signal-driven refresh candidate](standalone-architecture.md).
 
 [Standalone tray signal-driven update pass and global-menu signal candidate](standalone-architecture.md).
+
+[Hybrid global menu refresh pass and independent dropdown candidate](standalone-architecture.md).

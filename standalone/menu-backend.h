@@ -19,6 +19,9 @@ public:
     int windowKey() const { return m_key; }
     QVariantMap evidence() const;
     bool fixtureClick(uint pid);
+    Q_INVOKABLE bool prepareMenu(int windowKey,int menuId);
+    Q_INVOKABLE bool clickItem(int windowKey,int menuId,int itemId);
+    Q_INVOKABLE void closeMenu(int windowKey,int menuId);
 signals:
     void changed();
 private slots:
@@ -30,6 +33,8 @@ private:
     void unsubscribe();
     bool subscribe();
     bool hasEndpoint() const;
+    QVariantMap topMenu(int windowKey,int menuId) const;
+    bool sendEvent(int id,const QString &event);
     WindowBackend *m_windows;
     QTimer m_debounce,m_fallback;
     QString m_reason;
@@ -39,4 +44,16 @@ private:
     uint m_pid=0;
     int m_generation=0;
     bool m_pending=false,m_clicked=false,m_dirty=false,m_subscribed=false;
+};
+
+// Native, non-exclusive popup layer; never consumes application work area.
+class QQuickView;
+class MenuPopupPositioner final : public QObject {
+    Q_OBJECT
+public:
+    explicit MenuPopupPositioner(QQuickView *view);
+    Q_INVOKABLE bool showAt(int x,int height);
+    Q_INVOKABLE void dismiss();
+private:
+    QQuickView *m_view;
 };
