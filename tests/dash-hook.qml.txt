@@ -31,6 +31,8 @@
             var step=phase
             var identity=fixture ? fixture.identity : ""
             console.info("UNITY_DASH_OBSERVATION",name,dash.appCount,dash.results.length)
+            if(step<3) console.info("UNITY_DASH_GEOMETRY",name,dash.width,dash.height,
+                dash.contentWidthMeasured,dash.contentHeightMeasured)
             var callback=function(result) {
                 var path=decodeURIComponent(Qt.resolvedUrl(name+".png").toString().replace(/^file:\/\//,""))
                 var ok=result.saveToFile(path)

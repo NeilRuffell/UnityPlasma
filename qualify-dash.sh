@@ -40,4 +40,5 @@ for scale in 1.5; do
         timeout 20 ./build/launcher-probe "$dir/launcher-$scale.png" > "$dir/launcher-$scale.log" 2>&1 || result=1
 done
 UNITY_DASH_PROBE="$PWD/build/window-probe" UNITY_LAUNCHER_PACKAGE="$PWD/build/launcher-package" bash qualify-native.sh "$dir/native" > "$dir/native-run.log" 2>&1 || result=1
+./build/dash-image-check "$dir/native" > "$dir/dash-image-check.log" 2>&1 || result=1
 exit "$result"

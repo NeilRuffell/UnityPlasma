@@ -24,3 +24,5 @@ See docs/menu-export-checkpoint.md and docs/indicator-baseline.md. Top-level pro
 
 ## Phase 7: Dash application surface
 See docs/indicator-results.md and docs/dash-baseline.md. Live clock and native tray lifecycle passed; original menu rename still fails despite correct exported label and working protocol action, so keep strict menu qualification separate. Begin Dash with native installed-app catalog, local name/description matching and native launch. Historical lenses, layout, animation, overlay behavior and file search remain pending. No HUD yet.
+
+Dash first functional pass recorded in docs/dash-results.md. A query-dependent content-width defect was not detected by the original gate; correct content geometry and require independent background-inclusive PNG checks before proceeding to session controls and mixed-output qualification.

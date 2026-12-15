@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
@@ -18,7 +19,9 @@ Controls.Popup {
     y: 0
     width: Math.min(900, Math.max(280, parent ? parent.Screen.width-parent.width : 900))
     height: Math.min(570, Math.max(220, parent ? parent.height : 570))
-    padding: 20
+    padding: 0
+    readonly property real contentWidthMeasured: frame.width
+    readonly property real contentHeightMeasured: frame.height
     focus: true
     modal: false
     closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
@@ -66,7 +69,8 @@ Controls.Popup {
         return false
     }
     function capture(callback) {
-        return visible && contentItem ? contentItem.grabToImage(callback) : false
+        return visible && frame.width>0 && frame.height>0
+            ? frame.grabToImage(callback) : false
     }
     Kicker.RootModel {
         id: rootModel
@@ -107,122 +111,140 @@ Controls.Popup {
         onObjectRemoved: Qt.callLater(dash.rebuildCatalog)
     }
     onOpened: search.forceActiveFocus()
-    background: Rectangle {
-        color: "#e6332830" // provisional fixed backdrop; no wallpaper blur yet
-        border.width: 1
-        border.color: "#9a817d"
-        radius: 6
-    }
-    contentItem: ColumnLayout {
-        spacing: 14
+    // A non-layout root prevents Qt Quick Layouts from resizing the
+    // popup's content item to the implicit size of the filtered children.
+    // Capture this same painted root, including the background.
+    background: Item {}
+    contentItem: Item {
+        id: frame
+        width: dash.availableWidth
+        height: dash.availableHeight
+        implicitWidth: dash.width
+        implicitHeight: dash.height
         Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 48
-            color: "#282326"
-            border.color: "#a5a09a"
-            radius: 5
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 12
-                anchors.rightMargin: 8
-                spacing: 8
-                Kirigami.Icon { source: "edit-find"; Layout.preferredWidth: 24; Layout.preferredHeight: 24 }
-                Controls.TextField {
-                    id: search
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    placeholderText: "Search applications"
-                    placeholderTextColor: "#b9b4af"
-                    color: "#ffffff"
-                    font.family: "Ubuntu"
-                    font.pixelSize: 19
-                    background: Item {}
-                    onAccepted: {
-                        if (dash.results.length>0) dash.activate(dash.results[Math.max(0,grid.currentIndex)].identity)
-                    }
-                }
-                Controls.ToolButton {
-                    text: "×"
-                    onClicked: dash.close()
-                    Accessible.name: "Close Dash"
-                }
-            }
+            anchors.fill: parent
+            color: "#e6332830" // provisional fixed backdrop; no wallpaper blur yet
+            border.width: 1
+            border.color: "#9a817d"
+            radius: 6
         }
-        Text {
-            Layout.fillWidth: true
-            text: dash.query.trim() ? "Applications — "+dash.results.length : "Applications"
-            color: "#f0ede8"
-            font.family: "Ubuntu"
-            font.pixelSize: 17
-            font.bold: true
-        }
-        Item {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            GridView {
-                id: grid
-                anchors.fill: parent
-                clip: true
-                cellWidth: 112
-                cellHeight: 105
-                model: dash.results
-                currentIndex: count>0 ? 0 : -1
-                keyNavigationEnabled: true
-                Keys.onReturnPressed: if (currentIndex>=0) dash.activate(dash.results[currentIndex].identity)
-                Controls.ScrollBar.vertical: Controls.ScrollBar {}
-                delegate: Item {
-                    id: tile
-                    required property var modelData
-                    required property int index
-                    width: grid.cellWidth
-                    height: grid.cellHeight
-                    Accessible.role: Accessible.Button
-                    Accessible.name: modelData.name
-                    Accessible.onPressAction: dash.activate(modelData.identity)
-                    Rectangle {
-                        anchors.fill: parent
-                        anchors.margins: 4
-                        radius: 5
-                        color: mouse.containsMouse || grid.currentIndex===tile.index ? "#40ffffff" : "transparent"
-                    }
-                    Kirigami.Icon {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        y: 9
-                        width: 48
-                        height: 48
-                        source: tile.modelData.icon || "application-x-executable"
-                    }
-                    Text {
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.leftMargin: 6
-                        anchors.rightMargin: 6
-                        y: 61
-                        height: 38
-                        text: tile.modelData.name
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: 20
+            spacing: 14
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 48
+                color: "#282326"
+                border.color: "#a5a09a"
+                radius: 5
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 8
+                    spacing: 8
+                    Kirigami.Icon { source: "edit-find"; Layout.preferredWidth: 24; Layout.preferredHeight: 24 }
+                    Controls.TextField {
+                        id: search
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        placeholderText: "Search applications"
+                        placeholderTextColor: "#b9b4af"
                         color: "#ffffff"
                         font.family: "Ubuntu"
-                        font.pixelSize: 13
-                        horizontalAlignment: Text.AlignHCenter
-                        wrapMode: Text.Wrap
-                        elide: Text.ElideRight
-                        maximumLineCount: 2
+                        font.pixelSize: 19
+                        background: Item {}
+                        onAccepted: {
+                            if (dash.results.length>0) {
+                                var index=Math.max(0,Math.min(grid.currentIndex,dash.results.length-1))
+                                dash.activate(dash.results[index].identity)
+                            }
+                        }
                     }
-                    MouseArea {
-                        id: mouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        onClicked: dash.activate(tile.modelData.identity)
+                    Controls.ToolButton {
+                        text: "×"
+                        onClicked: dash.close()
+                        Accessible.name: "Close Dash"
                     }
                 }
             }
             Text {
-                anchors.centerIn: parent
-                visible: dash.results.length===0
-                text: dash.appCount ? "No applications found" : "Loading applications…"
-                color: "#dfdbd2"
+                Layout.fillWidth: true
+                text: dash.query.trim() ? "Applications — "+dash.results.length : "Applications"
+                color: "#f0ede8"
                 font.family: "Ubuntu"
-                font.pixelSize: 16
+                font.pixelSize: 17
+                font.bold: true
+            }
+            Item {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                GridView {
+                    id: grid
+                    anchors.fill: parent
+                    clip: true
+                    cellWidth: 112
+                    cellHeight: 105
+                    model: dash.results
+                    currentIndex: count>0 ? 0 : -1
+                    keyNavigationEnabled: true
+                    Keys.onReturnPressed: if (currentIndex>=0 && currentIndex<dash.results.length)
+                        dash.activate(dash.results[currentIndex].identity)
+                    Controls.ScrollBar.vertical: Controls.ScrollBar {}
+                    delegate: Item {
+                        id: tile
+                        required property var modelData
+                        required property int index
+                        width: grid.cellWidth
+                        height: grid.cellHeight
+                        Accessible.role: Accessible.Button
+                        Accessible.name: modelData.name
+                        Accessible.onPressAction: dash.activate(modelData.identity)
+                        Rectangle {
+                            anchors.fill: parent
+                            anchors.margins: 4
+                            radius: 5
+                            color: mouse.containsMouse || grid.currentIndex===tile.index ? "#40ffffff" : "transparent"
+                        }
+                        Kirigami.Icon {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: 9
+                            width: 48
+                            height: 48
+                            source: tile.modelData.icon || "application-x-executable"
+                        }
+                        Text {
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.leftMargin: 6
+                            anchors.rightMargin: 6
+                            y: 61
+                            height: 38
+                            text: tile.modelData.name
+                            color: "#ffffff"
+                            font.family: "Ubuntu"
+                            font.pixelSize: 13
+                            horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.Wrap
+                            elide: Text.ElideRight
+                            maximumLineCount: 2
+                        }
+                        MouseArea {
+                            id: mouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            onClicked: dash.activate(tile.modelData.identity)
+                        }
+                    }
+                }
+                Text {
+                    anchors.centerIn: parent
+                    visible: dash.results.length===0
+                    text: dash.appCount ? "No applications found" : "Loading applications…"
+                    color: "#dfdbd2"
+                    font.family: "Ubuntu"
+                    font.pixelSize: 16
+                }
             }
         }
     }
