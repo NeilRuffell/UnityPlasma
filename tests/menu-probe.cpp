@@ -71,6 +71,13 @@ int main(int argc,char **argv) {
         open->setText("ProbeOpenUpdated");
         qInfo()<<"menu fixture renamed"<<edit->title()<<edit->menuAction()->text();
     });
+    if (qEnvironmentVariable("UNITYQT_MENU_SIGNAL_GATE")=="1") {
+        QTimer::singleShot(8500,&app,[&]{
+            // Same active window and unchanged title; only top-level label.
+            edit->setTitle("ProbeNavigate");
+            qInfo()<<"menu fixture same-title rename"<<edit->title()<<window.windowTitle();
+        });
+    }
     QTimer::singleShot(13000,&app,[&]{
         // Separate structural change from property-only update.
         bar->removeAction(edit->menuAction());

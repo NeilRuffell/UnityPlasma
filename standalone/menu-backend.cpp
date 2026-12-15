@@ -46,12 +46,60 @@ QVariantMap leaf(const QVariantList &rows,const QString &label)
     return {};
 }
 }
+namespace {
+const QString menuInterface=QStringLiteral("com.canonical.dbusmenu");
+}
 MenuBackend::MenuBackend(WindowBackend *windows,QObject *parent):QObject(parent),m_windows(windows)
 {
-    connect(&m_timer,&QTimer::timeout,this,&MenuBackend::refresh);
-    m_timer.start(500);
+    m_debounce.setSingleShot(true);
+    m_debounce.setInterval(50);
+    m_fallback.setInterval(2000);
+    connect(&m_debounce,&QTimer::timeout,this,&MenuBackend::refresh);
+    connect(&m_fallback,&QTimer::timeout,this,[this]{schedule(QStringLiteral("compatibility"));});
+    connect(m_windows,&WindowBackend::entriesChanged,this,&MenuBackend::syncActive);
+    qInfo()<<"UNITYQT_MENU_SIGNAL_MODE"<<m_fallback.interval();
+    syncActive();
 }
-void MenuBackend::refresh()
+MenuBackend::~MenuBackend()
+{
+    unsubscribe();
+}
+bool MenuBackend::hasEndpoint() const
+{
+    return m_key>=0 && m_service.startsWith(':') && m_path.startsWith('/');
+}
+bool MenuBackend::subscribe()
+{
+    if (!hasEndpoint()) return false;
+    auto bus=QDBusConnection::sessionBus();
+    for (const auto &name:QStringList{"LayoutUpdated","ItemsPropertiesUpdated"}) {
+        // A final QDBusMessage parameter receives the complete signal;
+        // no exporter-specific complex type registration is needed.
+        if (!bus.connect(m_service,m_path,menuInterface,name,this,SLOT(menuSignal(QDBusMessage)))) {
+            unsubscribe();
+            return false;
+        }
+    }
+    m_subscribed=true;
+    return true;
+}
+void MenuBackend::unsubscribe()
+{
+    if (hasEndpoint()) {
+        auto bus=QDBusConnection::sessionBus();
+        for (const auto &name:QStringList{"LayoutUpdated","ItemsPropertiesUpdated"})
+            bus.disconnect(m_service,m_path,menuInterface,name,this,SLOT(menuSignal(QDBusMessage)));
+    }
+    m_subscribed=false;
+}
+void MenuBackend::menuSignal(const QDBusMessage &message)
+{
+    if (!m_subscribed || !hasEndpoint() || message.service()!=m_service ||
+        message.path()!=m_path || message.interface()!=menuInterface) return;
+    qInfo()<<"UNITYQT_MENU_SIGNAL"<<message.member()<<m_service<<m_path;
+    schedule(message.member());
+}
+void MenuBackend::syncActive()
 {
     QVariantMap active;
     for (const auto &v:m_windows->entries()) {
@@ -60,25 +108,53 @@ void MenuBackend::refresh()
     }
     const int key=active.value("key",-1).toInt();
     const QString service=active.value("menuService").toString(), path=active.value("menuPath").toString();
-    m_caption=active.value("caption").toString();
+    const QString caption=active.value("caption").toString();
+    const bool titleChanged=m_caption!=caption;
+    m_caption=caption;
     m_pid=active.value("pid").toUInt();
     if (key!=m_key || service!=m_service || path!=m_path) {
+        unsubscribe();
+        m_fallback.stop();
+        m_debounce.stop();
         ++m_generation;
+        m_pending=false;m_dirty=false;m_reason.clear();
         m_key=key;m_service=service;m_path=path;
         m_menus.clear();
         emit changed();
+        if (hasEndpoint()) {
+            if (!subscribe()) qWarning()<<"UNITYQT_MENU_SUBSCRIBE_FAILED"<<m_service<<m_path;
+            qInfo()<<"UNITYQT_MENU_ENDPOINT"<<m_service<<m_path;
+            m_fallback.start();
+            schedule(QStringLiteral("endpoint"));
+        }
+    } else if (titleChanged && hasEndpoint()) {
+        schedule(QStringLiteral("title"));
     }
-    if (m_pending || !m_service.startsWith(':') || !m_path.startsWith('/')) return;
-    auto msg=QDBusMessage::createMethodCall(m_service,m_path,"com.canonical.dbusmenu","GetLayout");
+}
+void MenuBackend::schedule(const QString &reason)
+{
+    if (!hasEndpoint()) return;
+    m_dirty=true;
+    // Do not let periodic compatibility work overwrite a native trigger.
+    if (m_reason.isEmpty() || reason!=QStringLiteral("compatibility")) m_reason=reason;
+    if (!m_pending && !m_debounce.isActive()) m_debounce.start();
+}
+void MenuBackend::refresh()
+{
+    if (m_pending || !m_dirty || !hasEndpoint()) return;
+    auto msg=QDBusMessage::createMethodCall(m_service,m_path,menuInterface,"GetLayout");
     msg << 0 << -1 << QStringList{"label","visible","enabled"};
     const int generation=m_generation;
-    m_pending=true;
+    m_pending=true;m_dirty=false;
+    qInfo()<<"UNITYQT_MENU_FETCH"<<m_reason<<m_service<<m_path;
+    m_reason.clear();
     auto *watcher=new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(msg,1500),this);
     connect(watcher,&QDBusPendingCallWatcher::finished,this,[this,generation](QDBusPendingCallWatcher *w){
-        m_pending=false;
         const auto reply=w->reply();
         w->deleteLater();
+        // An old exporter reply must not clear a new endpoint's pending state.
         if (generation!=m_generation) return;
+        m_pending=false;
         QVariantList rows;
         if (reply.type()==QDBusMessage::ReplyMessage && reply.arguments().size()==2) {
             int budget=4096;
@@ -88,6 +164,7 @@ void MenuBackend::refresh()
             }
         } else qWarning()<<"UNITYQT_MENU_LAYOUT_ERROR"<<reply.errorMessage();
         if (rows!=m_menus) {m_menus=rows;emit changed();}
+        if (m_dirty && !m_debounce.isActive()) m_debounce.start();
     });
 }
 QVariantMap MenuBackend::evidence() const

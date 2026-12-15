@@ -42,3 +42,5 @@
 [Standalone tray registration, rendering and removal pass; primary action candidate](standalone-architecture.md).
 
 [Standalone tray primary activation pass and signal-driven refresh candidate](standalone-architecture.md).
+
+[Standalone tray signal-driven update pass and global-menu signal candidate](standalone-architecture.md).

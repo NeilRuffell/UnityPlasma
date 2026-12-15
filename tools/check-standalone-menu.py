@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import json,pathlib,re,struct,sys
+import json,os,pathlib,re,struct,sys
 p=pathlib.Path(sys.argv[1])
 log=(p/"menu-probe.log").read_text()
 m=re.search(r"^UNITY_MENU_BUS (:\d+\.\d+)$",log,re.M)
@@ -25,6 +25,24 @@ for phase,labels,leaf in (("A",["ProbeFile","ProbeEdit"],"ProbeOpen"),
     data=(p/"after"/f"menu-{phase}.png").read_bytes()
     assert data[:8]==b"\x89PNG\r\n\x1a\n" and struct.unpack(">II",data[16:24])==(2049,36)
     print(phase,labels,leaf,"PASS")
+if os.environ.get("UNITYQT_MENU_SIGNAL_GATE")=="1":
+    shell_log=(p/"after/shell.log").read_text()
+    assert 'UNITYQT_MENU_SIGNAL_MODE 2000' in shell_log
+    assert 'UNITYQT_MENU_SUBSCRIBE_FAILED' not in shell_log
+    assert re.search(r'UNITYQT_MENU_SIGNAL "LayoutUpdated" '+re.escape('"'+m.group(1)+'"'),shell_log),shell_log[-8000:]
+    assert 'UNITYQT_MENU_FETCH "compatibility"' in shell_log
+    r=read("Bsilent")
+    assert r["caption"]=="UnityPlasma Menu Fixture B" and r["pid"]==pid,r
+    assert r["service"]==m.group(1) and r["path"]==read("B")["path"],r
+    assert [x["label"] for x in r["menus"]]==["ProbeFile","ProbeNavigate"],r
+    assert "ProbeOpenUpdated" in list(leaves(r["menus"])),r
+    assert len(r["panels"])==2,r
+    assert sum(x["labels"]==["ProbeFile","ProbeNavigate"] and x["visible"] for x in r["panels"])==1,r
+    assert sum(not x["labels"] and not x["visible"] for x in r["panels"])==1,r
+    data=(p/"after/menu-Bsilent.png").read_bytes()
+    assert data[:8]==b"\x89PNG\r\n\x1a\n" and struct.unpack(">II",data[16:24])==(2049,36)
+    assert "menu fixture same-title rename" in log
+    print("PASS: native layout signal and compatibility refresh of same-window, same-title rename")
 assert read("A")["dispatched"] and "probe action invoked" in log,log
 assert "menu fixture closed" in log
 r=read("closed")

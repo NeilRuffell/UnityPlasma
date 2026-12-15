@@ -228,6 +228,7 @@ int main(int argc, char **argv)
     int dashCommandNumber=0;
     int commandNumber=0;
     QSet<QString> capturedMenus;
+    const bool menuSignalGate=qEnvironmentVariable("UNITYQT_MENU_SIGNAL_GATE")=="1";
     bool traySeen=false,trayRemoved=false;
     const bool trayActionGate=qEnvironmentVariable("UNITYQT_TRAY_ACTION_GATE")=="1";
     const bool traySignalGate=qEnvironmentVariable("UNITYQT_TRAY_SIGNAL_GATE")=="1";
@@ -303,7 +304,12 @@ int main(int argc, char **argv)
             QStringList expected;
             if (model.value("pid").toUInt()==fixturePid && fixturePid>0) {
                 if (caption=="UnityPlasma Menu Fixture A") {phase="A";expected={"ProbeFile","ProbeEdit"};}
-                if (caption=="UnityPlasma Menu Fixture B") {phase="B";expected={"ProbeFile","ProbeView"};}
+                if (caption=="UnityPlasma Menu Fixture B") {
+                    phase="B";expected={"ProbeFile","ProbeView"};
+                    if (menuSignalGate && capturedMenus.contains("B")) {
+                        phase="Bsilent";expected={"ProbeFile","ProbeNavigate"};
+                    }
+                }
                 if (caption=="UnityPlasma Menu Fixture C") {phase="C";expected={"ProbeFile","ProbeTools"};}
             }
             const bool closed=QFileInfo::exists(evidence.filePath("menu-closed"));

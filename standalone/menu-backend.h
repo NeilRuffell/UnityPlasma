@@ -3,30 +3,40 @@
 #include <QVariantList>
 #include <QVariantMap>
 #include <QTimer>
+#include <QDBusMessage>
 class WindowBackend;
 
-// Direct D-BusMenu importer. Qualification-only polling makes property-only
-// exporter updates observable even when no update signal is sent.
+// Direct D-BusMenu importer with endpoint-scoped notifications and a
+// compatibility fallback for exporters which omit property-change signals.
 class MenuBackend final : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantList menus READ menus NOTIFY changed)
     Q_PROPERTY(int windowKey READ windowKey NOTIFY changed)
 public:
     explicit MenuBackend(WindowBackend *windows,QObject *parent=nullptr);
+    ~MenuBackend() override;
     QVariantList menus() const { return m_menus; }
     int windowKey() const { return m_key; }
     QVariantMap evidence() const;
     bool fixtureClick(uint pid);
 signals:
     void changed();
+private slots:
+    void menuSignal(const QDBusMessage &message);
 private:
+    void syncActive();
+    void schedule(const QString &reason);
     void refresh();
+    void unsubscribe();
+    bool subscribe();
+    bool hasEndpoint() const;
     WindowBackend *m_windows;
-    QTimer m_timer;
+    QTimer m_debounce,m_fallback;
+    QString m_reason;
     QVariantList m_menus;
     QString m_service,m_path,m_caption;
     int m_key=-1;
     uint m_pid=0;
     int m_generation=0;
-    bool m_pending=false,m_clicked=false;
+    bool m_pending=false,m_clicked=false,m_dirty=false,m_subscribed=false;
 };
