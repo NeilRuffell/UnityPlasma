@@ -22,6 +22,25 @@ PY
 }
 trap finish EXIT
 { git rev-parse HEAD; git status --short; dpkg-query -W plasma-workspace kwin-wayland qt6-declarative-dev; } > "$dir/environment.txt" 2>&1
+if [[ "${UNITY_LOGIN_SHELL_GATE:-}" == 1 ]]; then
+    python3 tools/test-login-layout.py > "$dir/login-layout-parser-tests.log" 2>&1
+    # Read-only, narrowly scoped host startup information for the future
+    # session registration. Do not dump environment variables or other config.
+    {
+        printf 'Stock Wayland session entries:\n'
+        for entry in /usr/share/wayland-sessions/*plasma*.desktop; do
+            [[ -f "$entry" ]] || continue
+            printf '%s\n' "$entry"
+            grep -E '^(Exec|TryExec|DesktopNames)=' "$entry" || true
+        done
+        printf 'startplasma-wayland: '
+        command -v startplasma-wayland || true
+        printf 'ShellPackage override: '
+        kreadconfig6 --file plasmashellrc --group Shell --key ShellPackage || true
+        printf 'Plasma shell service:\n'
+        systemctl --user show plasma-plasmashell.service -p FragmentPath -p DropInPaths || true
+    } > "$dir/login-host-preflight.txt" 2>&1
+fi
 # Retain old package if present; do not overwrite or delete unrelated paths.
 if [[ -e build/launcher-package ]]; then
     mv build/launcher-package "build/launcher-package-${dir##*/}"

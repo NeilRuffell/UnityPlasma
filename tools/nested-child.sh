@@ -71,8 +71,11 @@ if [[ "${UNITY_LOGIN_SHELL_GATE:-}" == 1 ]]; then
     [[ "$PLASMA_DEFAULT_SHELL" == org.unityplasma.desktop ]]
     timeout 15 gdbus call --session --dest org.kde.plasmashell --object-path /PlasmaShell \
         --method org.kde.PlasmaShell.evaluateScript "$(cat tests/login-layout-audit.js)" > "$UNITY_EVIDENCE/login-layout-audit.log" 2>&1
-    grep -q 'UNITY_LOGIN_LAYOUT_AUDIT' "$UNITY_EVIDENCE/login-layout-audit.log" "$UNITY_EVIDENCE/plasmashell.log"
-    grep -q 'UNITY_LOGIN_LAYOUT ' "$UNITY_EVIDENCE/plasmashell.log"
+    audit_rc=0
+    python3 tools/check-login-layout.py "$UNITY_EVIDENCE/login-layout-audit.log" \
+        > "$UNITY_EVIDENCE/login-layout-audit.json" 2> "$UNITY_EVIDENCE/login-layout-audit-check.log" || audit_rc=$?
+    printf '%s\n' "$audit_rc" > "$UNITY_EVIDENCE/login-layout-audit-exit-status.txt"
+    [[ "$audit_rc" == 0 ]]
 else
 if [[ -n "${UNITY_LAUNCHER_STAGE:-}" ]]; then
     # This is a fresh private configuration/session bus, never the host.
