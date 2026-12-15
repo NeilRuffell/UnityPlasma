@@ -42,6 +42,7 @@ with tempfile.TemporaryDirectory() as td:
         "shadow": ["launcher_icon_shadow_62.svg", "launcher_icon_shadow_62.png"],
         "glow": ["launcher_icon_glow_62.svg", "launcher_icon_glow_62.png", "round_glow_62x62.png"],
         "running": ["launcher_arrow_ltr_19.svg"],
+        "pip": ["launcher_pip_ltr_19.svg"],
         "active": ["launcher_arrow_rtl_19.svg"],
     }
     urls, manifest = {}, {}
@@ -66,6 +67,6 @@ with tempfile.TemporaryDirectory() as td:
     for needed in ("launcher/Launcher.cpp", "unity-shared/UnitySettings.cpp"):
         if not (out / needed).is_file():
             raise SystemExit("Missing required source: "+needed)
-    for role in ("dash","back","edge","shine","shadow","running","active"):
+    for role in ("dash","back","edge","shine","shadow","running","active","pip"):
         if not urls[role]:
             raise SystemExit("Missing original artwork: "+role)

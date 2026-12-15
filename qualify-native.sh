@@ -74,6 +74,9 @@ if os.environ.get("UNITY_PIN_PROBE"):
         'pinDesktopIds: ({files:"org.unityplasma.windowprobe.desktop"})')
     s=s.replace("    // Pin qualification hook",pathlib.Path("tests/pin-hook.qml.txt").read_text())
     if "UNITY_PIN_STATE" not in s: raise SystemExit("Pin hook missing")
+if os.environ.get("UNITY_GROUP_PROBE"):
+    s=s.replace("    // Group qualification hook",pathlib.Path("tests/group-hook.qml.txt").read_text())
+    if "UNITY_GROUP_STATE" not in s: raise SystemExit("Group hook missing")
 if os.environ.get("UNITY_TASK_PROBE"):
     s=s.replace("    // Task qualification hook",pathlib.Path("tests/task-hook.qml.txt").read_text())
     if "UNITY_TASK_STATE" not in s: raise SystemExit("Task hook missing")

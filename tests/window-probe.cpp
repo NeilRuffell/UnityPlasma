@@ -32,6 +32,17 @@ int main(int argc, char **argv) {
     QGuiApplication app(argc,argv);
     app.setDesktopFileName("org.unityplasma.windowprobe");
     FixtureWindow window;
+    if (app.arguments().contains("--group")) {
+        FixtureWindow second;
+        window.setTitle("UnityPlasma Group A");
+        second.setTitle("UnityPlasma Group B");
+        window.resize(480,320);
+        second.resize(480,320);
+        window.show();
+        QTimer::singleShot(1200,&app,[&]{second.show();second.requestActivate();});
+        QTimer::singleShot(27000,&app,[&]{qCritical()<<"group watchdog";app.exit(5);});
+        return app.exec();
+    }
     if (app.arguments().contains("--pin")) {
         window.setTitle("UnityPlasma Pin Fixture");
         window.resize(480,320);

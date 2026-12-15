@@ -177,6 +177,29 @@ if [[ -n "${UNITY_PIN_PROBE:-}" ]]; then
     [[ "$failed" == 0 ]]
     grep -q 'fixture close event' "$UNITY_EVIDENCE/pin-probe.log"
 fi
+if [[ -n "${UNITY_GROUP_PROBE:-}" ]]; then
+    [[ -x "$UNITY_GROUP_PROBE" && -n "${UNITY_LAUNCHER_STAGE:-}" ]]
+    "$UNITY_GROUP_PROBE" --group > "$UNITY_EVIDENCE/group-probe.log" 2>&1 &
+    fixture_pid=$!
+    trap 'kill "$fixture_pid" "$shell_pid" 2>/dev/null || true; wait "$fixture_pid" "$shell_pid" 2>/dev/null || true' EXIT
+    for ((i=0;i<30;i++)); do
+        [[ ! -s "$UNITY_LAUNCHER_STAGE/contents/ui/group-closed.png" ]] || break
+        kill -0 "$shell_pid"
+        sleep 1
+    done
+    failed=0
+    for state in group-running group-menu group-selected group-closed; do
+        if [[ -s "$UNITY_LAUNCHER_STAGE/contents/ui/$state.png" ]]; then
+            cp "$UNITY_LAUNCHER_STAGE/contents/ui/$state.png" "$UNITY_EVIDENCE/$state.png"
+            grep -q "UNITY_GROUP_STATE $state true" "$UNITY_EVIDENCE/plasmashell.log" || failed=1
+        else
+            failed=1
+        fi
+    done
+    [[ "$failed" == 0 ]]
+    wait "$fixture_pid"
+    [[ "$(grep -c 'fixture close event' "$UNITY_EVIDENCE/group-probe.log")" -eq 2 ]]
+fi
 # Save only the private test configuration, not the operator's host config.
 if [[ -f "$XDG_CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc" ]]; then
     awk '

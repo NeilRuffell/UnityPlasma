@@ -1,0 +1,44 @@
+    Timer {
+        interval: 250
+        repeat: true
+        running: true
+        property int phase: 0
+        property bool pending: false
+        property string identity: ""
+        property int target: -1
+        onTriggered: {
+            if (pending || phase>=5 || !surface.allTilesReady) return
+            var group=surface.liveGroups.find(g => g.windows.some(e=>e.caption==="UnityPlasma Group A")
+                && g.windows.some(e=>e.caption==="UnityPlasma Group B"))
+            var name=""
+            if (phase===0 && group && group.windows.length===2 && group.active) {
+                identity=group.identity
+                target=group.windows.find(e=>!e.active).key
+                name="group-running"
+            }
+            if (phase===1 && surface.quicklistOpen && surface.menuWindows.length===2) name="group-menu"
+            if (phase===2 && !surface.quicklistOpen && group && group.windows.some(e=>e.key===target && e.active)) name="group-selected"
+            if (phase===3 && surface.quicklistOpen && surface.menuWindows.length===2) {
+                surface.closeGroup()
+                phase++
+                return
+            }
+            if (phase===4 && !tracker.entries.some(e=>e.caption==="UnityPlasma Group A" || e.caption==="UnityPlasma Group B")) name="group-closed"
+            if (!name) return
+            pending=true
+            var step=phase
+            var cb=function(result) {
+                var path=decodeURIComponent(Qt.resolvedUrl(name+".png").toString().replace(/^file:\/\//,""))
+                var ok=result.saveToFile(path)
+                console.info("UNITY_GROUP_STATE",name,ok)
+                if(ok) {
+                    phase++
+                    if(step===0 || step===2) surface.openGroup(identity)
+                    if(step===1) surface.chooseWindow(target)
+                }
+                pending=false
+            }
+            var started=step===1 ? surface.captureQuicklist(cb) : surface.grabToImage(cb)
+            if (!started) pending=false
+        }
+    }

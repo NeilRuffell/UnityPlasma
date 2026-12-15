@@ -64,12 +64,32 @@ Item {
                 if (pin && pins.indexOf(pin)<0) pins.push(pin)
             }
             if (item && item.isWindow) result.push({
-                key:item.key, caption:item.caption, pin:pinFor(item.appId),
+                key:item.key, caption:item.caption, pin:pinFor(item.appId), appId:item.appId,
                 icon:item.icon, active:item.active, minimized:item.minimized
             })
         }
         entries=result
         availablePins=pins
+    }
+    function selectWindow(key) {
+        for (var i=0;i<rows.count;++i) {
+            var item=rows.itemAt(i)
+            if (item && item.isWindow && item.key===key) {
+                tasks.requestActivate(tasks.makeModelIndex(item.index))
+                return true
+            }
+        }
+        return false
+    }
+    function closeWindow(key) {
+        for (var i=0;i<rows.count;++i) {
+            var item=rows.itemAt(i)
+            if (item && item.isWindow && item.key===key && item.closable) {
+                tasks.requestClose(tasks.makeModelIndex(item.index))
+                return true
+            }
+        }
+        return false
     }
     function activateOrMinimize(key) {
         for (var i=0; i<rows.count; ++i) {
@@ -100,6 +120,7 @@ Item {
             property bool active: !!model.IsActive
             property bool minimized: !!model.IsMinimized
             property bool minimizable: !!model.IsMinimizable
+            property bool closable: !!model.IsClosable
             Component.onCompleted: { key=root.nextKey++; Qt.callLater(root.refresh) }
             onIsWindowChanged: Qt.callLater(root.refresh)
             onAppIdChanged: Qt.callLater(root.refresh)
