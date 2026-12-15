@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=UnityQt (Wayland, Standalone Experimental)
+Comment=Independent Qt shell with native KDE Wayland services
+Exec=/usr/lib/x86_64-linux-gnu/libexec/plasma-dbus-run-session-if-needed /usr/local/share/unityqt-standalone/start-session
+TryExec=/usr/local/share/unityqt-standalone/start-session
+DesktopNames=KDE

@@ -1,0 +1,243 @@
+#!/usr/bin/env python3
+"""Standalone UnityQt session-scoped routing; does not own org.kde.plasmashell."""
+import fcntl, hashlib, json, os, re, shlex, signal, subprocess, sys
+from pathlib import Path
+
+ROOT = Path("/usr/local/share/unityqt-standalone")
+UNIT = "plasma-plasmashell.service"
+DROP_BYTES = (
+    "# UnityQt standalone runtime route v1\n[Service]\nType=exec\nBusName=\nExecStart=\n"
+    "ExecStart=/usr/local/share/unityqt-standalone/start-session --shell\n"
+).encode()
+STOCK = ["/usr/bin/plasmashell", "--no-respawn"]
+
+
+def require(ok, message):
+    if not ok:
+        raise RuntimeError(message)
+
+
+def command(*args):
+    return subprocess.check_output(args, text=True, timeout=20).strip()
+
+
+def ctl(*args):
+    return command("systemctl", "--user", *args)
+
+
+def prop(key):
+    return ctl("show", UNIT, "-p", key, "--value")
+
+
+def paths():
+    p = Path("/run/user") / str(os.getuid())
+    require(os.getuid() != 0 and p.is_dir() and not p.is_symlink()
+            and p.stat().st_uid == os.getuid(), "No valid user runtime directory")
+    require(os.environ.get("XDG_RUNTIME_DIR") == str(p), "Unexpected XDG_RUNTIME_DIR")
+    return p / "unityqt-standalone", p / "systemd/user" / (UNIT + ".d") / "99-unityqt-session.conf"
+
+
+def config_dir():
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+
+
+def airclassic_launcher():
+    return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "airclassic/installed/launch-plasma.py"
+
+
+def original_command():
+    require(prop("FragmentPath") == "/usr/lib/systemd/user/plasma-plasmashell.service", "Unexpected service fragment")
+    require(prop("Type") == "dbus" and prop("BusName") == "org.kde.plasmashell", "Unexpected service type")
+    require("graphical-session.target" in prop("PartOf").split(), "Missing native session lifecycle")
+    dropins = prop("DropInPaths").split()
+    air = config_dir() / "systemd/user" / (UNIT + ".d") / "90-airclassic.conf"
+    if not dropins:
+        argv = STOCK
+    elif dropins == [str(air)]:
+        expected = airclassic_launcher()
+        require(air.is_file() and not air.is_symlink(), "Unknown AirClassic override")
+        lines = [l.strip() for l in air.read_text().splitlines()
+                 if l.strip() and not l.lstrip().startswith("#")]
+        require(len(lines) == 3 and lines[:2] == ["[Service]", "ExecStart="]
+                and lines[2].startswith("ExecStart=")
+                and shlex.split(lines[2][len("ExecStart="):]) == [str(expected)]
+                and expected.is_file() and os.access(expected, os.X_OK),
+                "AirClassic startup does not match supported launcher")
+        argv = [str(expected)]
+    else:
+        raise RuntimeError("Unsupported existing Plasma drop-ins: " + " ".join(dropins))
+    require("path=" + argv[0] + " ; argv[]=" + " ".join(argv) + " ;" in prop("ExecStart"),
+            "Effective ExecStart does not match approved command")
+    require(command("kreadconfig6", "--file", "startkderc", "--group", "General",
+                    "--key", "systemdBoot", "--default", "true").lower() in ("true", "force"),
+            "Classic Plasma startup is unsupported")
+    for unit in ("plasma-workspace.target", "xdg-desktop-autostart.target"):
+        require(ctl("show", unit, "-p", "LoadState", "--value") == "loaded", "Missing " + unit)
+    return argv
+
+
+def process_start(pid):
+    return Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[19]
+
+
+def valid_route(route):
+    try:
+        pid = route["pid"]
+        return (type(pid) is int and pid > 1
+                and Path(f"/proc/{pid}").stat().st_uid == os.getuid()
+                and process_start(pid) == route["start"]
+                and command("loginctl", "show-session", route["session"], "-p", "User", "--value") == str(os.getuid())
+                and command("loginctl", "show-session", route["session"], "-p", "Type", "--value") == "wayland")
+    except (OSError, KeyError, ValueError, subprocess.SubprocessError):
+        return False
+
+
+def read_route(state):
+    p = state / "route.json"
+    require(p.is_file() and not p.is_symlink() and p.stat().st_uid == os.getuid(), "Missing owned runtime route")
+    route = json.loads(p.read_text())
+    require(route.get("fallback") in (STOCK, [str(airclassic_launcher())]), "Unknown fallback command")
+    return route
+
+
+def verify_drop(drop):
+    require(drop.is_file() and not drop.is_symlink() and drop.read_bytes() == DROP_BYTES, "Unexpected runtime drop-in")
+
+
+def recover_stale(state, drop):
+    if drop.exists() or drop.is_symlink():
+        verify_drop(drop)
+        require(not valid_route(read_route(state)), "UnityQt login is still active")
+        drop.unlink()
+        ctl("daemon-reload")
+
+
+def payload_check():
+    expected = json.loads((ROOT / "versions.json").read_text())
+    for name, value in expected.items():
+        require(command("dpkg-query", "-W", "-f=$"+"{Version}", name) == value,
+                "Package version changed: " + name + "; rebuild UnityQt")
+    for path in ("unityqt-shell", "panel/contents/ui/StandalonePanel.qml", "launcher/contents/ui/StandaloneLauncher.qml", "launcher/contents/ui/StandaloneDesktop.qml"):
+        require((ROOT / path).is_file(), "Missing payload: " + path)
+
+
+def check_active():
+    state, drop = paths()
+    verify_drop(drop)
+    require(valid_route(read_route(state)), "Not a live UnityQt login")
+    pid = int(prop("MainPID"))
+    require(pid > 1 and prop("ActiveState") == "active", "UnityQt shell not active")
+    argv = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
+    require(argv[:2] == [os.fsencode(ROOT / "unityqt-shell"), b"--session"], "Wrong running shell")
+    require(Path(f"/proc/{pid}/exe").resolve() == ROOT / "unityqt-shell", "Wrong executable")
+    print(pid)
+
+
+def dispatch():
+    state, drop = paths()
+    verify_drop(drop)
+    route = read_route(state)
+    if not valid_route(route):
+        argv = route["fallback"]
+        os.execv(argv[0], argv)
+    payload_check()
+    env = dict(os.environ)
+    for key in ("LD_PRELOAD", "LD_LIBRARY_PATH", "LD_AUDIT"):
+        env.pop(key, None)
+    # Preserve native app style, normal profile and KDE service environment.
+    env.pop("UNITYPLASMA_CONFIG_INIT", None)
+    # A real login must not inherit nested qualification variables.
+    for key in tuple(env):
+        if key.startswith("UNITYQT_") or key == "UNITY_HOST_BUS":
+            env.pop(key, None)
+    require(env.get("XDG_SESSION_TYPE") == "wayland", "Not native Wayland")
+    env["XDG_SESSION_DESKTOP"] = "unityqt"
+    env["XDG_CURRENT_DESKTOP"] = "UnityQt:KDE"
+    exe = str(ROOT / "unityqt-shell")
+    os.execve(exe, [exe, "--session", str(ROOT / "panel/contents/ui"),
+                    str(ROOT / "launcher/contents/ui")], env)
+
+
+def login():
+    require(os.environ.get("DESKTOP_SESSION") == "unityqt-standalone", "Select UnityQt directly at login")
+    state, drop = paths()
+    state.mkdir(mode=0o700, exist_ok=True)
+    require(not state.is_symlink() and state.stat().st_uid == os.getuid(), "Unsafe runtime directory")
+    with (state / "login.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        recover_stale(state, drop)
+        fallback = original_command()
+        payload_check()
+        sid = os.environ.get("XDG_SESSION_ID", "")
+        require(re.fullmatch(r"[A-Za-z0-9_-]+", sid) is not None, "No graphical login session ID")
+        require(command("loginctl", "show-session", sid, "-p", "User", "--value") == str(os.getuid()), "Login UID mismatch")
+        require(command("loginctl", "show-session", sid, "-p", "Type", "--value") == "wayland", "Requires Wayland login")
+        for unit in (UNIT, "plasma-kwin_wayland.service", "plasma-workspace.target"):
+            require(ctl("show", unit, "-p", "ActiveState", "--value") in ("inactive", "failed"),
+                    "Another Plasma session is still running: " + unit)
+        originals = {}
+        for name in ("plasmashellrc", "plasma-org.kde.plasma.desktop-appletsrc"):
+            p = config_dir() / name
+            originals[name] = hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else None
+        route = {"pid": os.getpid(), "start": process_start(os.getpid()), "session": sid,
+                 "fallback": fallback, "stock_hashes": originals}
+        tmp = state / "route.tmp"
+        tmp.write_text(json.dumps(route))
+        tmp.chmod(0o600)
+        tmp.replace(state / "route.json")
+        drop.parent.mkdir(parents=True, exist_ok=True)
+        require(not drop.exists() and not drop.is_symlink(), "Runtime route already exists")
+        with drop.open("xb") as out:
+            out.write(DROP_BYTES)
+        try:
+            ctl("daemon-reload")
+            require(str(drop) in prop("DropInPaths").split()
+                    and prop("Type") == "exec" and not prop("BusName")
+                    and "argv[]=" + str(ROOT / "start-session") + " --shell ;" in prop("ExecStart"),
+                    "Runtime routing did not take precedence")
+            proc = subprocess.Popen(["/usr/bin/startplasma-wayland"])
+            def forward(sig, frame):
+                if proc.poll() is None:
+                    proc.send_signal(sig)
+            signal.signal(signal.SIGTERM, forward)
+            signal.signal(signal.SIGINT, forward)
+            return proc.wait()
+        finally:
+            verify_drop(drop)
+            drop.unlink()
+            ctl("daemon-reload")
+            for name, before in originals.items():
+                p = config_dir() / name
+                after = hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else None
+                print("UnityQt stock config", name, "unchanged" if before == after else "changed",
+                      file=sys.stderr, flush=True)
+
+
+def main():
+    mode = sys.argv[1:]
+    if mode == ["--preflight"]:
+        state, drop = paths()
+        require(not drop.exists() and not drop.is_symlink(), "Existing runtime route; log out or recover first")
+        print("Approved original shell:", shlex.join(original_command()))
+        print("Read-only preflight passed. No live service changed.")
+        return 0
+    if mode == ["--shell"]:
+        dispatch()
+    if mode == ["--check-active"]:
+        check_active()
+        return 0
+    if mode == ["--recover-route"]:
+        state, drop = paths()
+        recover_stale(state, drop)
+        print("Stale UnityQt route removed; no service restarted.")
+        return 0
+    require(not mode, "Unsupported argument")
+    return login()
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (RuntimeError, OSError, ValueError, subprocess.SubprocessError) as exc:
+        print("UnityQt:", exc, file=sys.stderr, flush=True)
+        sys.exit(1)
