@@ -39,6 +39,9 @@ done
 grep -q 'UNITY_NATIVE_CAPTURE true' "$UNITY_EVIDENCE/plasmashell.log"
 # Save only the private test configuration, not the operator's host config.
 if [[ -f "$XDG_CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc" ]]; then
-    cp "$XDG_CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc" "$UNITY_EVIDENCE/nested-appletsrc.txt"
+    awk '
+        /^\[/ { keep = ($0 ~ /^\[Containments\]\[[0-9]+\]$/); section=$0; next }
+        keep && /^plugin=org.unityplasma.panel$/ { print section; print; }
+    ' "$XDG_CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc" > "$UNITY_EVIDENCE/nested-panel-config.txt"
 fi
 touch "$UNITY_EVIDENCE/nested-pass"

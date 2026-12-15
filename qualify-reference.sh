@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+mkdir -p evidence reference/cache
+dir="$(mktemp -d "$PWD/evidence/theme-XXXXXXXX")"
+archive="$HOME/unityplasma-${dir##*/}.zip"
+finish() {
+    status=$?
+    trap - EXIT
+    printf '%s\n' "$status" > "$dir/exit-status.txt"
+    python3 - "$dir" "$archive" <<'PY'
+import pathlib,sys,zipfile
+root=pathlib.Path(sys.argv[1])
+with zipfile.ZipFile(sys.argv[2],"x",compression=zipfile.ZIP_DEFLATED) as z:
+    for p in sorted(root.rglob("*")):
+        if p.is_file(): z.write(p,p.relative_to(root))
+PY
+    printf '\nEvidence: %s\n' "$archive" >&3
+    exit "$status"
+}
+trap finish EXIT
+exec 3>&1
+exec > "$dir/run.log" 2>&1
+git rev-parse HEAD
+git status --short
+pkg-config --modversion gtk+-3.0
+pkg=light-themes_14.04+16.04.20160415-0ubuntu1_all.deb
+url="https://archive.ubuntu.com/ubuntu/pool/main/u/ubuntu-themes/$pkg"
+python3 - "$url" "$PWD/reference/cache/$pkg" <<'PY'
+import pathlib,sys,urllib.request
+p=pathlib.Path(sys.argv[2])
+if not p.exists():
+    with urllib.request.urlopen(sys.argv[1],timeout=60) as r:
+        content=r.read()
+    temp=p.with_suffix(".partial")
+    temp.write_bytes(content)
+    temp.replace(p)
+PY
+printf '%s\n' "$url"
+sha256sum "reference/cache/$pkg"
+dpkg-deb -f "reference/cache/$pkg" Package Version
+work="$(mktemp -d "$PWD/reference/cache/theme-XXXXXXXX")"
+dpkg-deb -x "reference/cache/$pkg" "$work"
+theme="$work/usr/share/themes/Ambiance/gtk-3.0"
+[[ -f "$theme/gtk.css" ]]
+# Include historical theme CSS and images, not the operator's personal config.
+cp -a "$theme" "$dir/ambiance-gtk3"
+cc -Wall -Wextra tests/gtk-panel-reference.c -o "$work/probe" $(pkg-config --cflags --libs gtk+-3.0)
+mkdir -p "$work/config" "$work/data" "$work/cache"
+env -u GTK_THEME -u GTK_PATH -u GTK_MODULES \
+    XDG_CONFIG_HOME="$work/config" XDG_DATA_HOME="$work/data" XDG_CACHE_HOME="$work/cache" \
+    "$work/probe" "$theme/gtk.css" "$dir"

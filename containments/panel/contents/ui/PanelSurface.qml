@@ -20,7 +20,8 @@ Item {
     }
     Text {
         anchors.left: parent.left
-        anchors.leftMargin: 8
+        // Unity 7 PanelMenuView: MAIN_LEFT_PADDING + TITLE_PADDING.
+        anchors.leftMargin: 6
         anchors.verticalCenter: parent.verticalCenter
         text: "Ubuntu Desktop"
         font.family: "Ubuntu"
