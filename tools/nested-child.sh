@@ -340,6 +340,22 @@ if [[ -n "${UNITY_SESSION_PROBE:-}" ]]; then
     [[ "$failed" == 0 ]]
 fi
 if [[ -n "${UNITY_OUTPUT_PROBE:-}" ]]; then
+    # Read-only diagnostic, loaded solely into the private nested KWin bus.
+    script="$(realpath tests/output-geometry.js)"
+    gdbus call --session --dest org.kde.KWin --object-path /Scripting --method org.kde.kwin.Scripting.loadScript "$script" "unityplasma-output-geometry" > "$UNITY_EVIDENCE/kwin-script-load.log" 2>&1
+    script_id="$(python3 - "$UNITY_EVIDENCE/kwin-script-load.log" <<'PYSCRIPT'
+import pathlib,re,sys
+s=pathlib.Path(sys.argv[1]).read_text()
+m=re.fullmatch(r"\s*\((?:int32\s+)?(\d+),\)\s*",s)
+if not m: raise SystemExit("Invalid nested script ID: "+s)
+print(m.group(1))
+PYSCRIPT
+)"
+    gdbus call --session --dest org.kde.KWin --object-path "/Scripting/Script$script_id" --method org.kde.kwin.Script.run > "$UNITY_EVIDENCE/kwin-script-run.log" 2>&1
+    for ((i=0;i<8;i++)); do
+        if grep -q 'UNITY_KWIN_GEOMETRY ' "$UNITY_EVIDENCE/kwin.log"; then break; fi
+        sleep 1
+    done
     "$UNITY_OUTPUT_PROBE" > "$UNITY_EVIDENCE/output-probe.log" 2>&1 &
     fixture_pid=$!
     trap 'kill "$fixture_pid" "$shell_pid" 2>/dev/null || true; wait "$fixture_pid" "$shell_pid" 2>/dev/null || true' EXIT
@@ -348,6 +364,7 @@ if [[ -n "${UNITY_OUTPUT_PROBE:-}" ]]; then
     for p in "$UNITY_STAGE"/contents/ui/output-panel-*.png "$UNITY_LAUNCHER_STAGE"/contents/ui/output-launcher-*.png; do
         [[ ! -f "$p" ]] || cp "$p" "$UNITY_EVIDENCE/"
     done
+    gdbus call --session --dest org.kde.KWin --object-path /Scripting --method org.kde.kwin.Scripting.unloadScript "unityplasma-output-geometry" > "$UNITY_EVIDENCE/kwin-script-unload.log" 2>&1 || true
     python3 tools/check-outputs.py "$UNITY_EVIDENCE" > "$UNITY_EVIDENCE/output-check.log" 2>&1
 fi
 # Save only the private test configuration, not the operator's host config.

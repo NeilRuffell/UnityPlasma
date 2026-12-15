@@ -32,3 +32,5 @@ Dash geometry and background-inclusive image gates passed; see docs/dash-geometr
 
 ## Phase 9: two-output qualification
 See docs/session-results.md and docs/output-baseline.md. Session menu routing qualified with safe interception. Test two nested KWin outputs using exact 6.7.5 output-count option, one custom panel/launcher pair per screen and native task model screen filtering. Independent QScreen geometry and PNG gates. Mixed-DPI and physical outputs remain distinct gates.
+
+First two-output test: see docs/output-first-results.md. Both output pairs rendered and the active fixture appeared only on WL-0. The original checker compared integer QScreen DPR against fractional PNG dimensions and trusted Wayland client global coordinates; replace these assumptions with a read-only nested KWin dock geometry/scale snapshot and independently reported fixture QWindow DPR. No production changes in this diagnostic patch.

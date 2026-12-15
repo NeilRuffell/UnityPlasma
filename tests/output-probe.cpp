@@ -40,7 +40,11 @@ int main(int argc,char **argv) {
     window.show();window.requestActivate();
     QTimer timer;
     QObject::connect(&timer,&QTimer::timeout,&app,[&]{
-        if(window.screen() && window.isActive()) report("ACTIVE",describe(window.screen()));
+        if(window.screen() && window.isActive()) {
+            auto data=describe(window.screen());
+            data.insert("windowDpr",window.devicePixelRatio());
+            report("ACTIVE",data);
+        }
     });
     timer.start(500);
     QTimer::singleShot(9000,&app,[&]{window.close();app.quit();});
