@@ -58,3 +58,5 @@
 [Native controls build pass, blocked startup and fixed virtual-output retry](standalone-architecture.md).
 
 [Virtual output startup pass, scale reset and guarded native display configuration](standalone-architecture.md).
+
+[KScreen mutation failure and private KWin output configuration seed](standalone-architecture.md).
