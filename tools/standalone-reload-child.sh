@@ -268,6 +268,15 @@ if [[ "${UNITYQT_TRAY_GATE:-}" == 1 ]]; then
     ! grep -Ei '/lib(plasma|KF6Plasma|taskmanager)' "$dir/after/tray-runtime-library-paths.txt"
     python3 "$root/tools/check-standalone-tray.py" "$dir" > "$dir/tray-check.log" 2>&1 || tray_rc=$?
 fi
+if [[ "${UNITYQT_SESSION_CONTROLS_GATE:-}" == 1 ]]; then
+    touch "$dir/after/session-controls-request"
+    for ((i=0;i<25;i++)); do
+        [[ ! -s "$dir/after/session-controls.json" ]] || break
+        kill -0 "$pid"
+        sleep 1
+    done
+    python3 "$root/tools/check-standalone-session-controls.py" "$dir" > "$dir/session-controls-check.log" 2>&1
+fi
 stop_shell "$dir/after"
 if [[ "${UNITYQT_TRAY_GATE:-}" == 1 ]]; then
     timeout 8 gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \

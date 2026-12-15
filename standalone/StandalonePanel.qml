@@ -8,6 +8,35 @@ PanelSurface {
     useSystemFonts: true
     liveIndicators: true
     sessionEnabled: false
+    standaloneSessionAttached: !!unitySessionMenu
+    Item {
+        id: sessionButton
+        parent: surface.sessionSlot
+        anchors.fill: parent
+        Kirigami.Icon {
+            anchors.centerIn: parent
+            width: 16; height: 16
+            source: "system-shutdown"
+        }
+        Accessible.role: Accessible.Button
+        Accessible.name: "Session menu"
+        function openMenu() {
+            if (!unitySessionMenu) return false
+            const p=mapToItem(surface,0,0)
+            return unitySessionMenu.openAt(Math.round(p.x))
+        }
+        Accessible.onPressAction: openMenu()
+        MouseArea {
+            anchors.fill: parent
+            enabled: !!unitySessionMenu
+            onClicked: sessionButton.openMenu()
+        }
+    }
+    function fixtureSessionPoint() {
+        if (!unitySessionMenu) return ""
+        const p=sessionButton.mapToItem(surface,12,12)
+        return JSON.stringify({x:Math.round(p.x),y:Math.round(p.y)})
+    }
     readonly property var nativeTray: unityTrayModel && unityTrayPrimary ? unityTrayModel.items : []
     trayAttached: nativeTray.length>0
     Binding { target: surface.traySlot; property: "width"; value: Math.min(224,surface.nativeTray.length*24); when: !!unityTrayModel }
@@ -193,11 +222,17 @@ PanelSurface {
         const row=fixtureRow()
         return JSON.stringify({present:!!row,active:!!row && row.active,
             maximized:!!row && row.maximized,minimized:!!row && row.minimized,
-            title:surface.titleText,controls:surface.controlsAvailable})
+            title:surface.titleText,controls:surface.controlsAvailable,
+            controlsVisible:surface.controlsVisible,controlsReady:surface.controlsReady})
     }
     function fixtureAction(action) {
         const row=activeRow
-        return !!row && row.caption==="UnityQt Reload Fixture" && row.maximized &&
-            unityWindowBackend.request(row.key,action)
+        if (!row || row.caption!=="UnityQt Reload Fixture" || !row.maximized ||
+            !controlsVisible || !controlsReady) return false
+        if ((action==="minimize" && canMinimize) || (action==="restore" && canRestore)) {
+            requestControl(action)
+            return true
+        }
+        return false
     }
 }

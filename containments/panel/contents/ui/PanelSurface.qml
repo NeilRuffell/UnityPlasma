@@ -38,6 +38,8 @@ Item {
     property date clockNow: new Date()
     readonly property string clockText: liveIndicators ? Qt.formatTime(clockNow,"HH:mm") : "12:34"
     property alias traySlot: trayHost
+    property alias sessionSlot: standaloneSessionHost
+    property bool standaloneSessionAttached: false
     Timer {
         interval: 1000
         repeat: true
@@ -163,6 +165,12 @@ Item {
             color: "#dfdbd2"
             font: root.useSystemFonts ? Application.font :
                 Qt.font({family: "Ubuntu", pixelSize: 13})
+        }
+        Item {
+            id: standaloneSessionHost
+            visible: root.liveIndicators && root.standaloneSessionAttached
+            width: visible ? 24 : 0
+            height: root.height
         }
         Loader {
             id: sessionLoader

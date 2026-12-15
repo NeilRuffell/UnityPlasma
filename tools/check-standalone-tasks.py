@@ -14,7 +14,12 @@ def state(n,active,minimized):
     assert len({s["screen"] for s in present})==1,rows
     assert all(s["active"]==active and s["minimized"]==minimized for s in present),rows
     panel=next(s for s in present if s["kind"]=="panel")
-    if active: assert panel["title"]=="UnityQt Reload Fixture" and panel["controls"],panel
+    if active:
+        assert panel["title"]=="UnityQt Reload Fixture" and panel["controls"],panel
+        assert panel["controlsVisible"] and panel["controlsReady"],panel
+        import struct
+        data=(p/"after"/f"task-controls-{n}.png").read_bytes()
+        assert data[:8]==b"\x89PNG\r\n\x1a\n" and struct.unpack(">II",data[16:24])==(2049,36)
     else: assert panel["title"]=="Ubuntu Desktop" and not panel["controls"],panel
     assert all(not s["active"] for s in rows if not s["present"]),rows
     return present[0]["screen"]

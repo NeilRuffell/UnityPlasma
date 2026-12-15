@@ -110,6 +110,8 @@ int main(int argc, char **argv)
     std::vector<std::unique_ptr<QQuickView>> dashes;
     QHash<QQuickView*,NativeMenu*> nativeMenus;
     QHash<QQuickView*,TrayMenu*> trayMenus;
+    QHash<QQuickView*,SessionMenu*> sessionMenus;
+    const bool sessionControlsGate=qEnvironmentVariable("UNITYQT_SESSION_CONTROLS_GATE")=="1";
     const bool trayControlsGate=qEnvironmentVariable("UNITYQT_TRAY_CONTROLS_GATE")=="1";
     const bool nativeMenuGate=qEnvironmentVariable("UNITYQT_NATIVE_MENU_GATE")=="1";
     NestedInput input;
@@ -226,6 +228,14 @@ int main(int argc, char **argv)
                 trayMenus.insert(view.get(),trayMenu);
             }
             view->rootContext()->setContextProperty("unityTrayMenu",trayMenu);
+            SessionMenu *sessionMenu=nullptr;
+            if (top && sessionControlsGate) {
+                // Deliberately disable switch user in the mock capability set.
+                // Never query or dispatch real system power in qualification.
+                sessionMenu=new SessionMenu(view.get(),{"lock","logout","suspend","restart","shutdown"},true);
+                sessionMenus.insert(view.get(),sessionMenu);
+            }
+            view->rootContext()->setContextProperty("unitySessionMenu",sessionMenu);
             view->rootContext()->setContextProperty("unityTrayPrimary",screen==app.primaryScreen());
             view->setSource(QUrl::fromLocalFile(top ? panel.filePath(live ? "StandalonePanel.qml" : "PanelSurface.qml")
                                                    : launcher.filePath(live ? "StandaloneLauncher.qml" : "LauncherSurface.qml")));
@@ -291,6 +301,9 @@ int main(int argc, char **argv)
     const bool traySignalGate=qEnvironmentVariable("UNITYQT_TRAY_SIGNAL_GATE")=="1";
     bool trayUpdated=false;
     int trayControlStep=0;
+    int sessionStep=0;
+    QJsonObject sessionProof;
+    const QStringList sessionActions{"lock","logout","suspend","restart","shutdown"};
     QPoint trayPoint;
     QJsonObject trayMenuProof;
     QString fixtureTrayKey;
@@ -653,12 +666,67 @@ int main(int argc, char **argv)
                 }
             }
         }
+        if (captured && interactionRun && sessionControlsGate &&
+            QFileInfo::exists(evidence.filePath("session-controls-request")) &&
+            !QFileInfo::exists(evidence.filePath("session-controls.json"))) {
+            QQuickView *target=nullptr;
+            for (const auto &v:surfaces) if (v.kind=="panel" && v.screen==app.primaryScreen()) target=v.view.get();
+            auto *session=sessionMenus.value(target);
+            if (!target || !session) {app.exit(16);return;}
+            const int actionIndex=sessionStep/3;
+            if (actionIndex==sessionActions.size()) {
+                sessionProof.insert("dispatched",QJsonArray::fromStringList(session->dispatched()));
+                sessionProof.insert("invalidRejected",!session->request("invalid"));
+                sessionProof.insert("disabledRejected",!session->request("switch"));
+                QSaveFile out(evidence.filePath("session-controls.json"));
+                if (!out.open(QIODevice::WriteOnly) || out.write(QJsonDocument(sessionProof).toJson())<0 || !out.commit()) {app.exit(16);return;}
+                return;
+            }
+            if (sessionStep%3==0) {
+                QVariant value;
+                if (!QMetaObject::invokeMethod(target->rootObject(),"fixtureSessionPoint",Q_RETURN_ARG(QVariant,value))) {app.exit(16);return;}
+                const auto p=QJsonDocument::fromJson(value.toString().toUtf8()).object();
+                if (!p.contains("x") || !p.contains("y")) {app.exit(16);return;}
+                const QPoint local(p.value("x").toInt(),p.value("y").toInt());
+                if (!QRect(QPoint(),target->size()).contains(local) ||
+                    !input.click(target->screen()->geometry().topLeft()+local)) {app.exit(16);return;}
+                ++sessionStep;return;
+            }
+            auto *menu=session->root();
+            if (sessionStep%3==1) {
+                if (!readyMenu(menu)) return;
+                if (sessionStep==1) {
+                    sessionProof=captureNative(menu,"session-controls");
+                    if (sessionProof.isEmpty()) {app.exit(16);return;}
+                    QJsonArray ids,enabled;
+                    for (auto *a:menu->actions()) {ids.append(a->data().toString());enabled.append(a->isEnabled());}
+                    sessionProof.insert("ids",ids);sessionProof.insert("enabled",enabled);
+                }
+                QAction *action=nullptr;
+                for (auto *a:menu->actions()) if (a->data().toString()==sessionActions.at(actionIndex)) action=a;
+                if (!action || !action->isEnabled()) {app.exit(16);return;}
+                const auto g=menu->actionGeometry(action);
+                if (!g.isValid() || !menu->rect().contains(g) || !input.click(menu->mapToGlobal(g.center()))) {app.exit(16);return;}
+                ++sessionStep;return;
+            }
+            if ((menu && menu->isVisible()) || session->dispatched().size()!=actionIndex+1) return;
+            ++sessionStep;return;
+        }
         if (captured && live) {
             // Test-only protocol, limited to the disposable named fixture.
             QFile command(evidence.filePath("task-command.txt"));
             if (!command.open(QIODevice::ReadOnly)) return;
             const QString request=QString::fromUtf8(command.readAll()).trimmed();
             if (request.isEmpty() || request==lastTaskCommand) return;
+            // Force only the fixture's own panel controls visible, then
+            // wait for their actual original artwork before observing/dispatch.
+            for (const auto &surface:surfaces) {
+                if (surface.kind!="panel") continue;
+                auto *root=surface.view->rootObject();
+                const bool available=root->property("controlsAvailable").toBool();
+                root->setProperty("forceControls",available);
+                if (available && !root->property("controlsReady").toBool()) return;
+            }
             lastTaskCommand=request;
             const auto parts=request.split(' ');
             if (parts.size()!=2 || parts[0].toInt()!=++commandNumber) {app.exit(10); return;}
@@ -674,6 +742,10 @@ int main(int argc, char **argv)
                 row.insert("kind",s.kind);
                 row.insert("screen",s.screen->name());
                 states.append(row);
+                if (s.kind=="panel" && row.value("controlsReady").toBool() && row.value("present").toBool() && parts[1]=="observe") {
+                    const auto image=s.view->grabWindow();
+                    if (image.isNull() || !image.save(evidence.filePath("task-controls-"+parts[0]+".png"))) {app.exit(10);return;}
+                }
                 const bool panelAction=parts[1]=="minimize" || parts[1]=="restore";
                 if (!dispatched && row.value("present").toBool()
                     && parts[1]!="observe" && (panelAction==(s.kind=="panel"))) {
@@ -747,6 +819,6 @@ int main(int argc, char **argv)
         if (!marker(evidence.filePath("ready"))) app.exit(6);
     });
     timer.start(500);
-    QTimer::singleShot(nativeMenuGate ? 240000 : trayGate ? 190000 : menuGate ? 150000 : appGate ? 100000 : 60000,&app,[&]{qCritical()<<"UNITYQT_PROBE_TIMEOUT";app.exit(8);});
+    QTimer::singleShot(sessionControlsGate ? 260000 : nativeMenuGate ? 240000 : trayGate ? 190000 : menuGate ? 150000 : appGate ? 100000 : 60000,&app,[&]{qCritical()<<"UNITYQT_PROBE_TIMEOUT";app.exit(8);});
     return app.exec();
 }

@@ -206,3 +206,55 @@ void TrayMenu::update()
     });
     qInfo()<<"UNITYQT_TRAY_NATIVE_MENU_OPEN"<<m_key;
 }
+
+namespace {
+struct SessionAction {const char *id;const char *label;const char *icon;};
+constexpr SessionAction sessionActions[]={
+    {"lock","Lock Screen","system-lock-screen"},
+    {"switch","Switch User…","system-switch-user"},
+    {"logout","Log Out…","system-log-out"},
+    {"suspend","Suspend","system-suspend"},
+    {"restart","Restart…","system-reboot"},
+    {"shutdown","Shut Down…","system-shutdown"}
+};
+}
+SessionMenu::SessionMenu(QWindow *panel,const QStringList &available,bool qualification)
+    :QObject(panel),m_panel(panel),m_available(available),m_qualification(qualification)
+{}
+SessionMenu::~SessionMenu() {delete m_menu.data();}
+bool SessionMenu::request(const QString &id)
+{
+    if (!m_qualification || !m_available.contains(id) ||
+        qgetenv("DBUS_SESSION_BUS_ADDRESS").isEmpty() ||
+        qgetenv("DBUS_SESSION_BUS_ADDRESS")==qgetenv("UNITY_HOST_BUS") ||
+        !qEnvironmentVariableIsSet("UNITY_HOST_BUS") ||
+        qEnvironmentVariable("UNITYQT_SESSION_CONTROLS_GATE")!="1") return false;
+    for (const auto &action:sessionActions) {
+        if (id==QLatin1String(action.id)) {
+            m_dispatched.append(id);
+            qInfo()<<"UNITYQT_SESSION_INTERCEPTED"<<id;
+            return true;
+        }
+    }
+    return false;
+}
+bool SessionMenu::openAt(int x)
+{
+    if (!m_qualification || !m_panel->isVisible()) return false;
+    if (m_menu && m_menu->isVisible()) {m_menu->close();return true;}
+    if (m_menu) m_menu->deleteLater();
+    auto *menu=new QMenu;
+    m_menu=menu;
+    menu->setScreen(m_panel->screen());
+    menu->winId();
+    menu->windowHandle()->setTransientParent(m_panel);
+    for (const auto &entry:sessionActions) {
+        const QString id=QString::fromLatin1(entry.id);
+        auto *action=menu->addAction(QIcon::fromTheme(QString::fromLatin1(entry.icon)),tr(entry.label));
+        action->setData(id);
+        action->setEnabled(m_available.contains(id));
+        connect(action,&QAction::triggered,this,[this,id]{request(id);});
+    }
+    menu->popup(m_panel->mapToGlobal(QPoint(x,m_panel->height())));
+    return menu->isVisible();
+}

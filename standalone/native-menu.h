@@ -3,6 +3,7 @@
 #include <QPointer>
 #include <QVariantMap>
 #include <QList>
+#include <QStringList>
 class QMenu;
 class QWindow;
 class MenuBackend;
@@ -48,4 +49,23 @@ private:
     QVariantMap m_endpoint;
     int m_anchor=0;
     bool m_waiting=false;
+};
+
+ // Native session-menu presentation. Qualification exposes ONLY the
+ // explicit log-only adapter; real login integration must supply capabilities
+ // and a separate authorized backend before enabling production actions.
+class SessionMenu final : public QObject {
+    Q_OBJECT
+public:
+    SessionMenu(QWindow *panel,const QStringList &available,bool qualification);
+    ~SessionMenu() override;
+    Q_INVOKABLE bool openAt(int x);
+    bool request(const QString &id);
+    QMenu *root() const {return m_menu.data();}
+    QStringList dispatched() const {return m_dispatched;}
+private:
+    QWindow *m_panel;
+    QPointer<QMenu> m_menu;
+    QStringList m_available,m_dispatched;
+    bool m_qualification;
 };

@@ -15,6 +15,7 @@ if [[ "${UNITYQT_TRAY_SIGNAL_GATE:-}" == 1 ]]; then prefix=standalone-tray-signa
 if [[ "${UNITYQT_MENU_SIGNAL_GATE:-}" == 1 ]]; then prefix=standalone-menu-signals; fi
 if [[ "${UNITYQT_NATIVE_MENU_GATE:-}" == 1 ]]; then prefix=standalone-native-controls; fi
 if [[ "${UNITYQT_TRAY_CONTROLS_GATE:-}" == 1 ]]; then prefix=standalone-tray-controls; fi
+if [[ "${UNITYQT_SESSION_CONTROLS_GATE:-}" == 1 ]]; then prefix=standalone-session-controls; fi
 dir="$(mktemp -d "$root/evidence/$prefix-XXXXXXXX")"
 stage="$(mktemp -d "$root/sandbox/standalone-XXXXXXXX")"
 archive="$HOME/unityplasma-${dir##*/}.zip"
@@ -40,6 +41,8 @@ ldd build/standalone/unityqt-shell-probe > "$dir/linkage.txt"
 if grep -Ei 'lib(plasma|KF6Plasma)' "$dir/linkage.txt"; then exit 1; fi
 theme="$(kreadconfig6 --file kdeglobals --group Icons --key Theme --default breeze)"
 python3 tools/stage-panel.py "$stage/panel" > "$dir/panel-stage.log" 2>&1
+# The standalone panel shares WindowControls.qml with the original fixture.
+python3 tools/stage-window-art.py "$stage/panel" "$dir/window-art" > "$dir/window-art-stage.log" 2>&1
 python3 tools/stage-launcher.py "$stage/reference" "$stage/launcher" > "$dir/launcher-stage.log" 2>&1
 env QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR=1 build/standalone/launcher-art \
     "$stage/launcher/contents/ui/generated" "$theme" > "$dir/art.log" 2>&1
