@@ -26,6 +26,12 @@ if [[ -e build/launcher-package ]]; then
 fi
 python3 tools/stage-launcher.py "$dir/reference" "$PWD/build/launcher-package" > "$dir/reference.log" 2>&1
 bash build.sh > "$dir/build.log" 2>&1
+theme="$(kreadconfig6 --file kdeglobals --group Icons --key Theme --default breeze)"
+assets="$PWD/build/launcher-package/contents/ui/generated"
+env QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR=1 ./build/launcher-art "$assets" "$theme" > "$dir/art.log" 2>&1
+mkdir "$dir/generated-art"
+cp "$assets"/tile-*.png "$assets"/icon-*.png "$dir/generated-art/"
+sha256sum "$dir/generated-art/"*.png > "$dir/generated-art.sha256"
 result=0
 for scale in 1 1.25 1.5 1.75 2; do
     env -u QT_SCREEN_SCALE_FACTORS -u QT_DEVICE_PIXEL_RATIO \

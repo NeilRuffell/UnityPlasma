@@ -58,7 +58,7 @@ s=p.read_text().replace("LauncherSurface { anchors.fill: parent }", """LauncherS
     Timer {
         interval: 1500; running: true; repeat: true
         onTriggered: {
-            if (surface.width < 60 || surface.width > 68 || surface.height < 400 || !surface.dashReady) return
+            if (surface.width < 60 || surface.width > 68 || surface.height < 400 || !surface.dashReady || !surface.allTilesReady) return
             surface.grabToImage(function(result) {
                 var path = decodeURIComponent(Qt.resolvedUrl("native-launcher.png").toString().replace(/^file:\\/\\//, ""))
                 var ok = result.saveToFile(path)

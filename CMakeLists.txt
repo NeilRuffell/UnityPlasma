@@ -18,3 +18,6 @@ set(LAUNCHER_PACKAGE "${CMAKE_CURRENT_BINARY_DIR}/launcher-package")
 add_executable(launcher-probe tests/launcher-probe.cpp)
 target_link_libraries(launcher-probe PRIVATE Qt6::Quick Qt6::Gui Qt6::Qml)
 target_compile_definitions(launcher-probe PRIVATE LAUNCHER_QML="${LAUNCHER_PACKAGE}/contents/ui/LauncherSurface.qml")
+
+add_executable(launcher-art tests/launcher-art.cpp)
+target_link_libraries(launcher-art PRIVATE Qt6::Gui)

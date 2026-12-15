@@ -41,6 +41,8 @@ with tempfile.TemporaryDirectory() as td:
         "shine": ["launcher_icon_shine_54.svg", "launcher_icon_shine_54.png", "round_shine_54x54.png"],
         "shadow": ["launcher_icon_shadow_62.svg", "launcher_icon_shadow_62.png"],
         "glow": ["launcher_icon_glow_62.svg", "launcher_icon_glow_62.png", "round_glow_62x62.png"],
+        "running": ["launcher_arrow_ltr_19.svg"],
+        "active": ["launcher_arrow_rtl_19.svg"],
     }
     urls, manifest = {}, {}
     for role, names in lookup.items():
@@ -64,5 +66,6 @@ with tempfile.TemporaryDirectory() as td:
     for needed in ("launcher/Launcher.cpp", "unity-shared/UnitySettings.cpp"):
         if not (out / needed).is_file():
             raise SystemExit("Missing required source: "+needed)
-    if not urls["dash"]:
-        raise SystemExit("Missing original Dash artwork; inspect exported inventory")
+    for role in ("dash","back","edge","shine","shadow","running","active"):
+        if not urls[role]:
+            raise SystemExit("Missing original artwork: "+role)

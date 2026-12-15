@@ -1,23 +1,22 @@
 import QtQuick
-import org.kde.kirigami as Kirigami
 import "generated/assets.js" as Art
 
 Item {
     id: root
     implicitWidth: 64
     implicitHeight: 744
-    // Width verified from UnitySettings.cpp. Other geometry and colors
-    // are an explicit fixture trial until Launcher/IconRenderer are audited.
     readonly property int tileSize: 54
     readonly property int iconSize: 48
-    readonly property int pitch: 60
-    readonly property bool dashReady: dashIcon.status === Image.Ready
+    readonly property int pitch: 59
+    readonly property bool dashReady: dashTile.ready
+    readonly property bool allTilesReady: dashTile.ready && trashTile.ready &&
+        app0.ready && app1.ready && app2.ready && app3.ready
     function art(role) {
         return Art.files[role] ? Qt.resolvedUrl("generated/" + Art.files[role]) : ""
     }
     Rectangle {
         anchors.fill: parent
-        color: "#3b3037"
+        color: "#3b3037" // fixed provisional background, not wallpaper-derived
     }
     Rectangle {
         anchors.right: parent.right
@@ -27,88 +26,56 @@ Item {
     }
     component Tile: Item {
         id: tile
-        required property string iconName
-        property bool dash: false
+        required property string tileId
         property bool running: false
         property bool active: false
+        readonly property bool ready: tileImage.status === Image.Ready
+            && (!running || runningMarker.status === Image.Ready)
+            && (!active || activeMarker.status === Image.Ready)
         width: root.tileSize
         height: root.tileSize
         Image {
+            id: tileImage
             anchors.centerIn: parent
             width: 62; height: 62
-            source: root.art("shadow")
-            visible: status === Image.Ready
+            source: Qt.resolvedUrl("generated/tile-" + tile.tileId + ".png")
+            smooth: true
         }
-        Rectangle {
-            anchors.fill: parent
-            radius: 6
-            color: tile.active ? "#82543d" : "#4d464b"
-        }
-        Image { anchors.fill: parent; source: root.art("back"); visible: status === Image.Ready; opacity: 0.8 }
-        Kirigami.Icon {
-            anchors.centerIn: parent
-            width: root.iconSize; height: root.iconSize
-            source: tile.iconName
-            visible: !tile.dash
-        }
-        Image { anchors.fill: parent; source: root.art("edge"); visible: status === Image.Ready }
-        Image { anchors.fill: parent; source: root.art("shine"); visible: status === Image.Ready }
-        // Original running-state marker composition is pending.
-        Text {
+        Image {
+            id: runningMarker
             visible: tile.running
-            anchors.left: parent.left
-            anchors.leftMargin: -4
+            x: -(root.width-root.tileSize)/2
             anchors.verticalCenter: parent.verticalCenter
-            text: "▸"
-            color: "#f0ede8"
-            font.pixelSize: 12
+            width: 10; height: 19
+            source: root.art("running")
+            fillMode: Image.PreserveAspectFit
         }
-        Text {
+        Image {
+            id: activeMarker
             visible: tile.active
-            anchors.right: parent.right
-            anchors.rightMargin: -4
+            x: tile.width + (root.width-root.tileSize)/2-width
             anchors.verticalCenter: parent.verticalCenter
-            text: "◂"
-            color: "#f0ede8"
-            font.pixelSize: 12
+            width: 10; height: 19
+            source: root.art("active")
+            fillMode: Image.PreserveAspectFit
         }
     }
     Column {
         anchors.top: parent.top
-        anchors.topMargin: 3
+        anchors.topMargin: 5
         anchors.horizontalCenter: parent.horizontalCenter
         spacing: root.pitch-root.tileSize
-        Tile {
-            id: dashTile
-            iconName: ""
-            dash: true
-            Image {
-                id: dashIcon
-                anchors.centerIn: parent
-                width: root.iconSize; height: root.iconSize
-                source: root.art("dash")
-                fillMode: Image.PreserveAspectFit
-            }
-        }
-        Repeater {
-            model: [
-                {icon:"system-file-manager",running:true,active:true},
-                {icon:"firefox",running:true,active:false},
-                {icon:"utilities-terminal",running:false,active:false},
-                {icon:"preferences-system",running:false,active:false}
-            ]
-            Tile {
-                required property var modelData
-                iconName: modelData.icon
-                running: modelData.running
-                active: modelData.active
-            }
-        }
+        Tile { id: dashTile; tileId: "dash" }
+        Tile { id: app0; tileId: "files"; running: true; active: true }
+        Tile { id: app1; tileId: "firefox"; running: true }
+        Tile { id: app2; tileId: "terminal" }
+        Tile { id: app3; tileId: "settings" }
     }
     Tile {
+        id: trashTile
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 4
+        anchors.bottomMargin: 5
         anchors.horizontalCenter: parent.horizontalCenter
-        iconName: "user-trash"
+        tileId: "trash"
     }
 }

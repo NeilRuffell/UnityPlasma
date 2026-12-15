@@ -22,10 +22,13 @@ int main(int argc, char **argv) {
         const auto dpr=view.devicePixelRatio();
         const bool geometry=!im.isNull() && qAbs(im.width()-qRound(64*dpr))<=1 && qAbs(im.height()-qRound(744*dpr))<=1;
         const bool scale=qAbs(dpr-qEnvironmentVariable("QT_SCALE_FACTOR").toDouble())<0.01;
-        const bool artwork=view.rootObject()->property("dashReady").toBool();
+        const bool artwork=view.rootObject()->property("dashReady").toBool()
+            && view.rootObject()->property("allTilesReady").toBool();
+        const bool spacing=view.rootObject()->property("pitch").toInt()==59
+            && view.rootObject()->property("tileSize").toInt()==54;
         const bool saved=!im.isNull() && im.save(args.at(1));
-        qInfo()<<"logical"<<view.size()<<"physical"<<im.size()<<"DPR"<<dpr<<"geometry"<<geometry<<"dash artwork"<<artwork<<"saved"<<saved;
-        app.exit(geometry && scale && artwork && saved ? 0 : 4);
+        qInfo()<<"logical"<<view.size()<<"physical"<<im.size()<<"DPR"<<dpr<<"geometry"<<geometry<<"all tile artwork"<<artwork<<"spacing"<<spacing<<"saved"<<saved;
+        app.exit(geometry && scale && artwork && spacing && saved ? 0 : 4);
     });
     return app.exec();
 }
