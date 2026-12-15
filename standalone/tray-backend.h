@@ -21,6 +21,7 @@ public:
     bool hostRegistered() const {return m_owned;}
     int protocolVersion() const {return 0;}
     QVariantList items() const;
+    bool activate(const QString &key,int x,int y);
 public slots:
     Q_SCRIPTABLE void RegisterStatusNotifierItem(const QString &serviceOrPath);
     Q_SCRIPTABLE void RegisterStatusNotifierHost(const QString &service);
@@ -59,6 +60,7 @@ public:
         connect(m_backend,&TrayBackend::itemsChanged,this,&TrayModel::itemsChanged);
     }
     QVariantList items() const {return m_backend->items();}
+    Q_INVOKABLE bool activate(const QString &key,int x,int y) {return m_backend->activate(key,x,y);}
 signals:
     void itemsChanged();
 private:

@@ -175,6 +175,27 @@ void TrayBackend::remove(const QString &key)
         qInfo()<<"UNITYQT_TRAY_REMOVED"<<key;
     }
 }
+bool TrayBackend::activate(const QString &key,int x,int y)
+{
+    // Resolve only an existing, registered, visible item. Never accept a
+    // caller-supplied D-Bus destination or retarget a reused well-known name.
+    const auto it=m_items.constFind(key);
+    if (!m_owned || it==m_items.cend() || !it->registered ||
+        it->model.value("menuOnly").toBool()) return false;
+    const auto status=it->model.value("status").toString();
+    if (status!="Active" && status!="NeedsAttention") return false;
+    auto msg=QDBusMessage::createMethodCall(it->owner,it->path,itemInterface,
+        QStringLiteral("Activate"));
+    msg<<x<<y;
+    auto *watcher=new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(msg,1500),this);
+    connect(watcher,&QDBusPendingCallWatcher::finished,this,[key](QDBusPendingCallWatcher *w){
+        const auto reply=w->reply();w->deleteLater();
+        if (reply.type()==QDBusMessage::ReplyMessage)
+            qInfo()<<"UNITYQT_TRAY_ACTIVATION_REPLY"<<key;
+        else qWarning()<<"UNITYQT_TRAY_ACTIVATION_FAILED"<<key<<reply.errorMessage();
+    });
+    return true;
+}
 void TrayBackend::refresh()
 {
     for (const auto &key:m_items.keys()) fetch(key);
@@ -214,6 +235,7 @@ void TrayBackend::fetch(const QString &key)
         }
         const QVariantMap model{{"key",key},{"pid",it->pid},{"title",props.value("Title").toString()},
             {"status",status},{"iconName",props.value("IconName").toString()},
+            {"menuOnly",props.value("ItemIsMenu",false).toBool()},
             {"source",png.isEmpty()?QString():QStringLiteral("data:image/png;base64,")+QString::fromLatin1(png.toBase64())},
             {"iconWidth",image.width()},{"iconHeight",image.height()}};
         const bool initial=!it->registered;

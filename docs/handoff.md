@@ -69,3 +69,6 @@ Menu gate 89c5a2e: all earlier regressions pass, native menu export false, KWin 
 Direct menu gate passed at 843af6e, including old rename defect and native callback. Next bash qualify-standalone-tray.sh; primary-output tray watcher and pixmap candidate only. No installed changes.
 
 Tray gate 12e7ebf failed before pixmap rendering: same-process multiple D-Bus connections rejected by old guard, QML SCRIPTABLE false model. Corrective patch pending host qualification. Retry bash qualify-standalone-tray.sh. No installation.
+
+
+Standalone tray gate passed at 0d0c3a5. Next `bash qualify-standalone-tray-actions.sh`: primary action from the rendered tray delegate, native application callback and stale-item rejection. No installation; physical pointer input, context menus, scroll and production service lifecycle remain pending.

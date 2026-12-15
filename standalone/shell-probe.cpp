@@ -229,6 +229,8 @@ int main(int argc, char **argv)
     int commandNumber=0;
     QSet<QString> capturedMenus;
     bool traySeen=false,trayRemoved=false;
+    const bool trayActionGate=qEnvironmentVariable("UNITYQT_TRAY_ACTION_GATE")=="1";
+    QString fixtureTrayKey;
     QTimer timer;
     QObject::connect(&timer,&QTimer::timeout,&app,[&]{
         if (QFileInfo::exists(evidence.filePath("stop"))) {
@@ -264,6 +266,19 @@ int main(int argc, char **argv)
                     if (img.isNull() || !img.save(evidence.filePath("tray-registered.png"))) {app.exit(15);return;}
                 }
                 QJsonObject record{{"panels",panels},{"registered",QJsonArray::fromStringList(tray->registeredItems())}};
+                if (trayActionGate && phase=="registered") {
+                    const auto keys=tray->registeredItems();
+                    // No arbitrary or host item can be exercised by this test.
+                    if (keys.size()!=1 || !target || fixturePid==0) {app.exit(15);return;}
+                    fixtureTrayKey=keys.constFirst();
+                    QVariant accepted;
+                    const bool invoked=QMetaObject::invokeMethod(target->rootObject(),"fixtureTrayActivate",
+                        Q_RETURN_ARG(QVariant,accepted),Q_ARG(QVariant,QVariant(fixturePid)));
+                    record.insert("activationRequested",invoked && accepted.toBool());
+                } else if (trayActionGate && phase=="removed") {
+                    record.insert("staleActivationRejected",!fixtureTrayKey.isEmpty() &&
+                        !tray->activate(fixtureTrayKey,0,0));
+                }
                 QSaveFile out(evidence.filePath("tray-"+phase+".json"));
                 if (!out.open(QIODevice::WriteOnly) || out.write(QJsonDocument(record).toJson())<0 || !out.commit()) {app.exit(15);return;}
                 if (phase=="registered") traySeen=true;

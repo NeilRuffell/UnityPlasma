@@ -21,6 +21,10 @@ int main(int argc,char **argv) {
         painter.drawEllipse(3,3,42,42); painter.end();
         QSystemTrayIcon tray{QIcon(pix)};
         tray.setToolTip("UnityPlasma Indicator Fixture");
+        QObject::connect(&tray,&QSystemTrayIcon::activated,&app,[](QSystemTrayIcon::ActivationReason reason){
+            if (reason==QSystemTrayIcon::Trigger) qInfo()<<"fixture tray activated Trigger";
+            else qInfo()<<"fixture tray activation other"<<int(reason);
+        });
         qInfo()<<"fixture tray available"<<QSystemTrayIcon::isSystemTrayAvailable();
         tray.show();
         qInfo()<<"fixture tray shown";

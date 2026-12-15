@@ -17,9 +17,21 @@ PanelSurface {
             id: trayIcons
             model: surface.nativeTray
             delegate: Item {
+                id: trayItem
                 required property var modelData
                 width: 24
                 height: 24
+                function activateAt(x,y) {
+                    if (!surface.trayAttached || !iconReady || modelData.menuOnly) return false
+                    const pos=mapToGlobal(x,y)
+                    return unityTrayModel.activate(modelData.key,Math.round(pos.x),Math.round(pos.y))
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    acceptedButtons: Qt.LeftButton
+                    enabled: !trayItem.modelData.menuOnly && trayItem.iconReady
+                    onClicked: mouse => trayItem.activateAt(mouse.x,mouse.y)
+                }
                 readonly property bool iconReady: modelData.source ? pixmap.status===Image.Ready : !!modelData.iconName
                 Image {
                     id: pixmap
@@ -37,6 +49,17 @@ PanelSurface {
                 }
             }
         }
+    }
+    // Qualification hook uses the same rendered delegate's action as the
+    // mouse handler; it is not a physical pointer-event test.
+    function fixtureTrayActivate(pid) {
+        if (!unityTrayPrimary || pid<=0) return false
+        for (let i=0;i<trayIcons.count;i++) {
+            const item=trayIcons.itemAt(i)
+            if (item && item.modelData.pid===pid && item.iconReady)
+                return item.activateAt(item.width/2,item.height/2)
+        }
+        return false
     }
     function trayEvidence() {
         const rows=[]

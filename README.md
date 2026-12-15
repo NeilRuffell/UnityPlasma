@@ -73,3 +73,6 @@ Standalone menu gate compiled but native exporter was disabled at 89c5a2e; retry
 Direct menu import passed at 843af6e. Next `bash qualify-standalone-tray.sh` (nested only).
 
 Standalone tray registration/model gate failed at 12e7ebf; retry `bash qualify-standalone-tray.sh` with corrected registration and QML model.
+
+
+Standalone tray gate passed at 0d0c3a5. Next `bash qualify-standalone-tray-actions.sh`: primary action from the rendered tray delegate, native application callback and stale-item rejection. No installation; physical pointer input, context menus, scroll and production service lifecycle remain pending.
