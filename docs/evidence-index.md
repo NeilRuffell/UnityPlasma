@@ -22,7 +22,7 @@ From repository root after fast-forwarding the candidate branch: bash qualify-re
 
 See [Xenial inventory first result](xenial-inventory-first-results.md) and [second result](xenial-inventory-second-results.md) for earlier failures; [successful third result](xenial-inventory-results.md) records the authenticated package versions, hashes and first isolated appearance candidate.
 
-[Wallpaper results and typography candidate](xenial-wallpaper-results.md): `bash preview.sh --xenial-wallpaper --xenial-fonts`.
+[Wallpaper results and typography candidate](xenial-wallpaper-results.md) remains historical; [appearance policy and font results](appearance-policy.md) supersede historical font/icon integration as release work.
 
 ## Reference provenance
 

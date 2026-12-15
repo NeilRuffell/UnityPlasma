@@ -1,6 +1,7 @@
 #include <QGuiApplication>
 #include <QFont>
 #include <QFontInfo>
+#include <QFontDatabase>
 #include <QRawFont>
 #include <QDir>
 #include <QTextStream>
@@ -34,6 +35,26 @@ int main(int argc, char **argv)
 {
     QGuiApplication app(argc, argv);
     const auto args = app.arguments();
+    if (args.size() == 2 && args[1] == "--installed-defaults") {
+        const auto families = QFontDatabase::families(QFontDatabase::Latin);
+        const auto regular = requested("Ubuntu", 11);
+        const auto bold = requested("Ubuntu", 11, true);
+        const auto mono = requested("Ubuntu Mono", 13);
+        const QFontInfo regInfo(regular), boldInfo(bold), monoInfo(mono);
+        const bool ui = families.contains("Ubuntu") && regInfo.family() == "Ubuntu"
+                        && !regInfo.bold() && boldInfo.family() == "Ubuntu" && boldInfo.bold();
+        const bool fixed = families.contains("Ubuntu Mono") && monoInfo.family() == "Ubuntu Mono";
+        qInfo() << "UNITY_INSTALLED_FONT_DEFAULTS" << "ui" << ui << "fixed" << fixed
+                << regInfo.family() << boldInfo.family() << monoInfo.family();
+        QTextStream out(stdout);
+        if (ui || fixed) {
+            out << "[General]\n";
+            if (ui) out << "font=" << regular.toString() << "\nmenuFont=" << regular.toString() << "\n";
+            if (fixed) out << "fixed=" << mono.toString() << "\n";
+            if (ui) out << "[WM]\nactiveFont=" << bold.toString() << "\n";
+        }
+        return 0;
+    }
     if (args.size() != 3 || (args[1] != "--prepare" && args[1] != "--verify"))
         return 2;
     const QDir dir(args[2]);

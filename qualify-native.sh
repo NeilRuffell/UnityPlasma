@@ -52,6 +52,14 @@ if [[ -n "${UNITY_PREVIEW_FONT_DIR:-}" ]]; then
         > "$dir/font-defaults.ini" 2> "$dir/font-prepare.log"
     # Serialize using this host's Qt QFont rather than hard-coded Qt5 fields.
     cat "$dir/font-defaults.ini" > "$XDG_CONFIG_HOME/kdeglobals"
+elif [[ "${UNITY_PREVIEW:-}" == 1 ]]; then
+    # Fresh disposable session only. No existing preference is replaced.
+    env QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME= \
+        "$root/build/font-probe" --installed-defaults \
+        > "$dir/installed-font-defaults.ini" 2> "$dir/installed-font-defaults.log"
+    if [[ -s "$dir/installed-font-defaults.ini" && ! -e "$XDG_CONFIG_HOME/kdeglobals" ]]; then
+        cp "$dir/installed-font-defaults.ini" "$XDG_CONFIG_HOME/kdeglobals"
+    fi
 fi
 mkdir -p "$sandbox/desktop"
 printf 'XDG_DESKTOP_DIR="%s"\n' "$sandbox/desktop" > "$XDG_CONFIG_HOME/user-dirs.dirs"
@@ -132,6 +140,18 @@ s=s.replace("    // Native qualification hook", """
                 var path = decodeURIComponent(Qt.resolvedUrl("native-panel.png").toString().replace(/^file:\\/\\//, ""))
                 var ok = result.saveToFile(path)
                 console.info("UNITY_NATIVE_CAPTURE", ok, surface.width, surface.height)
+                if (ok && surface.useSystemFonts) {
+                    var base = Application.font
+                    var title = surface.renderedTitleFont
+                    var clock = surface.renderedClockFont
+                    var sizes = base.pointSize > 0 ?
+                        Math.abs(title.pointSize-base.pointSize)<0.01 && Math.abs(clock.pointSize-base.pointSize)<0.01 :
+                        title.pixelSize === base.pixelSize && clock.pixelSize === base.pixelSize
+                    console.info("UNITY_NATIVE_FONT_POLICY",
+                        title.family === base.family && clock.family === base.family && title.bold && sizes,
+                        JSON.stringify({family:base.family,pointSize:base.pointSize,pixelSize:base.pixelSize,
+                            titleFamily:title.family,titlePointSize:title.pointSize,clockFamily:clock.family,clockPointSize:clock.pointSize}))
+                }
                 if (ok) running = false
             })
         }

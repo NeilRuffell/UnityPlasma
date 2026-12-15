@@ -20,7 +20,7 @@ Use the development/panel-baseline branch. No sudo or host installation. A dispo
 
 For the first historical appearance candidate, use `bash preview.sh --xenial-wallpaper`. This stages the authenticated original Xenial default wallpaper in the disposable nested desktop only; the ordinary preview remains available. See [inventory results](docs/xenial-inventory-results.md).
 
-The historical font candidate is opt-in: `bash preview.sh --xenial-wallpaper --xenial-fonts`. Original wallpaper is a proposed customizable default, never an enforced setting. Font files are staged privately, not installed.
+The original wallpaper is an optional customizable default. Ubuntu fonts may be initial defaults if installed already; live shell fonts and application icons follow native settings. Historical pinned font staging (`--xenial-fonts`) remains a known-failing reference experiment only. See [appearance policy](docs/appearance-policy.md).
 
 ## Development
 

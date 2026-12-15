@@ -16,8 +16,18 @@ Item {
         mipmap: false
         asynchronous: false
     }
-    // Unity title uses the configured window-title font, at 96 logical DPI.
-    // Ubuntu Bold 11 is the matched typography trial; original settings pending.
+    // Standalone historical fixture retains its pinned font trial.
+    // Native shell text follows the current application font.
+    property bool useSystemFonts: false
+    readonly property font nativeTitleFont: {
+        const base = Application.font
+        const options = {family: base.family, bold: true, italic: base.italic}
+        if (base.pointSize > 0) options.pointSize = base.pointSize
+        else options.pixelSize = Math.max(1, base.pixelSize)
+        return Qt.font(options)
+    }
+    readonly property font renderedTitleFont: titleLabel.font
+    readonly property font renderedClockFont: clockLabel.font
     property string titleText: "Ubuntu Desktop"
     property bool titleActive: true
     // Keep deterministic fixture text unless the native containment enables time.
@@ -71,9 +81,9 @@ Item {
     // and experimental alternatives for controlled fixture comparisons.
     property string typographyMode: "fractional-x"
     readonly property bool alignedTitle: typographyMode !== "baseline"
-    readonly property bool largeFontTrial: typographyMode === "fractional-44"
+    readonly property bool largeFontTrial: !useSystemFonts && typographyMode === "fractional-44"
     readonly property real titleDpr: Math.max(1, root.Screen.devicePixelRatio)
-    readonly property real titleScaleX: largeFontTrial ? 1/3 :
+    readonly property real titleScaleX: useSystemFonts ? 1 : largeFontTrial ? 1/3 :
         (typographyMode === "fractional-x" || typographyMode === "fractional-qt" ? 44/45 : 1)
     readonly property real titleScaleY: largeFontTrial ? 1/3 : 1
     Item {
@@ -104,11 +114,8 @@ Item {
             id: titleLabel
             objectName: "titleLabel"
             text: root.titleText
-            font.family: "Ubuntu"
-            // 11pt at 96 DPI = 44/3 logical px. Integer 44px/3
-            // trial avoids the 15px rounding of the standard Qt font.
-            font.pixelSize: root.largeFontTrial ? 44 : 15
-            font.bold: true
+            font: root.useSystemFonts ? root.nativeTitleFont :
+                Qt.font({family: "Ubuntu", pixelSize: root.largeFontTrial ? 44 : 15, bold: true})
             renderType: root.typographyMode === "fractional-qt" || root.largeFontTrial ?
                 Text.QtRendering : Text.NativeRendering
             color: root.titleActive ? "#dfdbd2" : "#807d78"
@@ -149,12 +156,13 @@ Item {
             }
         }
         Text {
+            id: clockLabel
             objectName: "unityClock"
             anchors.verticalCenter: parent.verticalCenter
             text: root.clockText
             color: "#dfdbd2"
-            font.family: "Ubuntu"
-            font.pixelSize: 13
+            font: root.useSystemFonts ? Application.font :
+                Qt.font({family: "Ubuntu", pixelSize: 13})
         }
         Loader {
             id: sessionLoader

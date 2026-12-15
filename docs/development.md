@@ -2,7 +2,7 @@
 
 Current source of truth: [status](status.md), [roadmap](roadmap.md), [handoff](handoff.md), and [evidence index](evidence-index.md). Read these with [AGENTS.md](../AGENTS.md). This checkpoint supersedes earlier phase-specific pending lists, while preserving the complete historical notes below.
 
-The functional shell baseline now exists: native panel and launcher, window state/actions, native global menu (one known compatibility failure), tray/clock, Dash application catalog, guarded session actions and two same-scale nested outputs. Interactive preview is available; operator acceptance and screenshot evidence are not yet recorded. Development advances to preview-driven historical visual refinement and remaining interaction gaps, alongside mixed-DPI qualification, then production readiness. HUD is last. No main merge, host install, or historical fidelity claim.
+The functional shell baseline now exists: native panel and launcher, window state/actions, native global menu (one known compatibility failure), tray/clock, Dash application catalog, guarded session actions and two same-scale nested outputs. Interactive preview startup and historical wallpaper captures passed at their recorded revisions; physical input acceptance remains outstanding. Follow the operator-defined [appearance policy](appearance-policy.md). Development advances to preview-driven historical visual refinement and remaining interaction gaps, alongside mixed-DPI qualification, then production readiness. HUD is last. No main merge, host install, or historical fidelity claim.
 
 ## Historical phase log (retained verbatim)
 

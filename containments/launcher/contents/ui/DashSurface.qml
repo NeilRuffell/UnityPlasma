@@ -9,6 +9,14 @@ import org.kde.plasma.private.kicker as Kicker
 Controls.Popup {
     id: dash
     property var appletInterface
+    function roleFont(ratio, heading) {
+        const base = Application.font
+        if (ratio === 1 && !heading) return base
+        const options = {family: base.family, bold: heading || base.bold, italic: base.italic}
+        if (base.pointSize > 0) options.pointSize = base.pointSize * ratio
+        else options.pixelSize = Math.max(1, Math.round(base.pixelSize * ratio))
+        return Qt.font(options)
+    }
     property var apps: null
     property var catalog: []
     property alias query: search.text
@@ -151,8 +159,7 @@ Controls.Popup {
                         placeholderText: "Search applications"
                         placeholderTextColor: "#b9b4af"
                         color: "#ffffff"
-                        font.family: "Ubuntu"
-                        font.pixelSize: 19
+                        font: dash.roleFont(19/13, false)
                         background: Item {}
                         onAccepted: {
                             if (dash.results.length>0) {
@@ -172,9 +179,7 @@ Controls.Popup {
                 Layout.fillWidth: true
                 text: dash.query.trim() ? "Applications — "+dash.results.length : "Applications"
                 color: "#f0ede8"
-                font.family: "Ubuntu"
-                font.pixelSize: 17
-                font.bold: true
+                font: dash.roleFont(17/13, true)
             }
             Item {
                 Layout.fillWidth: true
@@ -222,8 +227,7 @@ Controls.Popup {
                             height: 38
                             text: tile.modelData.name
                             color: "#ffffff"
-                            font.family: "Ubuntu"
-                            font.pixelSize: 13
+                            font: dash.roleFont(1, false)
                             horizontalAlignment: Text.AlignHCenter
                             wrapMode: Text.Wrap
                             elide: Text.ElideRight
@@ -242,8 +246,7 @@ Controls.Popup {
                     visible: dash.results.length===0
                     text: dash.appCount ? "No applications found" : "Loading applications…"
                     color: "#dfdbd2"
-                    font.family: "Ubuntu"
-                    font.pixelSize: 16
+                    font: dash.roleFont(16/13, false)
                 }
             }
         }

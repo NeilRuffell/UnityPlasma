@@ -10,8 +10,8 @@ Environment observed: Kubuntu 26.10, Plasma/KWin 6.7.5, Qt 6.11.2 in earlier evi
 |---|---|---|
 | Native fixed containments | Nested pass | Production layout and install |
 | Panel background | Five software scales max RGB error 1 vs independent GTK source-derived strip; native capture also compared | Original VM and full historical comparison; effective window DPR vs screen DPR |
-| Typography | Fractional-x development candidate improves four states | Original font staging candidate pending; residual rendering differences and VM matching |
-| Launcher artwork | Five static scales and native geometry pass | Original composite comparison, wallpaper-derived background, host icons, live tint |
+| Typography | Fractional-x development candidate improves four states | Native font inheritance candidate pending; historical font resolution failed; VM matching remains |
+| Launcher artwork | Five static scales and native geometry pass | Original composite comparison, wallpaper-derived background, live tint; native icon theme retained |
 | Active window and controls | Native state/action-path pass | Physical clicks, exact title/menu selection and decorations |
 | Launcher tasks and pins | Native minimize/reactivate/close and stopped pin fixture launch pass | Real app diversity, pin management, sorting, overflow, Trash |
 | Grouping and quicklists | Two-window selection and quit pass | Historical menu style, actual spread, external app actions |
@@ -21,7 +21,7 @@ Environment observed: Kubuntu 26.10, Plasma/KWin 6.7.5, Qt 6.11.2 in earlier evi
 | Session menu | Six available action routes and invalid rejection pass through intercepted adapter | Real native action execution deliberately not tested; popup styling |
 | Multi-output | Two 1366x768 logical outputs at 1.5, four compositor-verified docks; fixture filtering on either monitor in separate runs | Cross-output movement, mixed DPI, work-area/maximize, hotplug/rearrangement and physical displays |
 | Interactive preview | Startup capture and geometry pass | Physical interaction acceptance; matched original VM images |
-| Historical appearance inventory | Ten packages authenticated; original wallpaper candidate rendered and compared | Original VM matching; opt-in historical font candidate pending |
+| Historical appearance inventory | Ten packages authenticated; original wallpaper candidate rendered and compared | Original VM matching; optional pinned-font resolution failed; no icon theme integration |
 | Performance | Not measured | Matched stock Plasma comparison |
 | Production session | Not implemented | Dedicated login session, reversible install/uninstall, defaults and recovery |
 | HUD | Not started | Last phase |

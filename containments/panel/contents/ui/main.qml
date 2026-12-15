@@ -70,6 +70,7 @@ ContainmentItem {
     }
     PanelSurface {
         id: surface
+        useSystemFonts: true
         anchors.fill: parent
         titleText: windowTracker.activeTitle
         liveIndicators: true
