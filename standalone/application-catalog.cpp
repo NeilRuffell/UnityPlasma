@@ -32,6 +32,9 @@ bool ApplicationCatalog::launch(const QString &identity)
     const auto service=m_services.value(identity);
     if (!service || m_status=="pending") return false;
     if (!m_nativeLaunch) {
+#ifdef UNITYQT_RELEASE_RUNTIME
+    return false;
+#else
     // Qualification only permits the explicitly staged fixture.
     if (qEnvironmentVariable("UNITYQT_APP_GATE")!="1"
         || identity!="org.unityqt.dashfixture.desktop" || !m_status.isEmpty()) return false;
@@ -42,6 +45,7 @@ bool ApplicationCatalog::launch(const QString &identity)
         QStandardPaths::locate(QStandardPaths::ApplicationsLocation,entry);
     if (QFileInfo(resolved).canonicalFilePath()!=QFileInfo(expected).canonicalFilePath()
         || !QFileInfo(expected).isFile()) return false;
+#endif
     }
     // KIO owns desktop-entry expansion and launching; no manual Exec parsing.
     auto *job=new KIO::ApplicationLauncherJob(service,this);

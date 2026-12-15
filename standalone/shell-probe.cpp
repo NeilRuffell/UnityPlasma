@@ -37,6 +37,12 @@
 #include <LayerShellQt/Window>
 #include <memory>
 #include <vector>
+#ifdef UNITYQT_RELEASE_RUNTIME
+#include <QSocketNotifier>
+#include <signal.h>
+#include <sys/signalfd.h>
+#include <unistd.h>
+#endif
 
 struct Surface {
     QString kind;
@@ -44,18 +50,38 @@ struct Surface {
     std::unique_ptr<QQuickView> view;
 };
 
+#ifndef UNITYQT_RELEASE_RUNTIME
 static bool marker(const QString &file)
 {
     QFile f(file);
     return f.open(QIODevice::WriteOnly | QIODevice::NewOnly) && f.write("ok\n") == 3;
 }
+#endif
 
 int main(int argc, char **argv)
 {
+#ifdef UNITYQT_RELEASE_RUNTIME
+    sigset_t signalsToWatch;
+    sigemptyset(&signalsToWatch);
+    sigaddset(&signalsToWatch,SIGTERM);
+    sigaddset(&signalsToWatch,SIGINT);
+    if (sigprocmask(SIG_BLOCK,&signalsToWatch,nullptr)<0) return 2;
+    const int signalFd=signalfd(-1,&signalsToWatch,SFD_NONBLOCK|SFD_CLOEXEC);
+    if (signalFd<0) return 2;
+#endif
     QApplication app(argc, argv);
 #ifdef UNITYQT_RELEASE_RUNTIME
     app.setApplicationName("unityqt-shell");
     app.setDesktopFileName("org.unityqt.shell");
+    QSocketNotifier termination(signalFd,QSocketNotifier::Read,&app);
+    QObject::connect(&termination,&QSocketNotifier::activated,&app,[&]{
+        signalfd_siginfo info{};
+        if (::read(signalFd,&info,sizeof(info))==sizeof(info)) app.quit();
+    });
+    QObject::connect(&app,&QCoreApplication::aboutToQuit,&app,[&]{
+        termination.setEnabled(false);
+        ::close(signalFd);
+    });
 #else
     app.setApplicationName("unityqt-shell-probe");
     app.setDesktopFileName("org.unityqt.shellprobe");
@@ -83,6 +109,10 @@ int main(int argc, char **argv)
         qEnvironmentVariable("XDG_SESSION_DESKTOP")!="unityqt" ||
         !qEnvironmentVariable("XDG_CURRENT_DESKTOP").split(':').contains("UnityQt")) return 2;
     const QDir panel(args[2]),launcher(args[3]);
+    auto *busInterface=QDBusConnection::sessionBus().interface();
+    if (!busInterface) return 2;
+    const QDBusReply<bool> plasma=busInterface->isServiceRegistered("org.kde.plasmashell");
+    if (!plasma.isValid() || plasma.value()) return 2;
     const bool live=true;
 #else
     const bool nativeSession=false;

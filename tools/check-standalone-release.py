@@ -8,9 +8,17 @@ def geometry(phase):
     return rows[0]
 a,b=geometry("after"),geometry("release")
 assert a["screens"]==b["screens"] and a["fixtures"]==b["fixtures"],(a,b)
-assert len(b["docks"])==4,b
+assert len(b["docks"])==4 and len(b["desktops"])==2,b
 pid=int((p/"release/shell-pid.txt").read_text())
-assert all(d["pid"]==pid for d in b["docks"]),b
+assert all(d["pid"]==pid for d in b["docks"]+b["desktops"]),b
+def normalized(rows):
+    return sorted([{k:v for k,v in d.items() if k!="pid"} for d in rows],key=lambda r:(r["name"],r["x"],r["y"]))
+assert normalized(a["docks"])==normalized(b["docks"]),(a,b)
+assert normalized(a["desktops"])==normalized(b["desktops"]),(a,b)
+assert (p/"release/rejected-session-code.txt").read_text().strip()=="2"
+entry=(p/"release-protocol.desktop").read_text()
+assert "X-KDE-Wayland-Interfaces=org_kde_plasma_window_management\n" in entry and "fake_input" not in entry
+assert not (p/"release-forbidden-symbols.txt").read_text().strip()
 assert (p/"after/kwin-owner.txt").read_text()==(p/"release/kwin-owner.txt").read_text()
 assert int((p/"release/heartbeat.txt").read_text())>int((p/"after/heartbeat.txt").read_text())
 assert (p/"release/plasma-owner.txt").read_text().strip()=="(false,)"

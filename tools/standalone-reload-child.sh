@@ -314,12 +314,18 @@ if [[ "${UNITYQT_RELEASE_GATE:-}" == 1 ]]; then
     snapshot "$dir/release" release
     heartbeat > "$dir/release/heartbeat.txt"
     awk '$6 ~ /^\/usr\/.*\.so/ {print $6}' "/proc/$pid/maps" | sort -u > "$dir/release/runtime-library-paths.txt"
-    ! grep -Ei '/lib(plasma|KF6Plasma|taskmanager)' "$dir/release/runtime-library-paths.txt"
+    if grep -Ei '/lib(plasma|KF6Plasma|taskmanager)' "$dir/release/runtime-library-paths.txt"; then exit 1; fi
     python3 "$root/tools/check-standalone-release.py" "$dir" > "$dir/release-check.log" 2>&1
     kill "$pid"
     release_rc=0; wait "$pid" || release_rc=$?
     pid=
-    [[ "$release_rc" == 143 || "$release_rc" == 0 ]]
+    printf '%s\n' "$release_rc" > "$dir/release/shutdown-status.txt"
+    [[ "$release_rc" == 0 ]]
+    for name in org.kde.StatusNotifierWatcher com.canonical.AppMenu.Registrar; do
+        value="$(timeout 8 gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.NameHasOwner "$name")"
+        printf '%s %s\n' "$name" "$value" >> "$dir/release/released-names.txt"
+        [[ "$value" == '(false,)' ]]
+    done
     printf '0\n' > "$dir/release-status.txt"
 fi
 kill -0 "$fixture"

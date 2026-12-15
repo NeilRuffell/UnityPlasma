@@ -41,9 +41,13 @@ cmake --build build/standalone --target unityqt-shell-probe unityqt-window-fixtu
 if [[ "${UNITYQT_RELEASE_GATE:-}" == 1 ]]; then
     cmake --build build/standalone --target unityqt-shell -j2 >> "$dir/build.log" 2>&1
     ldd build/standalone/unityqt-shell > "$dir/release-linkage.txt"
-    ! grep -Ei 'lib(plasma|KF6Plasma|taskmanager)' "$dir/release-linkage.txt"
+    if grep -Ei 'lib(plasma|KF6Plasma|taskmanager)' "$dir/release-linkage.txt"; then exit 1; fi
     # Qualification-only protocol and command-file symbols must not leak.
-    ! strings build/standalone/unityqt-shell | grep -E 'UNITYQT_NESTED_INPUT_BOUND|task-command.txt|dash-command.txt|session-controls-request|org_kde_kwin_fake_input'
+    strings build/standalone/unityqt-shell > "$dir/release-strings.tmp"
+    if grep -E 'UNITYQT_NESTED_INPUT_BOUND|task-command.txt|dash-command.txt|session-controls-request|org_kde_kwin_fake_input' "$dir/release-strings.tmp" > "$dir/release-forbidden-symbols.txt"; then
+        rm "$dir/release-strings.tmp"; exit 1
+    fi
+    rm "$dir/release-strings.tmp"
 fi
 ldd build/standalone/unityqt-shell-probe > "$dir/linkage.txt"
 if grep -Ei 'lib(plasma|KF6Plasma)' "$dir/linkage.txt"; then exit 1; fi
