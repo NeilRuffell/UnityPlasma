@@ -35,3 +35,5 @@ Dedicated-account registration is retired. The operator requires direct login as
 Nested reload passed at 11262ad. Next `bash qualify-config-namespace.sh` (no installation); see same-account-session.md.
 
 First namespace gate failed; diagnostic recovery (no new nested windows): `python3 tools/recover-config-namespace.py config-namespace-EkaTwJ4T`. See same-account-session.md.
+
+Diagnostic recovered; retry `bash qualify-config-namespace.sh` with a migrated stock profile containing explicit opposing floating values. See same-account-session.md.

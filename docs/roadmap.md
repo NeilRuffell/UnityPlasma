@@ -12,4 +12,4 @@ The detailed gates below are retained; the operator-approved implementation orde
 
 ## Next concrete task
 
-Namespace gate failed at 3bbd093. Recover existing disposable config with `python3 tools/recover-config-namespace.py config-namespace-EkaTwJ4T` before further runtime changes. No new nested run needed. See [same-account evidence](same-account-session.md). Then qualify configuration isolation, service routing, physical login/live updates and multi-monitor, followed by native-styled indicators. HUD last.
+Recovered namespace diff matches KDE's floating-panel migration. Retry `bash qualify-config-namespace.sh` with explicit opposing floating settings in the disposable stock profile. Keep both bytewise assertions and verify separate Unity settings, application environment and fail-fast cleanup. See [same-account evidence](same-account-session.md). Then qualify native login routing and update rollback, physical outputs, native-styled indicators. HUD last.

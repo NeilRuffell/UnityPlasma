@@ -225,20 +225,11 @@ fi
 if [[ "${UNITY_NAMESPACE_GATE:-}" == 1 ]]; then
     [[ "${UNITY_RELOAD_GATE:-}" == 1 && -f "$UNITY_CONFIG_INIT_LIB" ]]
     mkdir "$dir/namespace"
-    cat > "$XDG_CONFIG_HOME/plasmashellrc" <<'INI'
-[PlasmaViews][Panel 3]
-shell=org.kde.plasma.desktop
-[PlasmaViews][Panel 3][Defaults]
-thickness=57
-[PlasmaViews][Panel 20][Defaults]
-thickness=81
-[PlasmaViews][Panel 21][Defaults]
-thickness=59
-[PlasmaViews][Panel 23][Defaults]
-thickness=83
-[UnityPlasmaSentinel]
-value=stock-settings-must-not-change
-INI
+    # Model an existing migrated Plasma 6 profile, not a Plasma 5 profile.
+    # KDE's floating-panel migration writes floating=0 when the key is absent.
+    # Use explicit opposite values so any Unity floating-setting write is
+    # still caught by the unchanged byte-for-byte comparison.
+    cp "$root/tests/namespace-stock-profile.ini" "$XDG_CONFIG_HOME/plasmashellrc"
     cp "$XDG_CONFIG_HOME/plasmashellrc" "$dir/namespace/stock-before.ini"
     python3 - "$root" <<'PY'
 import os,pathlib,sys

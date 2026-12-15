@@ -36,3 +36,5 @@ Current milestone: ed99acd7 independent shell gate passed. Dedicated-account ins
 Reload passed at 11262ad; next bash qualify-config-namespace.sh. Existing legacy entry observed in host preflight. See same-account-session.md; do not install until config isolation and routing qualified.
 
 First namespace gate failed at 3bbd093; recover disposable files with python3 tools/recover-config-namespace.py config-namespace-EkaTwJ4T. No rerun needed. Supervisor now reports child failures instead of waiting for timeout. See same-account-session.md.
+
+Recovered config diagnostic: stock floating=0 additions match native KDE migration source; separate Unity config contains correct panel values. Retry bash qualify-config-namespace.sh with explicit migrated stock floating=1. Exact byte comparisons retained. See same-account-session.md; no installer yet.
