@@ -57,6 +57,21 @@ p.floating = false;
 if (p.type !== "org.unityplasma.panel") throw new Error("Unexpected panel type: " + p.type);
 print("UNITY_PANEL " + p.id + " " + p.type + " " + p.height + " " + p.location);
 ' > "$UNITY_EVIDENCE/layout.log" 2>&1
+if [[ -n "${UNITY_MENU_PROBE:-}" ]]; then
+    gdbus call --session --dest org.kde.plasmashell --object-path /PlasmaShell --method org.kde.PlasmaShell.evaluateScript '
+var panelsList = panels();
+var p = null;
+for (var i=0; i<panelsList.length; ++i)
+    if (panelsList[i].type === "org.unityplasma.panel") p = panelsList[i];
+if (!p) throw new Error("Unity panel missing");
+var menu = p.addWidget("org.kde.plasma.appmenu");
+if (!menu) throw new Error("Stock global menu unavailable");
+menu.currentConfigGroup = ["General"];
+menu.writeConfig("compactView", false);
+menu.reloadConfig();
+print("UNITY_MENU_ADDED " + menu.id);
+' > "$UNITY_EVIDENCE/menu-layout.log" 2>&1
+fi
 if [[ -n "${UNITY_LAUNCHER_STAGE:-}" ]]; then
     gdbus call --session --dest org.kde.plasmashell --object-path /PlasmaShell --method org.kde.PlasmaShell.evaluateScript '
 if (knownPanelTypes.indexOf("org.unityplasma.launcher") < 0) throw new Error("Unity launcher missing");
@@ -199,6 +214,31 @@ if [[ -n "${UNITY_GROUP_PROBE:-}" ]]; then
     [[ "$failed" == 0 ]]
     wait "$fixture_pid"
     [[ "$(grep -c 'fixture close event' "$UNITY_EVIDENCE/group-probe.log")" -eq 2 ]]
+fi
+if [[ -n "${UNITY_MENU_PROBE:-}" ]]; then
+    [[ -x "$UNITY_MENU_PROBE" ]]
+    # Record registrar presence without contacting the host session bus.
+    gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.NameHasOwner com.canonical.AppMenu.Registrar > "$UNITY_EVIDENCE/menu-registrar.log" 2>&1 || true
+    QT_QPA_PLATFORMTHEME=kde "$UNITY_MENU_PROBE" > "$UNITY_EVIDENCE/menu-probe.log" 2>&1 &
+    fixture_pid=$!
+    trap 'kill "$fixture_pid" "$shell_pid" 2>/dev/null || true; wait "$fixture_pid" "$shell_pid" 2>/dev/null || true' EXIT
+    for ((i=0;i<28;i++)); do
+        [[ ! -s "$UNITY_STAGE/contents/ui/menu-closed.png" ]] || break
+        kill -0 "$shell_pid"
+        sleep 1
+    done
+    failed=0
+    for state in menu-a menu-b menu-closed; do
+        if [[ -s "$UNITY_STAGE/contents/ui/$state.png" ]]; then
+            cp "$UNITY_STAGE/contents/ui/$state.png" "$UNITY_EVIDENCE/$state.png"
+            grep -q "UNITY_MENU_STATE $state true" "$UNITY_EVIDENCE/plasmashell.log" || failed=1
+        else
+            failed=1
+        fi
+    done
+    [[ "$failed" == 0 ]]
+    wait "$fixture_pid"
+    grep -q 'menu fixture closed' "$UNITY_EVIDENCE/menu-probe.log"
 fi
 # Save only the private test configuration, not the operator's host config.
 if [[ -f "$XDG_CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc" ]]; then

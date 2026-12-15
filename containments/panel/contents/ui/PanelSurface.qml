@@ -25,7 +25,10 @@ Item {
     property bool canMinimize: false
     property bool canRestore: false
     property bool forceControls: false // diagnostic only; false in installed containment
-    readonly property bool controlsVisible: controlsAvailable && (panelHover.hovered || forceControls)
+    property bool externalHover: false
+    property bool menuVisible: false
+    property alias menuSlot: menuHost
+    readonly property bool controlsVisible: controlsAvailable && (panelHover.hovered || externalHover || forceControls || menuVisible)
     readonly property bool controlsReady: controlsLoader.status === Loader.Ready
         && controlsLoader.item !== null && controlsLoader.item.artworkReady
     signal controlRequested(string action)
@@ -60,7 +63,7 @@ Item {
     readonly property real titleScaleY: largeFontTrial ? 1/3 : 1
     Item {
         id: titleGroup
-        visible: !root.controlsVisible
+        visible: !root.controlsVisible && !root.menuVisible
         width: Math.min(titleLabel.implicitWidth * root.titleScaleX,
                         Math.max(0, indicatorRow.x - x - 8))
         clip: true
@@ -96,6 +99,15 @@ Item {
             color: root.titleActive ? "#dfdbd2" : "#807d78"
             transform: Scale { xScale: root.titleScaleX; yScale: root.titleScaleY }
         }
+    }
+    // The stock appmenu applet is hosted here, not in a general widget layout.
+    Item {
+        id: menuHost
+        x: root.controlsVisible ? 4 + 3*19 + 4 : 4
+        width: Math.max(0, indicatorRow.x-x-8)
+        height: root.height
+        visible: root.menuVisible
+        clip: true
     }
     Row {
         id: indicatorRow

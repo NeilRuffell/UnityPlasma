@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.21)
 project(UnityPlasma LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-find_package(Qt6 REQUIRED COMPONENTS Quick Gui Qml)
+find_package(Qt6 REQUIRED COMPONENTS Quick Gui Qml Widgets)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 set(PANEL_PACKAGE "${CMAKE_CURRENT_BINARY_DIR}/panel-package")
 # Always stage from authoritative sources; the script only rewrites changed bytes.
@@ -24,3 +24,6 @@ target_link_libraries(launcher-art PRIVATE Qt6::Gui)
 
 add_executable(window-probe tests/window-probe.cpp)
 target_link_libraries(window-probe PRIVATE Qt6::Gui)
+
+add_executable(menu-probe tests/menu-probe.cpp)
+target_link_libraries(menu-probe PRIVATE Qt6::Widgets)

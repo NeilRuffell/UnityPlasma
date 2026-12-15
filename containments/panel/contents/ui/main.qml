@@ -3,12 +3,56 @@ import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 
 ContainmentItem {
+    id: panel
+    // A single explicitly configured stock global-menu child is supported.
+    property var menuApplet: null
+    property Item menuItem: null
+    property bool forceMenu: false
+    readonly property bool menuAvailable: menuApplet !== null && menuItem !== null &&
+        (menuApplet.status === PlasmaCore.Types.ActiveStatus ||
+         menuApplet.status === PlasmaCore.Types.NeedsAttentionStatus ||
+         menuApplet.status === PlasmaCore.Types.AcceptingInputStatus)
+    readonly property bool menuEngaged: menuApplet !== null &&
+        (menuApplet.status === PlasmaCore.Types.NeedsAttentionStatus ||
+         menuApplet.status === PlasmaCore.Types.AcceptingInputStatus)
+    HoverHandler { id: panelPointer }
+    function attachMenu() {
+        var found=null
+        var widgets=Plasmoid.applets
+        for (var i=0; i<widgets.length; ++i) {
+            if (widgets[i].pluginName==="org.kde.plasma.appmenu") { found=widgets[i]; break }
+        }
+        if (!found) {
+            menuApplet=null
+            menuItem=null
+            return
+        }
+        var item=panel.itemFor(found)
+        if (!item) return
+        if (item !== menuItem || item.parent !== surface.menuSlot) {
+            menuApplet=found
+            menuItem=item
+            item.parent=surface.menuSlot
+            item.anchors.fill=surface.menuSlot
+            console.info("UNITY_APPMENU_ATTACHED")
+        }
+    }
+    // itemFor can initially be null while the native child completes.
+    Timer {
+        interval: 250
+        running: true
+        repeat: true
+        onTriggered: panel.attachMenu()
+    }
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
     ActiveWindowTracker { id: windowTracker }
     PanelSurface {
         id: surface
         anchors.fill: parent
         titleText: windowTracker.activeTitle
+        externalHover: panelPointer.hovered || panel.menuEngaged
+        menuVisible: panel.menuAvailable && windowTracker.hasActiveWindow &&
+            (panelPointer.hovered || panel.forceMenu || panel.menuEngaged)
         controlsAvailable: windowTracker.activeMaximized
         canClose: windowTracker.canClose
         canMinimize: windowTracker.canMinimize
@@ -18,4 +62,5 @@ ContainmentItem {
     // Native qualification hook
     // Window qualification hook
     // Control qualification hook
+    // Menu qualification hook
 }

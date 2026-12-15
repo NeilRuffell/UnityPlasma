@@ -134,6 +134,10 @@ if os.environ.get("UNITY_WINDOW_PROBE"):
         }
     }""")
     if "UNITY_WINDOW_STATE" not in s: raise SystemExit("Missing window capture hook")
+if os.environ.get("UNITY_MENU_PROBE"):
+    s=s.replace("property bool forceMenu: false","property bool forceMenu: true")
+    s=s.replace("    // Menu qualification hook",pathlib.Path("tests/menu-hook.qml.txt").read_text())
+    if "UNITY_MENU_STATE" not in s: raise SystemExit("Missing menu hook")
 if os.environ.get("UNITY_CONTROL_PROBE"):
     s=s.replace("id: surface\n        anchors.fill", "id: surface\n        forceControls: true\n        anchors.fill")
     hook=(pathlib.Path("tests/control-hook.qml.txt")).read_text()

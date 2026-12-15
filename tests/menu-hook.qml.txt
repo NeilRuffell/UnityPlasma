@@ -1,0 +1,38 @@
+    Timer {
+        interval: 200
+        repeat: true
+        running: true
+        property int phase: 0
+        property bool pending: false
+        function labels(item, result) {
+            if (!item || !item.visible) return
+            if (typeof item.text === "string" && item.text.length)
+                result.push(item.text.replace(/&/g,""))
+            var children=item.children
+            if (children)
+                for (var i=0;i<children.length;++i) labels(children[i],result)
+        }
+        onTriggered: {
+            if (pending || phase>=3 || !panel.menuItem || surface.width<100) return
+            var text=[]
+            labels(panel.menuItem,text)
+            var name=""
+            if (phase===0 && windowTracker.activeTitle==="UnityPlasma Menu Fixture A"
+                && surface.menuVisible && text.indexOf("ProbeFile")>=0 && text.indexOf("ProbeEdit")>=0) name="menu-a"
+            if (phase===1 && windowTracker.activeTitle==="UnityPlasma Menu Fixture B"
+                && surface.menuVisible && text.indexOf("ProbeView")>=0 && text.indexOf("ProbeEdit")<0) name="menu-b"
+            if (phase===2 && !windowTracker.hasActiveWindow && !surface.menuVisible
+                && text.indexOf("ProbeFile")<0) name="menu-closed"
+            if (!name) return
+            pending=true
+            console.info("UNITY_MENU_LABELS",name,JSON.stringify(text))
+            var started=surface.grabToImage(function(result) {
+                var path=decodeURIComponent(Qt.resolvedUrl(name+".png").toString().replace(/^file:\/\//,""))
+                var ok=result.saveToFile(path)
+                console.info("UNITY_MENU_STATE",name,ok)
+                if(ok) phase++
+                pending=false
+            })
+            if (!started) pending=false
+        }
+    }

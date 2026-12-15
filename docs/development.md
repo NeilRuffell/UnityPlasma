@@ -15,3 +15,6 @@ See docs/launcher-art-results.md and docs/window-backend.md. Launcher rendering 
 
 ## Phase 4: launcher actions
 See docs/live-task-results.md and docs/pinned-launch.md. Native task dispatch and window control regression passed. Focus on stopped pins, followed by grouping/quicklists and global menu integration. Historical icon and wallpaper fidelity remains open.
+
+## Phase 5: global menu
+See docs/group-results.md and docs/global-menu-baseline.md. Grouping, quicklist selection/quit and stopped-pin regression are qualified at development level. Use Plasma's stock global-menu applet as a fixed child of the custom panel, not a separate panel or generic widget layout. First verify real native menu labels and teardown, then validate popup action dispatch and recreate historical styling.
