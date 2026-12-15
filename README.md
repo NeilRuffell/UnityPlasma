@@ -63,3 +63,5 @@ Standalone task gate rejected libtaskmanager's Plasma dependencies. Direct autho
 Direct Wayland backend compiled at 3004caf; authorization declaration corrected for next `bash qualify-standalone-tasks.sh` run.
 
 Standalone window management passed at 02f600c. Next `bash qualify-standalone-dash.sh` (nested only).
+
+Standalone Dash passed at b12f537. Next `bash qualify-standalone-desktop.sh` (nested only).

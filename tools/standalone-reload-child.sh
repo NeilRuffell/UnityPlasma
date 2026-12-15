@@ -193,6 +193,10 @@ if [[ "${UNITYQT_APP_GATE:-}" == 1 ]]; then
     ! grep -Ei '/lib(plasma|KF6Plasma)' "$dir/after/dash-runtime-library-paths.txt"
     python3 "$root/tools/check-standalone-dash.py" "$dir" > "$dir/dash-check.log" 2>&1
 fi
+if [[ "${UNITYQT_DESKTOP_GATE:-}" == 1 ]]; then
+    python3 "$root/tools/check-standalone-desktop.py" "$dir" > "$dir/desktop-check.log" 2>&1
+    cmp "$XDG_CONFIG_HOME/unityqt-desktop.ini" "$dir/desktop-settings.ini"
+fi
 stop_shell "$dir/after"
 kill -0 "$fixture"
 touch "$dir/fixture-stop"

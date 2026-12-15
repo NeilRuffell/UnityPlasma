@@ -8,6 +8,8 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QSaveFile>
+#include <QSettings>
+#include <QStandardPaths>
 #include <QImage>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -63,8 +65,46 @@ int main(int argc, char **argv)
     if (appGate) applications=std::make_unique<ApplicationCatalog>();
     std::vector<std::unique_ptr<QQuickView>> dashes;
     std::vector<Surface> surfaces;
+    std::vector<Surface> desktops;
+    const bool desktopGate=qEnvironmentVariable("UNITYQT_DESKTOP_GATE")=="1";
+    QString wallpaper;
+    if (desktopGate) {
+        const QString config=QDir(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation))
+            .filePath("unityqt-desktop.ini");
+        QSettings settings(config,QSettings::IniFormat);
+        wallpaper=settings.value("Desktop/Wallpaper").toString();
+        if (!QFileInfo(wallpaper).isFile() || !QDir::isAbsolutePath(wallpaper)) {
+            qCritical()<<"UNITYQT_WALLPAPER_INVALID"; return 13;
+        }
+    }
     using L = LayerShellQt::Window;
     for (auto *screen : screens) {
+        if (desktopGate) {
+            auto desktop=std::make_unique<QQuickView>();
+            desktop->setScreen(screen);
+            desktop->setFlags(Qt::FramelessWindowHint);
+            desktop->setTitle("UnityQt desktop "+screen->name());
+            desktop->setResizeMode(QQuickView::SizeRootObjectToView);
+            auto *layer=L::get(desktop.get());
+            layer->setScope(QStringLiteral("desktop"));
+            layer->setScreen(screen);
+            layer->setLayer(L::LayerBackground);
+            layer->setAnchors(L::Anchors(L::AnchorTop|L::AnchorBottom|L::AnchorLeft|L::AnchorRight));
+            // Negative zone covers the entire output, ignoring dock reservations,
+            // without consuming work area itself.
+            layer->setExclusiveZone(-1);
+            layer->setDesiredSize(QSize(0,0));
+            layer->setKeyboardInteractivity(L::KeyboardInteractivityNone);
+            layer->setActivateOnShow(false);
+            desktop->resize(screen->geometry().size());
+            desktop->rootContext()->setContextProperty("unityWallpaper",QUrl::fromLocalFile(wallpaper));
+            desktop->setSource(QUrl::fromLocalFile(launcher.filePath("StandaloneDesktop.qml")));
+            if (desktop->status()!=QQuickView::Ready || !desktop->rootObject()) {
+                qCritical()<<"UNITYQT_DESKTOP_QML_FAILED"<<desktop->errors(); return 13;
+            }
+            desktop->show();
+            desktops.push_back({"desktop",screen,std::move(desktop)});
+        }
         QQuickView *dashWindow=nullptr;
         if (appGate) {
             auto dash=std::make_unique<QQuickView>();
@@ -246,7 +286,27 @@ int main(int argc, char **argv)
                     << "window DPR" << s.view->devicePixelRatio() << "ready" << valid;
             ready = ready && valid;
         }
+        for (const auto &s:desktops) {
+            const bool loaded=s.view->rootObject()->property("wallpaperReady").toBool();
+            const bool valid=loaded && s.view->isExposed() && s.view->size()==s.screen->geometry().size();
+            qInfo()<<"UNITYQT_DESKTOP_READY"<<s.screen->name()<<s.view->size()<<loaded<<valid;
+            ready=ready && valid;
+        }
         if (!ready) return;
+        for (size_t i=0;i<desktops.size();++i) {
+            const auto &s=desktops[i];
+            const auto img=s.view->grabWindow();
+            const auto g=s.screen->geometry();
+            const auto dpr=s.view->devicePixelRatio();
+            const QString file=QStringLiteral("desktop-%1.png").arg(int(i));
+            if (img.isNull() || img.width()!=qRound(g.width()*dpr) ||
+                img.height()!=qRound(g.height()*dpr) || !img.save(evidence.filePath(file))) {
+                qCritical()<<"UNITYQT_DESKTOP_CAPTURE_FAILED"<<s.screen->name()<<img.size();app.exit(13);return;
+            }
+            QJsonObject row{{"screen",s.screen->name()},{"w",g.width()},{"h",g.height()},
+                {"dpr",dpr},{"file",file}};
+            qInfo().noquote()<<"UNITYQT_DESKTOP"<<QJsonDocument(row).toJson(QJsonDocument::Compact);
+        }
         for (size_t i=0;i<surfaces.size();++i) {
             const auto &s=surfaces[i];
             const auto g=s.screen->geometry();

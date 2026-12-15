@@ -7,6 +7,7 @@ prefix=standalone
 if [[ "${UNITYQT_RELOAD_GATE:-}" == 1 ]]; then prefix=standalone-reload; fi
 if [[ "${UNITYQT_TASK_GATE:-}" == 1 ]]; then prefix=standalone-tasks; fi
 if [[ "${UNITYQT_APP_GATE:-}" == 1 ]]; then prefix=standalone-dash; fi
+if [[ "${UNITYQT_DESKTOP_GATE:-}" == 1 ]]; then prefix=standalone-desktop; fi
 dir="$(mktemp -d "$root/evidence/$prefix-XXXXXXXX")"
 stage="$(mktemp -d "$root/sandbox/standalone-XXXXXXXX")"
 archive="$HOME/unityplasma-${dir##*/}.zip"
@@ -48,6 +49,13 @@ host_socket="${WAYLAND_DISPLAY:?Run from your current Wayland desktop}"
 export UNITYQT_HOST_SOCKET="$(realpath "$host_socket")"
 export XDG_CONFIG_HOME="$stage/config" XDG_DATA_HOME="$stage/data" XDG_CACHE_HOME="$stage/cache" XDG_STATE_HOME="$stage/state"
 mkdir -p "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_STATE_HOME"
+if [[ "${UNITYQT_DESKTOP_GATE:-}" == 1 ]]; then
+    # Pinned historical asset is used only for this isolated qualification.
+    python3 tools/stage-xenial-wallpaper.py "$stage" "$dir" > "$dir/wallpaper-stage.log" 2>&1
+    cp standalone/StandaloneDesktop.qml "$stage/launcher/contents/ui/"
+    printf '[Desktop]\nWallpaper=%s\n' "$stage/wallpaper-payload/usr/share/backgrounds/warty-final-ubuntu.png" > "$XDG_CONFIG_HOME/unityqt-desktop.ini"
+    cp "$XDG_CONFIG_HOME/unityqt-desktop.ini" "$dir/desktop-settings.ini"
+fi
 # Fractional scale is set by the nested compositor's --scale option.
 # Do not multiply compositor DPR again through Qt's global scale override.
 export QT_SCALE_FACTOR_ROUNDING_POLICY=PassThrough

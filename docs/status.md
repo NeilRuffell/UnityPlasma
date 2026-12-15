@@ -21,3 +21,5 @@ Live task gate at 9e817e9 failed: libtaskmanager transitively loaded libPlasma a
 Direct protocol backend built at 3004caf; KWin rejected the interface declaration. Source-confirmed KConfig comma-list syntax correction, retry pending. No runtime geometry or task test reached.
 
 Direct window backend and task gate passed at 02f600c without libPlasma/libtaskmanager. Independent Dash/KService/KIO candidate next; no installed changes.
+
+Standalone Dash and native KIO fixture launch passed at b12f537, 134 apps, exact private launch environment, task/restart regression passed. Independent desktop background candidate next. Real systemd launch and physical input still pending.
