@@ -42,3 +42,5 @@ Recovered config diagnostic: stock floating=0 additions match native KDE migrati
 55a767a first-exit migrated-profile isolation and reload passed; second shell final shutdown crashed 139, final config gate not reached. Next recover with python3 tools/recover-config-namespace.py config-namespace-WSZ2sUdc. See same-account-session.md. No installation yet.
 
 Recovered 23a3qiq_ diagnostics: both configs byte-identical after crash; fault in Mesa Gallium worker thread during termination. Root cause unknown. Next bash qualify-config-namespace.sh with graphics diagnostics, normal render loop; optional --basic-render-loop for comparison only. No installer yet.
+
+Full namespace/reload gate passed at f76bba3 with default GPU/threaded rendering; earlier crash not reproduced. Same-account experimental registration candidate: bash install-session.sh, native login using existing account, run installed session-check.sh. Live update transaction next, not yet implemented. See same-account-session.md. Preserve AirClassic and stock settings.

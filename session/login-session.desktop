@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=UnityPlasma (Wayland, Experimental)
-Comment=Experimental Unity shell; dedicated test account only
+Comment=Experimental Unity shell using native KDE Wayland
 Exec=/usr/lib/x86_64-linux-gnu/libexec/plasma-dbus-run-session-if-needed /usr/local/share/unityplasma-experimental/start-session
 TryExec=/usr/local/share/unityplasma-experimental/start-session
 DesktopNames=KDE

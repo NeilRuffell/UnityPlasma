@@ -41,3 +41,5 @@ Diagnostic recovered; retry `bash qualify-config-namespace.sh` with a migrated s
 Latest namespace gate: first-exit isolation/reload pass, second shutdown crash. Recover diagnostics with `python3 tools/recover-config-namespace.py config-namespace-WSZ2sUdc`; no new nested windows.
 
 Recovered configuration and crash diagnostics: saved profiles unchanged; Mesa rendering fault during termination. Retry `bash qualify-config-namespace.sh` with graphics logging; see same-account-session.md.
+
+Full nested namespace/reload gate passed at f76bba3. Same-account experimental installer: `bash install-session.sh`; first direct login and physical check still unqualified. See [same-account session](docs/same-account-session.md). No separate account or conversion script.

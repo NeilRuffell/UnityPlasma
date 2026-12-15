@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root=/usr/local/share/unityplasma-experimental
-[[ "$(id -un)" == unityplasma-test && "${XDG_SESSION_TYPE:-}" == wayland ]] || { echo "Run in the experimental test account's Wayland session."; exit 1; }
+[[ "${XDG_SESSION_TYPE:-}" == wayland ]] || { echo "Run inside UnityPlasma Wayland." >&2; exit 1; }
 dir="$(mktemp -d "$HOME/unityplasma-physical-XXXXXXXX")"
 archive="$dir.zip"
 finish() {
@@ -22,16 +22,20 @@ trap finish EXIT
 cp "$root/revision" "$dir/revision.txt"
 dpkg-query -W plasma-workspace kwin-wayland > "$dir/versions.txt"
 kscreen-doctor -o > "$dir/outputs.txt" 2>&1
-pid="$(systemctl --user show plasma-plasmashell.service -p MainPID --value)"
-[[ "$pid" =~ ^[1-9][0-9]*$ ]]
-python3 - "$pid" "$root" > "$dir/shell-environment.txt" <<'PY'
-import pathlib,sys
-p=pathlib.Path("/proc")/sys.argv[1]/"environ"
-env=dict(x.split(b"=",1) for x in p.read_bytes().split(b"\0") if b"=" in x)
-for k in (b"PLASMA_DEFAULT_SHELL",b"XDG_DATA_DIRS"):
-    print(k.decode()+"="+env.get(k,b"").decode(errors="replace"))
-assert env.get(b"PLASMA_DEFAULT_SHELL")==b"org.unityplasma.desktop"
-assert (sys.argv[2]+"/data").encode() in env.get(b"XDG_DATA_DIRS",b"").split(b":")
+"$root/start-session" --check-active > "$dir/shell-pid.txt"
+# Compare only hashes and booleans, never export personal settings.
+python3 - "$dir" <<'PY'
+import hashlib,json,os,pathlib,sys
+state=pathlib.Path(os.environ["XDG_RUNTIME_DIR"])/"unityplasma-experimental/route.json"
+config=pathlib.Path(os.environ.get("XDG_CONFIG_HOME") or pathlib.Path.home()/".config")
+original=json.loads(state.read_text())["stock_hashes"]
+results={}
+for name,before in original.items():
+    p=config/name
+    after=hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else None
+    results[name]=before==after
+pathlib.Path(sys.argv[1],"stock-config-preserved.json").write_text(json.dumps(results,indent=2)+"\n")
+assert all(results.values()), results
 PY
 timeout 15 gdbus call --session --dest org.kde.plasmashell --object-path /PlasmaShell \
     --method org.kde.PlasmaShell.evaluateScript '
@@ -61,5 +65,6 @@ print("Physical shell layout audit passed for",len(screens),"screens")
 PY
 config="${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.unityplasma.desktop-appletsrc"
 [[ -s "$config" ]]
-printf 'Separate UnityPlasma layout exists.\n' > "$dir/config-check.txt"
+[[ -s "${XDG_CONFIG_HOME:-$HOME/.config}/unityplasma-shellrc" ]]
+printf 'Separate UnityPlasma layout and main configuration exist.\n' > "$dir/config-check.txt"
 printf 'Read-only session check passed. Verify Super+P, display settings, touchpad and window movement manually; no power actions tested.\n'

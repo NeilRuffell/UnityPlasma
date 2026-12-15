@@ -21,3 +21,5 @@ Upload install-session ZIP and physical ZIP after reviewing contents. Test login
 cd ~/Projects/UnityPlasma/source && sudo python3 tools/register-session.py remove
 ```
 Uninstall retains all user data and the test account, refuses foreign installation paths, and requires test account logged out. No automatic account deletion. Native startup environment propagation, cleanup and real logout still require verification. If selector fails or ordinary Plasma appears, stop and report rather than manually replacing the running shell. No physical install success claimed until evidence.
+
+This dedicated-account procedure remains historical. Current same-account registration uses install-session.sh and the new session routing design documented in same-account-session.md.

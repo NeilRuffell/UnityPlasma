@@ -11,3 +11,5 @@ Recreate the Unity shell, not Ubuntu's distribution-specific appearance profile.
 
 ## Experimental session priority
 Follow docs/session-scope.md and docs/same-account-session.md. Direct selectable Wayland login as existing user, no separate account or stock-session conversion. Routine updates restart only the verified Unity shell, not KWin or apps. Do not modify AirClassic's service override or stock layout; qualify same-account config isolation and rollback. Nested power actions remain intercepted. Operator explicitly runs registration only after qualification.
+
+Latest milestone: full nested namespace gate passed at f76bba3. Same-account experimental registration candidate authorized; operator runs installer explicitly, no current-session conversion. Physical login check before enabling live update transaction.

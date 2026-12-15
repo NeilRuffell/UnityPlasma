@@ -3,6 +3,7 @@
 import os
 import pathlib
 import pwd
+import fcntl
 import shutil
 import subprocess
 import sys
@@ -10,7 +11,6 @@ import tempfile
 
 ROOT = pathlib.Path("/usr/local/share/unityplasma-experimental")
 ENTRY = pathlib.Path("/usr/share/wayland-sessions/unityplasma-experimental.desktop")
-ACCOUNT = "unityplasma-test"
 MARKER = "UnityPlasma experimental registration v1\n"
 STOCK = pathlib.Path("/usr/share/wayland-sessions/plasma.desktop")
 HELPER = "/usr/lib/x86_64-linux-gnu/libexec/plasma-dbus-run-session-if-needed"
@@ -37,17 +37,26 @@ def owned():
     return False
 
 
-def require_logged_out():
+def require_not_running():
+    for user_runtime in pathlib.Path("/run/user").glob("[0-9]*"):
+        lock = user_runtime / "unityplasma-experimental/login.lock"
+        drop = user_runtime / "systemd/user/plasma-plasmashell.service.d/99-unityplasma-session.conf"
+        require(not drop.exists() and not drop.is_symlink(),
+                "UnityPlasma runtime route exists; log out/recover before registration")
+        if lock.exists():
+            require(lock.is_file() and not lock.is_symlink(), "Unsafe runtime lock")
+            with lock.open("r") as handle:
+                try:
+                    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    raise SystemExit("UnityPlasma is running; live update not yet qualified")
     try:
-        uid = pwd.getpwnam(ACCOUNT).pw_uid
+        uid = pwd.getpwnam("unityplasma-test").pw_uid
     except KeyError:
-        require(sys.argv[1] == "remove", "Dedicated test account does not exist")
         return
-    require(uid >= 1000 and ACCOUNT != os.environ.get("SUDO_USER"),
-            "Use a separate unprivileged test account")
-    sessions = subprocess.check_output(["loginctl", "list-sessions", "--no-legend", "--no-pager"], text=True)
-    require(not any(len(line.split()) >= 2 and line.split()[1] == str(uid)
-                    for line in sessions.splitlines()), "Log the test account out completely before install/update/remove")
+    rows = subprocess.check_output(["loginctl","list-sessions","--no-legend","--no-pager"],text=True)
+    require(not any(len(row.split()) >= 2 and row.split()[1] == str(uid)
+                    for row in rows.splitlines()), "Legacy test account is logged in")
 
 
 def main():
@@ -56,8 +65,7 @@ def main():
     op = sys.argv[1]
     require(op in ("install", "remove") and len(sys.argv) == (3 if op == "install" else 2),
             "Invalid operation")
-    require(op != "install", "Dedicated-account registration retired; see docs/same-account-session.md")
-    require_logged_out()
+    require_not_running()
     present = owned()
     if op == "remove":
         if present:
@@ -79,6 +87,7 @@ def main():
     for p in payload.rglob("*"):
         require(not p.is_symlink() and (p.is_file() or p.is_dir()), "Unexpected payload object")
     for p in ("start-session", "session-check.sh", "login-session.desktop", "revision",
+              "libunity-config-init.so", "versions.json",
               "data/plasma/shells/org.unityplasma.desktop/metadata.json",
               "data/plasma/plasmoids/org.unityplasma.panel/metadata.json",
               "data/plasma/plasmoids/org.unityplasma.launcher/metadata.json"):
@@ -117,7 +126,7 @@ def main():
                 os.unlink(tempname)
     print("Registered", ENTRY)
     print("Revision", (ROOT/"revision").read_text().strip())
-    print("Select UnityPlasma (Wayland, Experimental) at login as unityplasma-test.")
+    print("Select UnityPlasma (Wayland, Experimental) at login using your existing account.")
 
 
 if __name__ == "__main__":

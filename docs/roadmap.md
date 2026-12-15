@@ -12,4 +12,4 @@ The detailed gates below are retained; the operator-approved implementation orde
 
 ## Next concrete task
 
-Recovered second-shutdown diagnostics confirm byte-identical saved configurations and locate the fault in Mesa Gallium. Run `bash qualify-config-namespace.sh` with new graphics logging, normal render-loop selection and strict clean shutdown. Optional basic render-loop comparison is diagnostic only if the crash recurs. See [same-account evidence](same-account-session.md). Then native login routing/live update rollback, physical displays and native-styled indicators. HUD last.
+Full nested namespace and reload gate passed at f76bba3. Register same-account experimental session using `bash install-session.sh`, validate direct login via SDDM and run installed session-check.sh. No automatic conversion or logout. Next qualify live shell-only update with rollback and physical monitor changes, then indicator menus. See [same-account requirements](same-account-session.md). HUD last.
