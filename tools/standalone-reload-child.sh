@@ -118,6 +118,15 @@ expected["DBUS_SESSION_BUS_ADDRESS"]=hashlib.sha256((expected["DBUS_SESSION_BUS_
 PY
     kbuildsycoca6 --noincremental > "$dir/dash-sycoca.log" 2>&1
 fi
+# Verify actual compositor geometry before starting the candidate.
+if [[ "${UNITYQT_NATIVE_MENU_GATE:-}" == 1 ]]; then
+    snapshot "$dir/virtual-preflight" virtual-preflight
+    python3 "$root/tools/check-virtual-output-preflight.py" "$dir/virtual-preflight" > "$dir/virtual-output-setup.log" 2>&1 || {
+        printf '1\n' > "$dir/virtual-output-setup-status.txt"
+        exit 1
+    }
+    printf '0\n' > "$dir/virtual-output-setup-status.txt"
+fi
 # First shell is ready before we ask the independent app to maximize.
 start_shell "$dir/before"
 "$root/build/standalone/unityqt-window-fixture" "$dir" > "$dir/fixture.log" 2>&1 &

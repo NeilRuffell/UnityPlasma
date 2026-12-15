@@ -81,6 +81,7 @@ trap 'exit 143' TERM
 # No positional child and no inherited host Wayland connection. Explicitly
 # start the test after the private compositor owns both socket and D-Bus name.
 printf 'backend=virtual\nwidth=1366\nheight=768\nscale=1.5\noutputs=2\nsocket=%s\n' "$socket_name" > "$dir/compositor-mode.txt"
+python3 "$root/tools/seed-virtual-output-config.py" > "$dir/virtual-output-seed.log" 2>&1
 env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET -u DISPLAY kwin_wayland \
     --virtual --socket "$socket_name" --width 1366 --height 768 --scale 1.5 --output-count 2 \
     > "$dir/kwin.log" 2>&1 &
@@ -120,16 +121,6 @@ fi
 printf '0\n' > "$dir/compositor-startup-status.txt"
 export WAYLAND_DISPLAY="$socket_name"
 unset WAYLAND_SOCKET
-# KWin's initial output configuration may choose 1.0 for virtual outputs
-# lacking physical dimensions, despite --scale creating the correct mode.
-# Use KDE's ordinary output management client, never the host display.
-[[ "$(realpath "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY")" == "$UNITYQT_TEST_SOCKET" &&
-   "$UNITYQT_TEST_SOCKET" != "$UNITYQT_HOST_SOCKET" &&
-   "$DBUS_SESSION_BUS_ADDRESS" != "$UNITY_HOST_BUS" ]]
-output_rc=0
-bash "$root/tools/configure-virtual-outputs.sh" > "$dir/virtual-output-setup.log" 2>&1 || output_rc=$?
-printf '%s\n' "$output_rc" > "$dir/virtual-output-setup-status.txt"
-[[ "$output_rc" == 0 ]]
 printf 'Starting supervised child on %s\n' "$WAYLAND_DISPLAY" > "$dir/child-launch.log"
 bash "$child" >> "$dir/child-launch.log" 2>&1 &
 child_pid=$!
