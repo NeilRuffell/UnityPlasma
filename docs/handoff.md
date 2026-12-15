@@ -1,0 +1,32 @@
+# Continuation handoff
+
+Repository: https://github.com/NeilRuffell/UnityPlasma (private).
+Candidate: development/panel-baseline; resolve latest HEAD before modifying. Last implementation commit c56f614495b9876c5ebb373def7887cc6597c72f introduced preview. Latest automated host qualification ba6511c0f2e6e0475a4a7965d7c369bac608aded passed two outputs. Main remains untouched. Documentation checkpoint changes no runtime code.
+
+## Start here
+
+Read ../AGENTS.md, ../README.md, status.md, roadmap.md, development.md and evidence-index.md via GitHub connector, then inspect files pertinent to next patch. Other repositories (AmbianceQt, AirClassic, chromium-classic-ui, ubuntu-unity-setup, plasma-gnome2-menubar) may be consulted read-only for relevant techniques, never modified without separate request. No reliance on prior chat availability.
+
+Operator is developing a near-1:1 Unity 7 shell for Plasma 6 / KWin Wayland on Kubuntu 26.10, not a compositor fork. Historical target selected during development is Ubuntu 16.04 Unity 7.4.5+16.04.20190312-0ubuntu1. Core functional baseline exists. Preview available; no screenshot or definitive interactive acceptance supplied as of documentation checkpoint. Next phase: source-grounded historical visual refinement and remaining shell behavior; follow roadmap, HUD last.
+
+## Operator workflow
+
+- Work directly in GitHub on candidate branch, verify exact latest ref and use expected SHA when updating; no main merge/host install without explicit permission.
+- Read relevant repository docs and exact release source before changes. Use pinned original assets and independent matched captures; never guess accuracy percentages. Separate software fixture, nested, physical and historical evidence.
+- Provide one short command to build/test in existing checkout and one evidence ZIP. Review ZIP integrity, exact source revision, statuses, logs and images. Continue directly to next coherent patch on archive submission, no redundant permission step. Report concise technical changes, outstanding limitations and Required from you.
+- Keep all qualification and preview sessions disposable: fresh XDG paths, private D-Bus, stage only, intercept every session/power action. Not a VM sandbox. Never exercise actual host power/session controls as a test.
+- Be concise, factual, direct; HK-47-inspired technical wording. Explicitly distinguish untested behavior and decisions. No background-work promises.
+
+## Initial command
+
+```bash
+cd ~/Projects/UnityPlasma/source && \
+git pull --ff-only && \
+bash preview.sh
+```
+
+Ask for a whole-desktop screenshot if no preview evidence is available, and proceed with source inventory where possible. Preview starts disposable native menu fixture. Do not claim preview passed from the operator's brief acknowledgement.
+
+## Copy-paste new-chat prompt
+
+Continue development of my private GitHub repository NeilRuffell/UnityPlasma on development/panel-baseline. Use the GitHub connector and read AGENTS.md, README.md, docs/handoff.md, docs/status.md, docs/roadmap.md, docs/development.md and docs/evidence-index.md first. Verify current branch HEAD. Do not start over. The core shell baseline and two same-scale nested outputs passed; preview is available, but historical fidelity and remaining interaction/production work are outstanding. Begin with the next concrete task in the roadmap, using my preview evidence if I supply it. Keep Plasma/KWin Wayland intact, target original Ubuntu 16.04 Unity 7, and implement HUD last. Work directly on the candidate branch, use independent evidence and exact release sources, and provide a single terminal command per iteration. When I upload a ZIP, inspect its logs and images, record results, then commit the next patch without asking for another approval. Do not merge main or install into my regular session without my explicit approval. Keep nested power actions intercepted. Be concise and factual. Report remaining work, known defects, test limitations and Required from you.

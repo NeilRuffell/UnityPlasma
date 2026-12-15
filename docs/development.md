@@ -1,4 +1,12 @@
-# Phase 1: panel baseline
+# Development workflow and current phase
+
+Current source of truth: [status](status.md), [roadmap](roadmap.md), [handoff](handoff.md), and [evidence index](evidence-index.md). Read these with [AGENTS.md](../AGENTS.md). This checkpoint supersedes earlier phase-specific pending lists, while preserving the complete historical notes below.
+
+The functional shell baseline now exists: native panel and launcher, window state/actions, native global menu (one known compatibility failure), tray/clock, Dash application catalog, guarded session actions and two same-scale nested outputs. Interactive preview is available; operator acceptance and screenshot evidence are not yet recorded. Development advances to preview-driven historical visual refinement and remaining interaction gaps, alongside mixed-DPI qualification, then production readiness. HUD is last. No main merge, host install, or historical fidelity claim.
+
+## Historical phase log (retained verbatim)
+
+### Phase 1: panel baseline
 The operator confirmed nested KWin can launch Plasma on Kubuntu 26.10. Existing nested session is not a production desktop. Use fresh XDG config/data/cache and private D-Bus for future integration. Do not modify host panels. Native panel loading and the five-scale software background fixture have passed; complete desktop and historical VM qualification remain pending.
 
 Reference: https://archive.ubuntu.com/ubuntu/pool/main/u/unity/ ; exact package 7.4.5+16.04.20190312-0ubuntu1. Acquisition script checks the SHA256 values advertised by the downloaded .dsc over HTTPS, extracts using dpkg-source and inventories panel assets/source. This is not independent signature authentication; record dsc hash for review. Historical Unity VM screenshots, light-themes version, icon/font provenance and pixel measurements are still required before tuning. Do not commit downloaded archives or historical artwork without license review.
@@ -7,30 +15,30 @@ PanelSurface.qml is shared between the native containment entry and the stand-al
 
 Plan: top panel → left launcher → global menu/window controls → launcher tasks/quicklists → indicators → Dash → mixed-output tests → HUD. Keep existing AmbianceQt, AirClassic and Chromium repositories read-only.
 
-## Phase 2: launcher baseline
+### Phase 2: launcher baseline
 See docs/panel-phase-results.md and docs/launcher-baseline.md. The current panel candidate is retained without further changes. Launcher artwork and original code must be examined before assigning visual fidelity; first native launcher test is a fixed-layout prototype.
 
-## Phase 3: live window backend
+### Phase 3: live window backend
 See docs/launcher-art-results.md and docs/window-backend.md. Launcher rendering fixture is usable, though not historical-fidelity qualified. Advance to native window tracking before implementing integrated controls and functional launcher tasks. Use qualify-window.sh for the focused native test; do not rerun the unchanged launcher and background matrices unnecessarily.
 
-## Phase 4: launcher actions
+### Phase 4: launcher actions
 See docs/live-task-results.md and docs/pinned-launch.md. Native task dispatch and window control regression passed. Focus on stopped pins, followed by grouping/quicklists and global menu integration. Historical icon and wallpaper fidelity remains open.
 
-## Phase 5: global menu
+### Phase 5: global menu
 See docs/group-results.md and docs/global-menu-baseline.md. Grouping, quicklist selection/quit and stopped-pin regression are qualified at development level. Use Plasma's stock global-menu applet as a fixed child of the custom panel, not a separate panel or generic widget layout. First verify real native menu labels and teardown, then validate popup action dispatch and recreate historical styling.
 
-## Phase 6: indicators
+### Phase 6: indicators
 See docs/menu-export-checkpoint.md and docs/indicator-baseline.md. Top-level property-only menu rename remains failed; initial export, structural updates and teardown verified. Do not patch installed Qt or KWin. The next combined test keeps the strict menu gate and independently exercises the live clock and fixed native tray. No system session actions implemented yet.
 
-## Phase 7: Dash application surface
+### Phase 7: Dash application surface
 See docs/indicator-results.md and docs/dash-baseline.md. Live clock and native tray lifecycle passed; original menu rename still fails despite correct exported label and working protocol action, so keep strict menu qualification separate. Begin Dash with native installed-app catalog, local name/description matching and native launch. Historical lenses, layout, animation, overlay behavior and file search remain pending. No HUD yet.
 
 Dash first functional pass recorded in docs/dash-results.md. A query-dependent content-width defect was not detected by the original gate; correct content geometry and require independent background-inclusive PNG checks before proceeding to session controls and mixed-output qualification.
 
-## Phase 8: session controls
+### Phase 8: session controls
 Dash geometry and background-inclusive image gates passed; see docs/dash-geometry-results.md. Add capability-gated session menu using KDE SessionManagement. All nested qualifications replace the actual native action dispatcher in the disposable staged package; never exercise real power/session actions in nested KWin. See docs/session-controls.md. Next: combined desktop geometry and multi-output qualification, then historical visual refinement and HUD last.
 
-## Phase 9: two-output qualification
+### Phase 9: two-output qualification
 See docs/session-results.md and docs/output-baseline.md. Session menu routing qualified with safe interception. Test two nested KWin outputs using exact 6.7.5 output-count option, one custom panel/launcher pair per screen and native task model screen filtering. Independent QScreen geometry and PNG gates. Mixed-DPI and physical outputs remain distinct gates.
 
 First two-output test: see docs/output-first-results.md. Both output pairs rendered and the active fixture appeared only on WL-0. The original checker compared integer QScreen DPR against fractional PNG dimensions and trusted Wayland client global coordinates; replace these assumptions with a read-only nested KWin dock geometry/scale snapshot and independently reported fixture QWindow DPR. No production changes in this diagnostic patch.

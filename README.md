@@ -1,12 +1,23 @@
 # UnityPlasma
-Native Unity 7 shell layer for KDE Plasma 6. Private development project.
 
-Historical target: Ubuntu 16.04 Unity 7.4.5, package 7.4.5+16.04.20190312-0ubuntu1. Phase 1 is a fixed-layout top-panel rendering and containment-loading prototype, NOT a historically qualified design or working global menu.
+Native Unity 7 shell layer for KDE Plasma 6 / KWin Wayland. Private development project; not a separate compositor or a new desktop stack. Historical target: Ubuntu 16.04 Unity 7.4.5, package `7.4.5+16.04.20190312-0ubuntu1`.
 
-From repository root:
-```sh
-bash qualify.sh
+## Current status
+
+Development preview available. Dedicated panel and launcher, native window controls and tasks, grouped quicklists, global menu, system tray, clock, searchable application Dash and session menu are implemented at baseline level. Two same-scale nested outputs passed geometry and task tests. Global menu property-only rename remains a known compatibility defect. Exact historical fidelity, physical interactions, mixed-DPI/hotplug, installation and resource benchmarking are not complete.
+
+## Interactive preview
+
+From the existing checkout on Kubuntu 26.10:
+
+```bash
+cd ~/Projects/UnityPlasma/source && \
+git pull --ff-only && \
+bash preview.sh
 ```
-Upload the resulting evidence ZIP. It records source revision, package versions, historical archive acquisition, and Qt Quick captures at five scale factors. It never installs a panel into the host session. For a live fixture in an ordinary window, run `bash build.sh && ./build/panel-probe --preview`.
 
-Read AGENTS.md and docs/development.md before changing source. Native nested containment integration, task tracking, indicators, launcher, Dash and HUD remain pending.
+Use the development/panel-baseline branch. No sudo or host installation. A disposable Qt menu application opens automatically; close it or reopen it from the Dash by searching UnityPlasma Preview Test. Close nested KWin or use Ctrl+C to exit. Preview mode uses a single nested window, fresh XDG paths and private D-Bus. Session-menu dispatch is intercepted. This is not a VM/security sandbox: ordinary apps and native tray services can affect the host. Do not exercise host-affecting controls or use personal data in the preview. Startup/exit and physical pointer acceptance still require operator evidence.
+
+## Development
+
+Read [AGENTS.md](AGENTS.md), [handoff](docs/handoff.md), [current status](docs/status.md), [roadmap](docs/roadmap.md), [development log](docs/development.md) and [evidence index](docs/evidence-index.md) before editing. Focused qualification scripts create a ZIP with revision, logs, independent assertions and PNG captures. Historical source-derived reference tests use pinned upstream artifacts, not claimed original desktop captures. The main branch is intentionally untouched; development is on `development/panel-baseline`. No stable deployment or merge without approval.
