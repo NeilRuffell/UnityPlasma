@@ -66,7 +66,21 @@ cmp "$reload_dir/before-kwin-owner.txt" "$reload_dir/during-kwin-owner.txt"
 # Remove only disposable stale capture files. Require fresh captures from
 # the new shell. No configuration files or app processes are touched.
 rm -f "$UNITY_STAGE/contents/ui/native-panel.png" "$UNITY_LAUNCHER_STAGE/contents/ui/native-launcher.png"
-plasmashell --no-respawn --shell-plugin org.unityplasma.desktop > "$reload_dir/restarted-plasmashell.log" 2>&1 &
+if [[ "${UNITY_NAMESPACE_GATE:-}" == 1 ]]; then
+    grep -q '^UNITY_CONFIG_NAMESPACE_INITIALIZED$' "$UNITY_EVIDENCE/plasmashell.log"
+    cmp "$XDG_CONFIG_HOME/plasmashellrc" "$UNITY_EVIDENCE/namespace/stock-before.ini"
+    python3 - "$UNITY_LAUNCHER_STAGE/contents/ui/main.qml" <<'PY'
+import pathlib,sys
+p=pathlib.Path(sys.argv[1])
+s=p.read_text()
+needle="    // Dash qualification hook"
+assert s.count(needle)==1
+p.write_text(s.replace(needle,pathlib.Path("tests/config-launch-hook.qml.txt").read_text()))
+PY
+    "${shell_command[@]}" > "$reload_dir/restarted-plasmashell.log" 2>&1 &
+else
+    plasmashell --no-respawn --shell-plugin org.unityplasma.desktop > "$reload_dir/restarted-plasmashell.log" 2>&1 &
+fi
 shell_pid=$!
 printf '%s\n' "$shell_pid" > "$reload_dir/after-shell-pid.txt"
 for ((i=0;i<20;i++)); do
@@ -83,6 +97,16 @@ grep -q 'UNITY_NATIVE_CAPTURE true' "$reload_dir/restarted-plasmashell.log"
 grep -q 'UNITY_LAUNCHER_CAPTURE true' "$reload_dir/restarted-plasmashell.log"
 cp "$UNITY_STAGE/contents/ui/native-panel.png" "$reload_dir/restarted-panel.png"
 cp "$UNITY_LAUNCHER_STAGE/contents/ui/native-launcher.png" "$reload_dir/restarted-launcher.png"
+if [[ "${UNITY_NAMESPACE_GATE:-}" == 1 ]]; then
+    grep -q '^UNITY_CONFIG_NAMESPACE_INITIALIZED$' "$reload_dir/restarted-plasmashell.log"
+    for ((i=0;i<15;i++)); do
+        [[ ! -s "$UNITY_EVIDENCE/namespace/launched-environment.json" ]] || break
+        kill -0 "$shell_pid"
+        sleep 1
+    done
+    [[ -s "$UNITY_EVIDENCE/namespace/launched-environment.json" ]]
+    grep -q 'UNITY_CONFIG_FIXTURE_DISPATCH true' "$reload_dir/restarted-plasmashell.log"
+fi
 audit after
 owner org.kde.KWin > "$reload_dir/after-kwin-owner.txt"
 window_snapshot after

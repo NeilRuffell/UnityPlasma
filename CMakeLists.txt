@@ -36,3 +36,10 @@ target_link_libraries(output-probe PRIVATE Qt6::Gui)
 
 add_executable(font-probe tests/font-probe.cpp)
 target_link_libraries(font-probe PRIVATE Qt6::Gui)
+
+option(UNITY_CONFIG_NAMESPACE_TEST "Build private KConfig namespace adapter" OFF)
+if(UNITY_CONFIG_NAMESPACE_TEST)
+    find_package(KF6Config REQUIRED)
+    add_library(unity-config-init SHARED session/config-init.cpp)
+    target_link_libraries(unity-config-init PRIVATE KF6::ConfigCore Qt6::Core)
+endif()

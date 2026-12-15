@@ -41,7 +41,13 @@ command='"'+str(wrapper).replace("\\","\\\\").replace('"','\\"').replace("%","%%
 PY
     kbuildsycoca6 --noincremental > "$UNITY_EVIDENCE/pin-sycoca.log" 2>&1
 fi
-plasmashell > "$UNITY_EVIDENCE/plasmashell.log" 2>&1 &
+shell_command=(plasmashell)
+if [[ "${UNITY_NAMESPACE_GATE:-}" == 1 ]]; then
+    kbuildsycoca6 --noincremental > "$UNITY_EVIDENCE/namespace/sycoca.log" 2>&1
+    shell_command=(env "LD_PRELOAD=$UNITY_CONFIG_INIT_LIB" UNITYPLASMA_CONFIG_INIT=1 \
+        /usr/bin/plasmashell --no-respawn --shell-plugin org.unityplasma.desktop)
+fi
+"${shell_command[@]}" > "$UNITY_EVIDENCE/plasmashell.log" 2>&1 &
 shell_pid=$!
 trap 'kill "$shell_pid" 2>/dev/null || true; wait "$shell_pid" 2>/dev/null || true' EXIT
 for ((i=0;i<30;i++)); do
@@ -438,6 +444,12 @@ PY
 fi
 if [[ "${UNITY_RELOAD_GATE:-}" == 1 ]]; then
     source tools/nested-reload.sh
+fi
+if [[ "${UNITY_NAMESPACE_GATE:-}" == 1 ]]; then
+    kill -TERM "$shell_pid"
+    wait "$shell_pid"
+    python3 tools/check-config-namespace.py > "$UNITY_EVIDENCE/namespace/check.log"
+    printf '0\n' > "$UNITY_EVIDENCE/namespace/exit-status.txt"
 fi
 # Save only the private test configuration, not the operator's host config.
 if [[ -f "$XDG_CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc" ]]; then

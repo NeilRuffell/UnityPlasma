@@ -12,4 +12,4 @@ The detailed gates below are retained; the operator-approved implementation orde
 
 ## Next concrete task
 
-Operator requires same-account direct login and in-session shell-only updates, not a separate test user or running a conversion script in Plasma. Run `bash qualify-reload.sh` to verify the nested reload mechanism, then qualify same-account configuration isolation and scoped native login/update/rollback. See [same-account requirements](same-account-session.md). Physical multi-monitor and native-styled indicator menus next; HUD last.
+Nested reload passed at 11262ad. Run `bash qualify-config-namespace.sh` for separate main config and native app launch environment. Preserve AirClassic and migrate existing retired experimental entry only after safe login selection and rollback. See [same-account requirements and evidence](same-account-session.md). Physical multi-monitor and native-styled indicators next; HUD last.

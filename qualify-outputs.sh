@@ -5,6 +5,7 @@ mkdir -p evidence build
 prefix=outputs
 if [[ "${UNITY_LOGIN_SHELL_GATE:-}" == 1 ]]; then prefix=login-shell; fi
 if [[ "${UNITY_RELOAD_GATE:-}" == 1 ]]; then prefix=reload; fi
+if [[ "${UNITY_NAMESPACE_GATE:-}" == 1 ]]; then prefix=config-namespace; fi
 dir="$(mktemp -d "$PWD/evidence/$prefix-XXXXXXXX")"
 archive="$HOME/unityplasma-${dir##*/}.zip"
 finish() {
@@ -47,6 +48,12 @@ if [[ -e build/launcher-package ]]; then
     mv build/launcher-package "build/launcher-package-${dir##*/}"
 fi
 python3 tools/stage-launcher.py "$dir/reference" "$PWD/build/launcher-package" > "$dir/reference.log" 2>&1
+if [[ "${UNITY_NAMESPACE_GATE:-}" == 1 ]]; then
+    cmake -S . -B build/config-namespace -DUNITY_CONFIG_NAMESPACE_TEST=ON > "$dir/namespace-build.log" 2>&1
+    cmake --build build/config-namespace --target unity-config-init >> "$dir/namespace-build.log" 2>&1
+    export UNITY_CONFIG_INIT_LIB="$PWD/build/config-namespace/libunity-config-init.so"
+    [[ -f "$UNITY_CONFIG_INIT_LIB" ]]
+fi
 bash build.sh > "$dir/build.log" 2>&1
 theme="$(kreadconfig6 --file kdeglobals --group Icons --key Theme --default breeze)"
 assets="$PWD/build/launcher-package/contents/ui/generated"

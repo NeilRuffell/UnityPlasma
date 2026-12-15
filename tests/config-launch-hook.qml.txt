@@ -1,0 +1,15 @@
+    Timer {
+        interval: 500
+        running: true
+        repeat: true
+        onTriggered: {
+            if (surface.Screen.virtualX !== 0 || surface.Screen.virtualY !== 0) return
+            var entry = dash.catalog.find(e => e.name === "UnityPlasma Config Environment Fixture")
+            if (!entry || !surface.allTilesReady) return
+            if (!dash.visible) dash.openDash()
+            if (dash.visible && dash.activate(entry.identity)) {
+                console.info("UNITY_CONFIG_FIXTURE_DISPATCH true")
+                stop()
+            }
+        }
+    }

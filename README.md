@@ -31,3 +31,5 @@ Read [AGENTS.md](AGENTS.md), [handoff](docs/handoff.md), [current status](docs/s
 `bash qualify-login-shell.sh` tests a distinct native shell package in two disposable nested outputs without registration or host layout changes. See [agreed scope and qualification](docs/session-scope.md). Physical login and installation remain unqualified.
 
 Dedicated-account registration is retired. The operator requires direct login as the existing user and in-session shell-only updates. See [same-account session](docs/same-account-session.md). Run `bash qualify-reload.sh` to test nested shell reload; no host installation.
+
+Nested reload passed at 11262ad. Next `bash qualify-config-namespace.sh` (no installation); see same-account-session.md.

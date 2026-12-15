@@ -222,6 +222,39 @@ if [[ "${UNITY_LOGIN_SHELL_GATE:-}" == 1 ]]; then
     printf '%s\n' "$PLASMA_DEFAULT_SHELL" > "$dir/login-shell-selector.txt"
     cp "$shell/metadata.json" "$dir/login-shell-metadata.json"
 fi
+if [[ "${UNITY_NAMESPACE_GATE:-}" == 1 ]]; then
+    [[ "${UNITY_RELOAD_GATE:-}" == 1 && -f "$UNITY_CONFIG_INIT_LIB" ]]
+    mkdir "$dir/namespace"
+    cat > "$XDG_CONFIG_HOME/plasmashellrc" <<'INI'
+[PlasmaViews][Panel 3]
+shell=org.kde.plasma.desktop
+[PlasmaViews][Panel 3][Defaults]
+thickness=57
+[PlasmaViews][Panel 20][Defaults]
+thickness=81
+[PlasmaViews][Panel 21][Defaults]
+thickness=59
+[PlasmaViews][Panel 23][Defaults]
+thickness=83
+[UnityPlasmaSentinel]
+value=stock-settings-must-not-change
+INI
+    cp "$XDG_CONFIG_HOME/plasmashellrc" "$dir/namespace/stock-before.ini"
+    python3 - "$root" <<'PY'
+import os,pathlib,sys
+data=pathlib.Path(os.environ["XDG_DATA_HOME"])
+apps=data/"applications"
+apps.mkdir(parents=True,exist_ok=True)
+script=pathlib.Path(sys.argv[1])/"tests/config-environment-fixture.py"
+target=pathlib.Path(os.environ["UNITY_EVIDENCE"])/"namespace/launched-environment.json"
+def quote(p):
+    return '"'+str(p).replace("\\","\\\\").replace('"','\\"').replace("%","%%")+'"'
+(apps/"org.unityplasma.configfixture.desktop").write_text(
+    "[Desktop Entry]\nType=Application\nName=UnityPlasma Config Environment Fixture\n"
+    "Icon=utilities-terminal\nCategories=Utility;\nStartupNotify=false\nExec=/usr/bin/python3 "
+    +quote(script)+" "+quote(target)+"\n")
+PY
+fi
 unset SESSION_MANAGER
 # Fresh private session bus; host Wayland connection remains available to nested KWin.
 dbus-run-session -- bash tools/nested-session.sh > "$dir/nested-session.log" 2>&1 || result=1
