@@ -31,7 +31,9 @@ Item {
     readonly property real titleScaleY: largeFontTrial ? 1/3 : 1
     Item {
         id: titleGroup
-        width: titleLabel.implicitWidth * root.titleScaleX
+        width: Math.min(titleLabel.implicitWidth * root.titleScaleX,
+                        Math.max(0, indicatorRow.x - x - 8))
+        clip: true
         height: titleLabel.implicitHeight * root.titleScaleY
         x: root.alignedTitle ? Math.round(6 * root.titleDpr) / root.titleDpr : 6
         y: root.alignedTitle ?
@@ -66,6 +68,7 @@ Item {
         }
     }
     Row {
+        id: indicatorRow
         anchors.right: parent.right
         anchors.rightMargin: 9
         anchors.verticalCenter: parent.verticalCenter

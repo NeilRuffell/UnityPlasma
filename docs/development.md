@@ -9,3 +9,6 @@ Plan: top panel → left launcher → global menu/window controls → launcher t
 
 ## Phase 2: launcher baseline
 See docs/panel-phase-results.md and docs/launcher-baseline.md. The current panel candidate is retained without further changes. Launcher artwork and original code must be examined before assigning visual fidelity; first native launcher test is a fixed-layout prototype.
+
+## Phase 3: live window backend
+See docs/launcher-art-results.md and docs/window-backend.md. Launcher rendering fixture is usable, though not historical-fidelity qualified. Advance to native window tracking before implementing integrated controls and functional launcher tasks. Use qualify-window.sh for the focused native test; do not rerun the unchanged launcher and background matrices unnecessarily.

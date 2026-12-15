@@ -76,7 +76,7 @@ python3 - "$UNITY_STAGE/contents/ui/main.qml" <<'PY'
 import pathlib,sys
 p=pathlib.Path(sys.argv[1])
 s=p.read_text()
-s=s.replace("PanelSurface { anchors.fill: parent }", """PanelSurface { id: surface; anchors.fill: parent }
+s=s.replace("    // Native qualification hook", """
     Timer {
         interval: 1500; running: true; repeat: true
         onTriggered: {
@@ -91,6 +91,37 @@ s=s.replace("PanelSurface { anchors.fill: parent }", """PanelSurface { id: surfa
     }""")
 if "UNITY_NATIVE_CAPTURE" not in s:
     raise SystemExit("Native capture hook could not be staged")
+import os
+if os.environ.get("UNITY_WINDOW_PROBE"):
+    s=s.replace("    // Window qualification hook", """    Timer {
+        interval: 150
+        repeat: true
+        running: true
+        property int phase: 0
+        property bool pending: false
+        onTriggered: {
+            if (pending || phase >= 4 || surface.width < 100 || surface.height < 10) return
+            var title = windowTracker.activeTitle
+            var max = windowTracker.activeMaximized
+            var name = ""
+            if (phase === 0 && title === "UnityPlasma Window A" && !max) name = "window-a"
+            if (phase === 1 && title === "UnityPlasma Window B" && !max) name = "window-b"
+            if (phase === 2 && title === "UnityPlasma Window B" && max) name = "window-maximized"
+            if (phase === 3 && !windowTracker.hasActiveWindow && title === "Ubuntu Desktop") name = "window-closed"
+            if (!name) return
+            if (surface.titleText !== title) return
+            pending = true
+            var started = surface.grabToImage(function(result) {
+                var path = decodeURIComponent(Qt.resolvedUrl(name + ".png").toString().replace(/^file:\\/\\//, ""))
+                var ok = result.saveToFile(path)
+                console.info("UNITY_WINDOW_STATE", name, ok)
+                if (ok) phase += 1
+                pending = false
+            })
+            if (!started) pending = false
+        }
+    }""")
+    if "UNITY_WINDOW_STATE" not in s: raise SystemExit("Missing window capture hook")
 p.write_text(s)
 PY
 cp "$UNITY_STAGE/contents/ui/main.qml" "$dir/staged-main.qml"

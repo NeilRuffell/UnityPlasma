@@ -4,5 +4,12 @@ import org.kde.plasma.core as PlasmaCore
 
 ContainmentItem {
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
-    PanelSurface { anchors.fill: parent }
+    ActiveWindowTracker { id: windowTracker }
+    PanelSurface {
+        id: surface
+        anchors.fill: parent
+        titleText: windowTracker.activeTitle
+    }
+    // Native qualification hook
+    // Window qualification hook
 }

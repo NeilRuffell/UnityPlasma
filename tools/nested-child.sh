@@ -70,6 +70,25 @@ if [[ -n "${UNITY_LAUNCHER_STAGE:-}" ]]; then
     [[ -s "$UNITY_EVIDENCE/native-launcher.png" ]]
     grep -q 'UNITY_LAUNCHER_CAPTURE true' "$UNITY_EVIDENCE/plasmashell.log"
 fi
+if [[ -n "${UNITY_WINDOW_PROBE:-}" ]]; then
+    # This executable is built from our fixture source; the current Wayland
+    # connection and D-Bus session were established by the nested compositor.
+    [[ -x "$UNITY_WINDOW_PROBE" ]]
+    "$UNITY_WINDOW_PROBE" > "$UNITY_EVIDENCE/window-probe.log" 2>&1 &
+    fixture_pid=$!
+    trap 'kill "$fixture_pid" "$shell_pid" 2>/dev/null || true; wait "$fixture_pid" "$shell_pid" 2>/dev/null || true' EXIT
+    for ((i=0;i<30;i++)); do
+        if [[ -s "$UNITY_STAGE/contents/ui/window-closed.png" ]]; then break; fi
+        kill -0 "$shell_pid"
+        sleep 1
+    done
+    for state in window-a window-b window-maximized window-closed; do
+        [[ -s "$UNITY_STAGE/contents/ui/$state.png" ]]
+        grep -q "UNITY_WINDOW_STATE $state true" "$UNITY_EVIDENCE/plasmashell.log"
+        cp "$UNITY_STAGE/contents/ui/$state.png" "$UNITY_EVIDENCE/$state.png"
+    done
+    wait "$fixture_pid"
+fi
 # Save only the private test configuration, not the operator's host config.
 if [[ -f "$XDG_CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc" ]]; then
     awk '

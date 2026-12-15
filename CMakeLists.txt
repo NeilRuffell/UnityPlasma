@@ -21,3 +21,6 @@ target_compile_definitions(launcher-probe PRIVATE LAUNCHER_QML="${LAUNCHER_PACKA
 
 add_executable(launcher-art tests/launcher-art.cpp)
 target_link_libraries(launcher-art PRIVATE Qt6::Gui)
+
+add_executable(window-probe tests/window-probe.cpp)
+target_link_libraries(window-probe PRIVATE Qt6::Gui)
