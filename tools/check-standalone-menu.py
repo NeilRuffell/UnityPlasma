@@ -4,6 +4,7 @@ p=pathlib.Path(sys.argv[1])
 log=(p/"menu-probe.log").read_text()
 m=re.search(r"^UNITY_MENU_BUS (:\d+\.\d+)$",log,re.M)
 assert m,log
+assert "menu fixture shown; native true" in log,"Qt native menu exporter was not enabled"
 pid=int((p/"after/menu-fixture-pid.txt").read_text())
 def read(phase):return json.loads((p/"after"/f"menu-{phase}.json").read_text())
 def leaves(rows):

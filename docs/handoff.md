@@ -63,3 +63,5 @@ Direct standalone task gate passed at 02f600c. Next bash qualify-standalone-dash
 Standalone Dash gate passed at b12f537; next bash qualify-standalone-desktop.sh. Independent background layer, disposable wallpaper config, preserve current installed session. No host preference changes.
 
 Independent desktop background gate passed at e7209fe. Next bash qualify-standalone-menu.sh; direct KWin menu address and QtDBus import/rendering/fixture action, no applet. Popup/input remain outstanding. No installed changes.
+
+Menu gate 89c5a2e: all earlier regressions pass, native menu export false, KWin address empty. Correct missing registrar discovery name in private Wayland gate only. Retry bash qualify-standalone-menu.sh. No full X11 registrar or installed changes.

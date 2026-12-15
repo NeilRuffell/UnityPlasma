@@ -21,6 +21,9 @@
 #include "application-catalog.h"
 #include "menu-backend.h"
 #include <QSet>
+#include <QDBusConnection>
+#include <QDBusConnectionInterface>
+#include <QDBusReply>
 #include <QQmlEngine>
 #include <LayerShellQt/Window>
 #include <memory>
@@ -69,6 +72,24 @@ int main(int argc, char **argv)
     std::unique_ptr<MenuBackend> menus;
     if (menuGate) {
         if (!backend) return 14;
+        // Qt 6.11.2 caches registrar presence when creating native menu bars.
+        // For this Wayland-only qualification, own the discovery name before
+        // starting the exporter. Wayland publishes its address through KWin;
+        // X11 RegisterWindow/GetMenuForWindow are NOT implemented by this probe.
+        const auto address=qgetenv("DBUS_SESSION_BUS_ADDRESS");
+        if (address.isEmpty() || !qEnvironmentVariableIsSet("UNITY_HOST_BUS")
+            || address==qgetenv("UNITY_HOST_BUS")) return 14;
+        auto bus=QDBusConnection::sessionBus();
+        const QString registrar=QStringLiteral("com.canonical.AppMenu.Registrar");
+        auto *iface=bus.interface();
+        if (!iface) return 14;
+        const QDBusReply<bool> owned=iface->isServiceRegistered(registrar);
+        if (!owned.isValid() || owned.value() || !bus.registerService(registrar)) {
+            qCritical()<<"UNITYQT_MENU_REGISTRAR_UNAVAILABLE";
+            return 14;
+        }
+        qInfo()<<"UNITYQT_MENU_REGISTRAR_OWNED"<<bus.baseService();
+        // The bus releases the name when this process exits.
         menus=std::make_unique<MenuBackend>(backend.get());
     }
     std::vector<std::unique_ptr<QQuickView>> dashes;

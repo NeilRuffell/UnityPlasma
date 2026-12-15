@@ -198,8 +198,17 @@ if [[ "${UNITYQT_DESKTOP_GATE:-}" == 1 ]]; then
     cmp "$XDG_CONFIG_HOME/unityqt-desktop.ini" "$dir/desktop-settings.ini"
 fi
 if [[ "${UNITYQT_MENU_GATE:-}" == 1 ]]; then
-    # A new real Qt native exporter on the same verified disposable bus.
-    QT_QPA_PLATFORMTHEME=kde "$root/build/standalone/menu-probe" > "$dir/menu-probe.log" 2>&1 &
+    # Verify the discovery name is owned by our shell, not another service.
+    timeout 8 gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+        --method org.freedesktop.DBus.GetConnectionUnixProcessID com.canonical.AppMenu.Registrar > "$dir/menu-registrar-pid.txt"
+    python3 - "$dir/menu-registrar-pid.txt" "$pid" <<'PY'
+import pathlib,re,sys
+m=re.fullmatch(r"\s*\((?:uint32\s+)?(\d+),\)\s*",pathlib.Path(sys.argv[1]).read_text())
+assert m and int(m.group(1))==int(sys.argv[2]),"Registrar owner is not the standalone shell"
+PY
+    # Remove a potential inherited global-menu opt-out only for the fixture.
+    # Native QMenuBar export is still determined by the real Qt platform theme.
+    env -u KDE_NO_GLOBAL_MENU QT_QPA_PLATFORMTHEME=kde "$root/build/standalone/menu-probe" > "$dir/menu-probe.log" 2>&1 &
     menu_pid=$!
     printf '%s\n' "$menu_pid" > "$dir/after/menu-fixture-pid.tmp"
     mv "$dir/after/menu-fixture-pid.tmp" "$dir/after/menu-fixture-pid.txt"
@@ -213,9 +222,17 @@ if [[ "${UNITYQT_MENU_GATE:-}" == 1 ]]; then
     done
     awk '$6 ~ /^\/usr\/.*\.so/ {print $6}' "/proc/$pid/maps" | sort -u > "$dir/after/menu-runtime-library-paths.txt"
     ! grep -Ei '/lib(plasma|KF6Plasma|taskmanager)' "$dir/after/menu-runtime-library-paths.txt"
-    python3 "$root/tools/check-standalone-menu.py" "$dir" > "$dir/menu-check.log" 2>&1
+    menu_rc=0
+    python3 "$root/tools/check-standalone-menu.py" "$dir" > "$dir/menu-check.log" 2>&1 || menu_rc=$?
 fi
 stop_shell "$dir/after"
+if [[ "${UNITYQT_MENU_GATE:-}" == 1 ]]; then
+    timeout 8 gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+        --method org.freedesktop.DBus.NameHasOwner com.canonical.AppMenu.Registrar > "$dir/menu-registrar-after-stop.txt"
+    [[ "$(cat "$dir/menu-registrar-after-stop.txt")" == '(false,)' ]]
+    printf '%s\n' "$menu_rc" > "$dir/menu-status.txt"
+    [[ "$menu_rc" == 0 ]]
+fi
 kill -0 "$fixture"
 touch "$dir/fixture-stop"
 wait "$fixture"

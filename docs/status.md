@@ -25,3 +25,5 @@ Direct window backend and task gate passed at 02f600c without libPlasma/libtaskm
 Standalone Dash and native KIO fixture launch passed at b12f537, 134 apps, exact private launch environment, task/restart regression passed. Independent desktop background candidate next. Real systemd launch and physical input still pending.
 
 Independent desktop background gate passed at e7209fe; full-output geometry, stacking, capture continuity and task/Dash/reload regressions. Standalone global menu initial import/rendering candidate next. No physical deployment.
+
+Global menu gate 89c5a2e compiled and passed prior regressions, but Qt fixture reported native false and KWin menu address empty. Add guarded Wayland registrar discovery ownership; retry pending. No popup/input or X11 registrar qualification.

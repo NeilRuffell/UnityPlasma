@@ -67,3 +67,5 @@ Standalone window management passed at 02f600c. Next `bash qualify-standalone-da
 Standalone Dash passed at b12f537. Next `bash qualify-standalone-desktop.sh` (nested only).
 
 Independent desktop backgrounds passed at e7209fe. Next `bash qualify-standalone-menu.sh` (nested only).
+
+Standalone menu gate compiled but native exporter was disabled at 89c5a2e; retry `bash qualify-standalone-menu.sh` with guarded registrar discovery ownership.

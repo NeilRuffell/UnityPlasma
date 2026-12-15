@@ -32,3 +32,5 @@
 [Standalone Dash pass and desktop background candidate](standalone-architecture.md).
 
 [Independent desktop pass and direct global menu candidate](standalone-architecture.md).
+
+[Standalone menu export failure and registrar discovery correction](standalone-architecture.md).
