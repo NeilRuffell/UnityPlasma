@@ -45,6 +45,18 @@ for ((i=0;i<30;i++)); do
 done
 # Allow initial layout startup to finish before adding the test containment.
 sleep 4
+if [[ -n "${UNITY_PREVIEW_WALLPAPER_SCRIPT:-}" ]]; then
+    # The private bus was checked above; only the opt-in preview changes wallpaper.
+    [[ "${UNITY_PREVIEW:-}" == 1 && -f "$UNITY_PREVIEW_WALLPAPER_SCRIPT" ]]
+    timeout 15 gdbus call --session --dest org.kde.plasmashell --object-path /PlasmaShell --method org.kde.PlasmaShell.evaluateScript "$(cat "$UNITY_PREVIEW_WALLPAPER_SCRIPT")" > "$UNITY_EVIDENCE/xenial-wallpaper-layout.log" 2>&1
+    # Store an explicit configuration gate separate from visual inspection.
+    if grep -Fq 'UNITY_XENIAL_WALLPAPER_CONFIGURED' "$UNITY_EVIDENCE/xenial-wallpaper-layout.log" "$UNITY_EVIDENCE/plasmashell.log"; then
+        printf '0\n' > "$UNITY_EVIDENCE/xenial-wallpaper-config-exit-status.txt"
+    else
+        printf '1\n' > "$UNITY_EVIDENCE/xenial-wallpaper-config-exit-status.txt"
+        echo "Wallpaper configuration marker missing" >&2
+    fi
+fi
 if [[ -n "${UNITY_LAUNCHER_STAGE:-}" ]]; then
     # This is a fresh private configuration/session bus, never the host.
     gdbus call --session --dest org.kde.plasmashell --object-path /PlasmaShell --method org.kde.PlasmaShell.evaluateScript '

@@ -7,7 +7,7 @@ Candidate: development/panel-baseline; resolve latest HEAD before modifying. Las
 
 Read ../AGENTS.md, ../README.md, status.md, roadmap.md, development.md and evidence-index.md via GitHub connector, then inspect files pertinent to next patch. Other repositories (AmbianceQt, AirClassic, chromium-classic-ui, ubuntu-unity-setup, plasma-gnome2-menubar) may be consulted read-only for relevant techniques, never modified without separate request. No reliance on prior chat availability.
 
-Operator is developing a near-1:1 Unity 7 shell for Plasma 6 / KWin Wayland on Kubuntu 26.10, not a compositor fork. Historical target selected during development is Ubuntu 16.04 Unity 7.4.5+16.04.20190312-0ubuntu1. Core functional baseline exists. Preview startup screenshot and geometry passed at d1ef465; physical interaction acceptance remains unconfirmed. See preview-results.md. Next run bash qualify-xenial-reference.sh to inventory historical appearance packages. Next phase: source-grounded historical visual refinement and remaining shell behavior; follow roadmap, HUD last.
+Operator is developing a near-1:1 Unity 7 shell for Plasma 6 / KWin Wayland on Kubuntu 26.10, not a compositor fork. Historical target selected during development is Ubuntu 16.04 Unity 7.4.5+16.04.20190312-0ubuntu1. Core functional baseline exists. Preview startup screenshot and geometry passed at d1ef465; physical interaction acceptance remains unconfirmed. See preview-results.md. Historical appearance inventory passed at af6bf03; next run bash preview.sh --xenial-wallpaper and review original PNG and desktop capture. See xenial-inventory-results.md. Next phase: source-grounded historical visual refinement and remaining shell behavior; follow roadmap, HUD last.
 
 ## Operator workflow
 

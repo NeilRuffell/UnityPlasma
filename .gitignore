@@ -3,3 +3,4 @@
 /reference/cache/
 /sandbox/
 *.zip
+__pycache__/

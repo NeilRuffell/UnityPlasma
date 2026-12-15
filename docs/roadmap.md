@@ -12,4 +12,4 @@ Order is proposed for continuation, not a new user-approved design specification
 
 ## Next concrete task
 
-Preview startup capture passed; see [preview results](preview-results.md). Run `bash qualify-xenial-reference.sh` to inventory authenticated Xenial appearance packages without installing them. Review exact versions, hashes, original settings and payload paths, then obtain matched Unity VM screenshots/settings before tuning. Do not repeat unchanged baseline tests. The inventory is not a VM capture or a runtime appearance patch.
+Xenial appearance inventory passed at af6bf03; see [inventory results](xenial-inventory-results.md). Run `bash preview.sh --xenial-wallpaper` for the first isolated source-default appearance candidate. Review original wallpaper, visible screenshot regions, configuration and geometry. Obtain matched original VM captures/settings before claiming fidelity or tuning unmatched rendering. Then integrate source-derived font and icon defaults in separate qualified patches; keep the previous panel reference pin until reviewed. Do not repeat unchanged baseline tests. HUD remains last.
