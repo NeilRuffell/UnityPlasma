@@ -2,12 +2,14 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 historical_wallpaper=0
-if [[ $# -eq 1 && "$1" == "--xenial-wallpaper" ]]; then
-    historical_wallpaper=1
-elif [[ $# -ne 0 ]]; then
-    printf 'Usage: bash preview.sh [--xenial-wallpaper]\n' >&2
-    exit 2
-fi
+historical_fonts=0
+for option in "$@"; do
+    case "$option" in
+        --xenial-wallpaper) historical_wallpaper=1 ;;
+        --xenial-fonts) historical_fonts=1 ;;
+        *) printf 'Usage: bash preview.sh [--xenial-wallpaper] [--xenial-fonts]\n' >&2; exit 2 ;;
+    esac
+done
 mkdir -p evidence sandbox
 dir="$(mktemp -d "$PWD/evidence/preview-XXXXXXXX")"
 archive="$HOME/unityplasma-${dir##*/}.zip"
@@ -49,6 +51,11 @@ if [[ "$historical_wallpaper" == 1 ]]; then
     python3 tools/stage-xenial-wallpaper.py "$assets_dir" "$dir" > "$dir/wallpaper-stage.log" 2>&1
     wallpaper_script="$assets_dir/xenial-wallpaper.js"
 fi
+font_dir=""
+if [[ "$historical_fonts" == 1 ]]; then
+    python3 tools/stage-xenial-fonts.py "$assets_dir" "$dir" > "$dir/font-stage.log" 2>&1
+    font_dir="$assets_dir/historical-fonts"
+fi
 bash build.sh > "$dir/build.log" 2>&1
 python3 tools/stage-launcher.py "$assets_dir/reference" "$assets_dir/launcher-package" > "$dir/reference.log" 2>&1
 cp "$assets_dir/reference/asset-manifest.json" "$dir/launcher-asset-manifest.json"
@@ -65,5 +72,6 @@ env -u UNITY_OUTPUT_PROBE -u UNITY_DASH_PROBE -u UNITY_PIN_PROBE -u UNITY_TASK_P
     -u UNITY_MENU_PROBE -u UNITY_INDICATOR_PROBE -u UNITY_SESSION_PROBE \
     UNITY_PREVIEW=1 UNITY_PREVIEW_PROBE="$PWD/build/menu-probe" \
     UNITY_PREVIEW_WALLPAPER_SCRIPT="$wallpaper_script" \
+    UNITY_PREVIEW_FONT_DIR="$font_dir" \
     UNITY_LAUNCHER_PACKAGE="$assets_dir/launcher-package" \
     bash qualify-native.sh "$dir/native"

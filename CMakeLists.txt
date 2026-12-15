@@ -33,3 +33,6 @@ target_link_libraries(dash-image-check PRIVATE Qt6::Gui)
 
 add_executable(output-probe tests/output-probe.cpp)
 target_link_libraries(output-probe PRIVATE Qt6::Gui)
+
+add_executable(font-probe tests/font-probe.cpp)
+target_link_libraries(font-probe PRIVATE Qt6::Gui)

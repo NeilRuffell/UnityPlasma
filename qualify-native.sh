@@ -42,6 +42,17 @@ export UNITY_EVIDENCE="$dir"
 export UNITY_HOST_BUS="${DBUS_SESSION_BUS_ADDRESS:-}"
 export XDG_CONFIG_HOME="$sandbox/config" XDG_DATA_HOME="$sandbox/data" XDG_CACHE_HOME="$sandbox/cache" XDG_STATE_HOME="$sandbox/state"
 mkdir -p "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_STATE_HOME"
+if [[ -n "${UNITY_PREVIEW_FONT_DIR:-}" ]]; then
+    [[ "${UNITY_PREVIEW:-}" == 1 && -f "$UNITY_PREVIEW_FONT_DIR/fonts.conf" ]]
+    export FONTCONFIG_FILE="$UNITY_PREVIEW_FONT_DIR/fonts.conf"
+    # Only these disposable descendants use the historical font configuration.
+    export QT_QPA_PLATFORMTHEME=kde
+    env QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME= \
+        "$root/build/font-probe" --prepare "$UNITY_PREVIEW_FONT_DIR" \
+        > "$dir/font-defaults.ini" 2> "$dir/font-prepare.log"
+    # Serialize using this host's Qt QFont rather than hard-coded Qt5 fields.
+    cat "$dir/font-defaults.ini" > "$XDG_CONFIG_HOME/kdeglobals"
+fi
 mkdir -p "$sandbox/desktop"
 printf 'XDG_DESKTOP_DIR="%s"\n' "$sandbox/desktop" > "$XDG_CONFIG_HOME/user-dirs.dirs"
 export UNITY_STAGE="$XDG_DATA_HOME/plasma/plasmoids/org.unityplasma.panel"

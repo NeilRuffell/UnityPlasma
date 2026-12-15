@@ -3,6 +3,14 @@ set -euo pipefail
 : "${UNITY_EVIDENCE:?}" "${UNITY_STAGE:?}" "${UNITY_HOST_BUS+x}"
 [[ -n "${DBUS_SESSION_BUS_ADDRESS:-}" && "$DBUS_SESSION_BUS_ADDRESS" != "$UNITY_HOST_BUS" ]]
 export QT_QPA_PLATFORM=wayland
+if [[ -n "${UNITY_PREVIEW_FONT_DIR:-}" ]]; then
+    [[ "${UNITY_PREVIEW:-}" == 1 ]]
+    # Actual Qt Wayland client on the private bus, not just an offscreen match.
+    rc=0
+    timeout 15 "$PWD/build/font-probe" --verify "$UNITY_PREVIEW_FONT_DIR" > "$UNITY_EVIDENCE/font-wayland.log" 2>&1 || rc=$?
+    printf '%s\n' "$rc" > "$UNITY_EVIDENCE/font-wayland-exit-status.txt"
+    [[ "$rc" == 0 ]]
+fi
 if [[ -n "${UNITY_PIN_PROBE:-}" || -n "${UNITY_DASH_PROBE:-}" || -n "${UNITY_PREVIEW_PROBE:-}" ]]; then
     # Desktop entry and executable wrapper exist only in the private XDG tree.
     # Explicit environment prevents the fixture from connecting to host Wayland

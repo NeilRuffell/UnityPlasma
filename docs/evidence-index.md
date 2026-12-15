@@ -22,6 +22,8 @@ From repository root after fast-forwarding the candidate branch: bash qualify-re
 
 See [Xenial inventory first result](xenial-inventory-first-results.md) and [second result](xenial-inventory-second-results.md) for earlier failures; [successful third result](xenial-inventory-results.md) records the authenticated package versions, hashes and first isolated appearance candidate.
 
+[Wallpaper results and typography candidate](xenial-wallpaper-results.md): `bash preview.sh --xenial-wallpaper --xenial-fonts`.
+
 ## Reference provenance
 
 Unity source package 7.4.5+16.04.20190312-0ubuntu1, https://archive.ubuntu.com/ubuntu/pool/main/u/unity/ . Pinned SHA256: dsc 515fed27408feb5f57b7d1c3e89c0171d2b1b5f8ccd8cb7b19c32bad8b0af43d; orig tar.gz 8e8efc3a0e11067bdc140673abac1c87725a2ef87b3449d6dbf0ced7f2680150; diff.gz ccaf56725aeab930f669649b8f1b7985e8182641333291a7ccf7779e24732182. Theme light-themes_14.04+16.04.20160415-0ubuntu1_all.deb observed SHA256 2da7394bdf41800004feb9d452d2a8370d98def7d279187188e12655e43f8887. Original package signature independently unverified. Cache reference/cache; acquisition/export/staging scripts verify pinned input hashes, export source/assets and preserve licensing. No downloaded historical artwork committed without license review. Use original Unity reference rather than a modern reinterpretation.

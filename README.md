@@ -20,6 +20,8 @@ Use the development/panel-baseline branch. No sudo or host installation. A dispo
 
 For the first historical appearance candidate, use `bash preview.sh --xenial-wallpaper`. This stages the authenticated original Xenial default wallpaper in the disposable nested desktop only; the ordinary preview remains available. See [inventory results](docs/xenial-inventory-results.md).
 
+The historical font candidate is opt-in: `bash preview.sh --xenial-wallpaper --xenial-fonts`. Original wallpaper is a proposed customizable default, never an enforced setting. Font files are staged privately, not installed.
+
 ## Development
 
 Read [AGENTS.md](AGENTS.md), [handoff](docs/handoff.md), [current status](docs/status.md), [roadmap](docs/roadmap.md), [development log](docs/development.md) and [evidence index](docs/evidence-index.md) before editing. Focused qualification scripts create a ZIP with revision, logs, independent assertions and PNG captures. Historical source-derived reference tests use pinned upstream artifacts, not claimed original desktop captures. The main branch is intentionally untouched; development is on `development/panel-baseline`. No stable deployment or merge without approval.

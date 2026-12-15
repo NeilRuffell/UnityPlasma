@@ -12,4 +12,4 @@ Order is proposed for continuation, not a new user-approved design specification
 
 ## Next concrete task
 
-Xenial appearance inventory passed at af6bf03; see [inventory results](xenial-inventory-results.md). Run `bash preview.sh --xenial-wallpaper` for the first isolated source-default appearance candidate. Review original wallpaper, visible screenshot regions, configuration and geometry. Obtain matched original VM captures/settings before claiming fidelity or tuning unmatched rendering. Then integrate source-derived font and icon defaults in separate qualified patches; keep the previous panel reference pin until reviewed. Do not repeat unchanged baseline tests. HUD remains last.
+Original wallpaper candidate passed at 381c769; see [wallpaper results](xenial-wallpaper-results.md). Wallpaper is an optional preview and proposed user-configurable default. Run `bash preview.sh --xenial-wallpaper --xenial-fonts` to qualify the pinned original Ubuntu font family and private Qt defaults. Inspect exact-table and screenshot evidence before integrating original icons. Matched original Unity VM captures remain required before fidelity claims or tuning. HUD last.
