@@ -69,6 +69,11 @@ s=p.read_text().replace("    // Launcher qualification hook", """    Timer {
     }""")
 if "UNITY_LAUNCHER_CAPTURE" not in s: raise SystemExit("Launcher hook missing")
 import os
+if os.environ.get("UNITY_PIN_PROBE"):
+    s=s.replace("// Pin configuration qualification hook",
+        'pinDesktopIds: ({files:"org.unityplasma.windowprobe.desktop"})')
+    s=s.replace("    // Pin qualification hook",pathlib.Path("tests/pin-hook.qml.txt").read_text())
+    if "UNITY_PIN_STATE" not in s: raise SystemExit("Pin hook missing")
 if os.environ.get("UNITY_TASK_PROBE"):
     s=s.replace("    // Task qualification hook",pathlib.Path("tests/task-hook.qml.txt").read_text())
     if "UNITY_TASK_STATE" not in s: raise SystemExit("Task hook missing")

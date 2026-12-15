@@ -11,6 +11,9 @@ Item {
     readonly property int pitch: 59
     property bool liveMode: false
     property var entries: []
+    property var availablePins: []
+    signal pinLaunchRequested(string id)
+    function pinEnabled(id) { return pinRunning(id) || availablePins.indexOf(id)>=0 }
     readonly property int liveSlots: Math.max(0, Math.floor((height - 10 - tileSize - 5*pitch)/pitch))
     function pinned(entry) { return entry.pin !== "" }
     function pinEntries(id) { return entries.filter(e => e.pin === id) }
@@ -18,7 +21,11 @@ Item {
     function pinActive(id) { return pinEntries(id).some(e => e.active) }
     function requestPin(id) {
         var list = pinEntries(id)
-        if (!list.length) return
+        if (!liveMode) return
+        if (!list.length) {
+            if (availablePins.indexOf(id)>=0) pinLaunchRequested(id)
+            return
+        }
         var selected = list.find(e => e.active) || list[0]
         requestTask(selected.key)
     }
@@ -77,7 +84,7 @@ Item {
         }
         MouseArea {
             anchors.fill: parent
-            enabled: root.liveMode && (tile.liveTask || (tile.pin && tile.running))
+            enabled: root.liveMode && (tile.liveTask || (tile.pin && root.pinEnabled(tile.tileId)))
             onClicked: tile.liveTask ? root.requestTask(tile.taskKey) : root.requestPin(tile.tileId)
         }
         Image {

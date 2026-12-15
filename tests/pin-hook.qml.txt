@@ -1,0 +1,38 @@
+    Timer {
+        interval: 250
+        repeat: true
+        running: true
+        property int phase: 0
+        property bool pending: false
+        onTriggered: {
+            if (pending || phase >= 5 || !surface.allTilesReady) return
+            var fixture=tracker.entries.find(e => e.caption==="UnityPlasma Pin Fixture" && e.pin==="files")
+            var pinAvailable=tracker.availablePins.indexOf("files")>=0
+            var name=""
+            if (phase===0 && pinAvailable && !surface.pinRunning("files")) name="pin-stopped"
+            if (phase===1 && fixture && fixture.active && !fixture.minimized) name="pin-running"
+            if (phase===2 && fixture && fixture.minimized && !fixture.active) name="pin-minimized"
+            if (phase===3 && fixture && fixture.active && !fixture.minimized) name="pin-reactivated"
+            if (phase===4 && !surface.pinRunning("files") && pinAvailable) name="pin-stopped-again"
+            if (!name) return
+            pending=true
+            var step=phase
+            var started=surface.grabToImage(function(result) {
+                var path=decodeURIComponent(Qt.resolvedUrl(name+".png").toString().replace(/^file:\/\//,""))
+                var ok=result.saveToFile(path)
+                console.info("UNITY_PIN_STATE",name,ok)
+                if (ok) {
+                    phase++
+                    if (step===0 && !surface.pinRunning("files") && tracker.availablePins.indexOf("files")>=0)
+                        surface.requestPin("files")
+                    if (step===1 || step===2) {
+                        var current=tracker.entries.find(e => e.caption==="UnityPlasma Pin Fixture" && e.pin==="files")
+                        if (current && ((step===1 && current.active && !current.minimized) || (step===2 && current.minimized)))
+                            surface.requestPin("files")
+                    }
+                }
+                pending=false
+            })
+            if (!started) pending=false
+        }
+    }

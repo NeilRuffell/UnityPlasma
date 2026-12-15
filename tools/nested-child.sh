@@ -3,6 +3,30 @@ set -euo pipefail
 : "${UNITY_EVIDENCE:?}" "${UNITY_STAGE:?}" "${UNITY_HOST_BUS+x}"
 [[ -n "${DBUS_SESSION_BUS_ADDRESS:-}" && "$DBUS_SESSION_BUS_ADDRESS" != "$UNITY_HOST_BUS" ]]
 export QT_QPA_PLATFORM=wayland
+if [[ -n "${UNITY_PIN_PROBE:-}" ]]; then
+    # Desktop entry and executable wrapper exist only in the private XDG tree.
+    # Explicit environment prevents the fixture from connecting to host Wayland
+    # even if the launcher delegates execution to a service.
+    python3 - <<'PY'
+import os,pathlib,shlex
+data=pathlib.Path(os.environ["XDG_DATA_HOME"])
+apps=data/"applications"
+apps.mkdir(parents=True,exist_ok=True)
+wrapper=data/"unity-pin-probe"
+env={k:os.environ[k] for k in ("WAYLAND_DISPLAY","XDG_RUNTIME_DIR","DBUS_SESSION_BUS_ADDRESS","XDG_CONFIG_HOME","XDG_DATA_HOME","XDG_CACHE_HOME","XDG_STATE_HOME")}
+if env["DBUS_SESSION_BUS_ADDRESS"]==os.environ["UNITY_HOST_BUS"]: raise SystemExit("Host bus")
+args=["env","QT_QPA_PLATFORM=wayland"]+[k+"="+v for k,v in env.items()]
+args += [os.environ["UNITY_PIN_PROBE"],"--pin"]
+log=pathlib.Path(os.environ["UNITY_EVIDENCE"])/"pin-probe.log"
+wrapper.write_text("#!/bin/sh\nexec "+shlex.join(args)+" >> "+shlex.quote(str(log))+" 2>&1\n")
+wrapper.chmod(0o700)
+# Desktop Exec quoting differs from shell quoting; escape the absolute path.
+command='"'+str(wrapper).replace("\\","\\\\").replace('"','\\"').replace("%","%%")+'"'
+(apps/"org.unityplasma.windowprobe.desktop").write_text(
+    "[Desktop Entry]\nType=Application\nName=UnityPlasma Pin Fixture\nIcon=utilities-terminal\nStartupNotify=false\nExec="+command+"\n")
+PY
+    kbuildsycoca6 --noincremental > "$UNITY_EVIDENCE/pin-sycoca.log" 2>&1
+fi
 plasmashell > "$UNITY_EVIDENCE/plasmashell.log" 2>&1 &
 shell_pid=$!
 trap 'kill "$shell_pid" 2>/dev/null || true; wait "$shell_pid" 2>/dev/null || true' EXIT
@@ -134,6 +158,24 @@ if [[ -n "${UNITY_TASK_PROBE:-}" ]]; then
     [[ "$failed" == 0 ]]
     wait "$fixture_pid"
     grep -q 'fixture close event' "$UNITY_EVIDENCE/task-probe.log"
+fi
+if [[ -n "${UNITY_PIN_PROBE:-}" ]]; then
+    failed=0
+    for ((i=0;i<30;i++)); do
+        if [[ -s "$UNITY_LAUNCHER_STAGE/contents/ui/pin-stopped-again.png" ]]; then break; fi
+        kill -0 "$shell_pid"
+        sleep 1
+    done
+    for state in pin-stopped pin-running pin-minimized pin-reactivated pin-stopped-again; do
+        if [[ -s "$UNITY_LAUNCHER_STAGE/contents/ui/$state.png" ]]; then
+            cp "$UNITY_LAUNCHER_STAGE/contents/ui/$state.png" "$UNITY_EVIDENCE/$state.png"
+            grep -q "UNITY_PIN_STATE $state true" "$UNITY_EVIDENCE/plasmashell.log" || failed=1
+        else
+            failed=1
+        fi
+    done
+    [[ "$failed" == 0 ]]
+    grep -q 'fixture close event' "$UNITY_EVIDENCE/pin-probe.log"
 fi
 # Save only the private test configuration, not the operator's host config.
 if [[ -f "$XDG_CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc" ]]; then

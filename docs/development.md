@@ -12,3 +12,6 @@ See docs/panel-phase-results.md and docs/launcher-baseline.md. The current panel
 
 ## Phase 3: live window backend
 See docs/launcher-art-results.md and docs/window-backend.md. Launcher rendering fixture is usable, though not historical-fidelity qualified. Advance to native window tracking before implementing integrated controls and functional launcher tasks. Use qualify-window.sh for the focused native test; do not rerun the unchanged launcher and background matrices unnecessarily.
+
+## Phase 4: launcher actions
+See docs/live-task-results.md and docs/pinned-launch.md. Native task dispatch and window control regression passed. Focus on stopped pins, followed by grouping/quicklists and global menu integration. Historical icon and wallpaper fidelity remains open.
