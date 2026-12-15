@@ -20,6 +20,7 @@
 #include "window-backend.h"
 #include "application-catalog.h"
 #include "menu-backend.h"
+#include "tray-backend.h"
 #include <QSet>
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
@@ -91,6 +92,12 @@ int main(int argc, char **argv)
         qInfo()<<"UNITYQT_MENU_REGISTRAR_OWNED"<<bus.baseService();
         // The bus releases the name when this process exits.
         menus=std::make_unique<MenuBackend>(backend.get());
+    }
+    const bool trayGate=qEnvironmentVariable("UNITYQT_TRAY_GATE")=="1";
+    std::unique_ptr<TrayBackend> tray;
+    if (trayGate) {
+        tray=std::make_unique<TrayBackend>();
+        if (!tray->start()) {qCritical()<<"UNITYQT_TRAY_WATCHER_FAILED";return 15;}
     }
     std::vector<std::unique_ptr<QQuickView>> dashes;
     std::vector<Surface> surfaces;
@@ -189,6 +196,8 @@ int main(int argc, char **argv)
             if (live) view->rootContext()->setContextProperty("unityWindowBackend",backend.get());
             view->rootContext()->setContextProperty("unityDashWindow",dashWindow);
             view->rootContext()->setContextProperty("unityMenuBackend",menus.get());
+            view->rootContext()->setContextProperty("unityTrayBackend",tray.get());
+            view->rootContext()->setContextProperty("unityTrayPrimary",screen==app.primaryScreen());
             view->setSource(QUrl::fromLocalFile(top ? panel.filePath(live ? "StandalonePanel.qml" : "PanelSurface.qml")
                                                    : launcher.filePath(live ? "StandaloneLauncher.qml" : "LauncherSurface.qml")));
             if (view->status() != QQuickView::Ready || !view->rootObject()) {
@@ -217,11 +226,47 @@ int main(int argc, char **argv)
     int dashCommandNumber=0;
     int commandNumber=0;
     QSet<QString> capturedMenus;
+    bool traySeen=false,trayRemoved=false;
     QTimer timer;
     QObject::connect(&timer,&QTimer::timeout,&app,[&]{
         if (QFileInfo::exists(evidence.filePath("stop"))) {
             app.quit();
             return;
+        }
+        if (captured && trayGate && QFileInfo::exists(evidence.filePath("tray-fixture-pid.txt")) && !trayRemoved) {
+            QFile pidFile(evidence.filePath("tray-fixture-pid.txt"));
+            if (!pidFile.open(QIODevice::ReadOnly)) {app.exit(15);return;}
+            const uint fixturePid=pidFile.readAll().trimmed().toUInt();
+            QJsonArray panels;
+            QQuickView *target=nullptr;
+            for (const auto &s:surfaces) {
+                if (s.kind!="panel") continue;
+                QVariant result;
+                if (!QMetaObject::invokeMethod(s.view->rootObject(),"trayEvidence",Q_RETURN_ARG(QVariant,result))) {app.exit(15);return;}
+                auto row=QJsonDocument::fromJson(result.toString().toUtf8()).object();
+                row.insert("screen",s.screen->name());
+                panels.append(row);
+                for (const auto &v:row.value("rows").toArray()) {
+                    const auto r=v.toObject();
+                    if (fixturePid>0 && r.value("pid").toInt()==int(fixturePid)
+                        && r.value("ready").toBool() && r.value("pixmap").toBool()
+                        && row.value("primary").toBool()) target=s.view.get();
+                }
+            }
+            QString phase;
+            if (!traySeen && target) phase="registered";
+            if (traySeen && tray->registeredItems().isEmpty() && !target) phase="removed";
+            if (!phase.isEmpty()) {
+                if (target) {
+                    const auto img=target->grabWindow();
+                    if (img.isNull() || !img.save(evidence.filePath("tray-registered.png"))) {app.exit(15);return;}
+                }
+                QJsonObject record{{"panels",panels},{"registered",QJsonArray::fromStringList(tray->registeredItems())}};
+                QSaveFile out(evidence.filePath("tray-"+phase+".json"));
+                if (!out.open(QIODevice::WriteOnly) || out.write(QJsonDocument(record).toJson())<0 || !out.commit()) {app.exit(15);return;}
+                if (phase=="registered") traySeen=true;
+                else trayRemoved=true;
+            }
         }
         if (captured && menuGate && QFileInfo::exists(evidence.filePath("menu-fixture-pid.txt"))) {
             const auto model=menus->evidence();
@@ -405,6 +450,6 @@ int main(int argc, char **argv)
         if (!marker(evidence.filePath("ready"))) app.exit(6);
     });
     timer.start(500);
-    QTimer::singleShot(menuGate ? 150000 : appGate ? 100000 : 60000,&app,[&]{qCritical()<<"UNITYQT_PROBE_TIMEOUT";app.exit(8);});
+    QTimer::singleShot(trayGate ? 190000 : menuGate ? 150000 : appGate ? 100000 : 60000,&app,[&]{qCritical()<<"UNITYQT_PROBE_TIMEOUT";app.exit(8);});
     return app.exec();
 }

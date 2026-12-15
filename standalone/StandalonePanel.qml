@@ -1,11 +1,53 @@
 import QtQuick
 import QtQuick.Window
+import org.kde.kirigami as Kirigami
 
 PanelSurface {
     id: surface
     useSystemFonts: true
     liveIndicators: true
     sessionEnabled: false
+    readonly property var nativeTray: unityTrayBackend && unityTrayPrimary ? unityTrayBackend.items : []
+    trayAttached: nativeTray.length>0
+    Binding { target: surface.traySlot; property: "width"; value: Math.min(224,surface.nativeTray.length*24); when: !!unityTrayBackend }
+    Row {
+        parent: surface.traySlot
+        height: parent.height
+        Repeater {
+            id: trayIcons
+            model: surface.nativeTray
+            delegate: Item {
+                required property var modelData
+                width: 24
+                height: 24
+                readonly property bool iconReady: modelData.source ? pixmap.status===Image.Ready : !!modelData.iconName
+                Image {
+                    id: pixmap
+                    anchors.centerIn: parent
+                    width: 20; height: 20
+                    source: parent.modelData.source
+                    fillMode: Image.PreserveAspectFit
+                    visible: !!parent.modelData.source
+                }
+                Kirigami.Icon {
+                    anchors.centerIn: parent
+                    width: 20; height: 20
+                    source: parent.modelData.iconName
+                    visible: !parent.modelData.source && !!parent.modelData.iconName
+                }
+            }
+        }
+    }
+    function trayEvidence() {
+        const rows=[]
+        for (let i=0;i<trayIcons.count;i++) {
+            const item=trayIcons.itemAt(i)
+            if (item) rows.push({key:item.modelData.key,pid:item.modelData.pid,
+                status:item.modelData.status,ready:item.iconReady,
+                pixmap:!!item.modelData.source,w:item.modelData.iconWidth,h:item.modelData.iconHeight})
+        }
+        return JSON.stringify({primary:unityTrayPrimary,visible:surface.trayAttached,rows:rows})
+    }
     readonly property var localWindows: {
         const result=[]
         const sx=surface.Screen.virtualX, sy=surface.Screen.virtualY

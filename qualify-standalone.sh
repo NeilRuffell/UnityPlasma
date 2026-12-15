@@ -9,6 +9,7 @@ if [[ "${UNITYQT_TASK_GATE:-}" == 1 ]]; then prefix=standalone-tasks; fi
 if [[ "${UNITYQT_APP_GATE:-}" == 1 ]]; then prefix=standalone-dash; fi
 if [[ "${UNITYQT_DESKTOP_GATE:-}" == 1 ]]; then prefix=standalone-desktop; fi
 if [[ "${UNITYQT_MENU_GATE:-}" == 1 ]]; then prefix=standalone-menu; fi
+if [[ "${UNITYQT_TRAY_GATE:-}" == 1 ]]; then prefix=standalone-tray; fi
 dir="$(mktemp -d "$root/evidence/$prefix-XXXXXXXX")"
 stage="$(mktemp -d "$root/sandbox/standalone-XXXXXXXX")"
 archive="$HOME/unityplasma-${dir##*/}.zip"

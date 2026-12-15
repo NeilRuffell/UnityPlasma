@@ -30,6 +30,7 @@ if [[ "${UNITYQT_RELOAD_GATE:-}" == 1 ]]; then
     limit=130
 fi
 if [[ "${UNITYQT_MENU_GATE:-}" == 1 ]]; then limit=180; fi
+if [[ "${UNITYQT_TRAY_GATE:-}" == 1 ]]; then limit=230; fi
 kwin_wayland --width 1366 --height 768 --scale 1.5 --output-count 2 \
     "$child" > "$UNITYQT_EVIDENCE/kwin.log" 2>&1 &
 pid=$!

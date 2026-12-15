@@ -225,7 +225,34 @@ PY
     menu_rc=0
     python3 "$root/tools/check-standalone-menu.py" "$dir" > "$dir/menu-check.log" 2>&1 || menu_rc=$?
 fi
+if [[ "${UNITYQT_TRAY_GATE:-}" == 1 ]]; then
+    timeout 8 gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+        --method org.freedesktop.DBus.GetConnectionUnixProcessID org.kde.StatusNotifierWatcher > "$dir/tray-watcher-pid.txt"
+    env QT_QPA_PLATFORMTHEME=kde "$root/build/standalone/menu-probe" --indicators > "$dir/indicator-probe.log" 2>&1 &
+    menu_pid=$!
+    printf '%s\n' "$menu_pid" > "$dir/after/tray-fixture-pid.tmp"
+    mv "$dir/after/tray-fixture-pid.tmp" "$dir/after/tray-fixture-pid.txt"
+    tray_rc=0
+    python3 "$root/tools/indicator-probe.py" "$dir" "$menu_pid" > "$dir/tray-watcher-check.log" 2>&1 || tray_rc=$?
+    wait "$menu_pid" || tray_rc=1
+    menu_pid=
+    for ((i=0;i<5;i++)); do
+        [[ ! -s "$dir/after/tray-removed.json" ]] || break
+        kill -0 "$pid"
+        sleep 1
+    done
+    awk '$6 ~ /^\/usr\/.*\.so/ {print $6}' "/proc/$pid/maps" | sort -u > "$dir/after/tray-runtime-library-paths.txt"
+    ! grep -Ei '/lib(plasma|KF6Plasma|taskmanager)' "$dir/after/tray-runtime-library-paths.txt"
+    python3 "$root/tools/check-standalone-tray.py" "$dir" > "$dir/tray-check.log" 2>&1 || tray_rc=$?
+fi
 stop_shell "$dir/after"
+if [[ "${UNITYQT_TRAY_GATE:-}" == 1 ]]; then
+    timeout 8 gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+        --method org.freedesktop.DBus.NameHasOwner org.kde.StatusNotifierWatcher > "$dir/tray-watcher-after-stop.txt"
+    [[ "$(cat "$dir/tray-watcher-after-stop.txt")" == '(false,)' ]] || tray_rc=1
+    printf '%s\n' "$tray_rc" > "$dir/tray-status.txt"
+    [[ "$tray_rc" == 0 ]]
+fi
 if [[ "${UNITYQT_MENU_GATE:-}" == 1 ]]; then
     timeout 8 gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
         --method org.freedesktop.DBus.NameHasOwner com.canonical.AppMenu.Registrar > "$dir/menu-registrar-after-stop.txt"

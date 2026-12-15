@@ -1,0 +1,26 @@
+#!/usr/bin/env python3
+import json,pathlib,re,struct,sys
+p=pathlib.Path(sys.argv[1])
+pid=int((p/"after/tray-fixture-pid.txt").read_text())
+shell=int((p/"after/shell-pid.txt").read_text())
+owner=re.fullmatch(r"\s*\((?:uint32\s+)?(\d+),\)\s*", (p/"tray-watcher-pid.txt").read_text())
+assert owner and int(owner.group(1))==shell,owner
+def read(phase):return json.loads((p/"after"/f"tray-{phase}.json").read_text())
+r=read("registered")
+assert len(r["registered"])==1 and len(r["panels"])==2,r
+primary=[s for s in r["panels"] if s["primary"]]
+assert len(primary)==1,primary
+s=primary[0]
+assert s["visible"] and len(s["rows"])==1,s
+item=s["rows"][0]
+assert item["pid"]==pid and item["key"]==r["registered"][0],item
+assert item["status"]=="Active" and item["ready"] and item["pixmap"] and item["w"]>0 and item["h"]>0,item
+assert all(not s["visible"] and not s["rows"] for s in r["panels"] if not s["primary"]),r
+data=(p/"after/tray-registered.png").read_bytes()
+assert data[:8]==b"\x89PNG\r\n\x1a\n" and struct.unpack(">II",data[16:24])==(2049,36)
+r=read("removed")
+assert not r["registered"] and all(not s["rows"] and not s["visible"] for s in r["panels"]),r
+log=(p/"indicator-probe.log").read_text()
+assert "fixture tray available true" in log and "fixture tray hidden" in log,log
+assert "registered True removed True" in (p/"tray-watcher-check.log").read_text()
+print("PASS: owned watcher, real Qt tray registration, decoded pixmap on primary panel only, removal")

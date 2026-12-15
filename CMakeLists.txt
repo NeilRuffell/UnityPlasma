@@ -66,6 +66,7 @@ if(UNITY_STANDALONE_TEST)
         standalone/window-backend.cpp standalone/window-backend.h
         standalone/application-catalog.cpp standalone/application-catalog.h
         standalone/menu-backend.cpp standalone/menu-backend.h
+        standalone/tray-backend.cpp standalone/tray-backend.h
         "${protocol_header}" "${protocol_code}")
     set_target_properties(unityqt-shell-probe PROPERTIES AUTOMOC ON)
     target_include_directories(unityqt-shell-probe PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")

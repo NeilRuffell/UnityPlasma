@@ -29,6 +29,6 @@ int main(int argc,char **argv)
             qInfo()<<"UNITYQT_FIXTURE_HEARTBEAT"<<ticks;
     });
     timer.start(250);
-    QTimer::singleShot(110000,&app,[&]{app.exit(9);});
+    QTimer::singleShot(qEnvironmentVariable("UNITYQT_TRAY_GATE")=="1" ? 210000 : 110000,&app,[&]{app.exit(9);});
     return app.exec();
 }
