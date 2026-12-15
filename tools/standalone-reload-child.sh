@@ -136,8 +136,15 @@ start_shell "$dir/after"
 kill -0 "$fixture"
 sleep 2
 snapshot "$dir/after" after
-python3 "$root/tools/check-standalone.py" "$dir/after" > "$dir/after/check.log" 2>&1
 heartbeat > "$dir/after/heartbeat.txt"
+# Report output changes independently of the surface assertions. Keep both
+# diagnostics even if one fails, and never accept a changed topology.
+output_rc=0
+surface_rc=0
+python3 "$root/tools/check-standalone-output-continuity.py" "$dir" > "$dir/output-continuity.log" 2>&1 || output_rc=$?
+python3 "$root/tools/check-standalone.py" "$dir/after" > "$dir/after/check.log" 2>&1 || surface_rc=$?
+printf '%s\n' "$output_rc" > "$dir/output-continuity-status.txt"
+[[ "$output_rc" == 0 && "$surface_rc" == 0 ]]
 python3 "$root/tools/check-standalone-reload.py" "$dir" > "$dir/reload-check.log" 2>&1
 if [[ "${UNITYQT_TASK_GATE:-}" == 1 ]]; then
     # Only commands for the uniquely named disposable fixture, never host windows.

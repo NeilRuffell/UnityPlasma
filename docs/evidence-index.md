@@ -50,3 +50,5 @@
 [Dropdown geometry failure and combined interaction candidate](standalone-architecture.md).
 
 [Full-height menu interaction pass and cascading submenu candidate](standalone-architecture.md).
+
+[Cascade gate blocked by nested output drift, diagnostic retry](standalone-architecture.md).
