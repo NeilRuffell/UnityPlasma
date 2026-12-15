@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+root="$PWD"
+mkdir -p evidence sandbox
+dir="$(mktemp -d "$root/evidence/native-XXXXXXXX")"
+archive="$HOME/unityplasma-${dir##*/}.zip"
+sandbox="$(mktemp -d "$root/sandbox/native-XXXXXXXX")"
+finish() {
+    status=$?
+    trap - EXIT
+    printf '%s\n' "$status" > "$dir/exit-status.txt"
+    python3 - "$dir" "$archive" <<'PY'
+import pathlib, sys, zipfile
+root = pathlib.Path(sys.argv[1])
+with zipfile.ZipFile(sys.argv[2], "x", compression=zipfile.ZIP_DEFLATED) as z:
+    for p in sorted(root.rglob("*")):
+        if p.is_file():
+            z.write(p, p.relative_to(root))
+PY
+    printf '\nEvidence: %s\n' "$archive"
+    exit "$status"
+}
+trap finish EXIT
+{ git rev-parse HEAD; git status --short; dpkg-query -W plasma-workspace kwin-wayland; } > "$dir/environment.txt"
+result=0
+python3 tools/export-panel-reference.py "$dir/reference" > "$dir/reference-export.log" 2>&1 || result=1
+export UNITY_EVIDENCE="$dir"
+export UNITY_HOST_BUS="${DBUS_SESSION_BUS_ADDRESS:-}"
+export XDG_CONFIG_HOME="$sandbox/config" XDG_DATA_HOME="$sandbox/data" XDG_CACHE_HOME="$sandbox/cache" XDG_STATE_HOME="$sandbox/state"
+mkdir -p "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_STATE_HOME"
+export UNITY_STAGE="$XDG_DATA_HOME/plasma/plasmoids/org.unityplasma.panel"
+mkdir -p "$(dirname "$UNITY_STAGE")"
+cp -a containments/panel "$UNITY_STAGE"
+# Add the capture hook only to the disposable staged copy. Shared paint source is unchanged.
+python3 - "$UNITY_STAGE/contents/ui/main.qml" <<'PY'
+import pathlib,sys
+p=pathlib.Path(sys.argv[1])
+s=p.read_text()
+s=s.replace("PanelSurface { anchors.fill: parent }", """PanelSurface { id: surface; anchors.fill: parent }
+    Timer {
+        interval: 1500; running: true; repeat: true
+        onTriggered: {
+            if (surface.width < 100 || surface.height < 10) return
+            surface.grabToImage(function(result) {
+                var path = decodeURIComponent(Qt.resolvedUrl("native-panel.png").toString().replace(/^file:\\/\\//, ""))
+                var ok = result.saveToFile(path)
+                console.info("UNITY_NATIVE_CAPTURE", ok, surface.width, surface.height)
+                if (ok) running = false
+            })
+        }
+    }""")
+if "UNITY_NATIVE_CAPTURE" not in s:
+    raise SystemExit("Native capture hook could not be staged")
+p.write_text(s)
+PY
+cp "$UNITY_STAGE/contents/ui/main.qml" "$dir/staged-main.qml"
+unset SESSION_MANAGER
+# Fresh private session bus; host Wayland connection remains available to nested KWin.
+dbus-run-session -- bash tools/nested-session.sh > "$dir/nested-session.log" 2>&1 || result=1
+exit "$result"
