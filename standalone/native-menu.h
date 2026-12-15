@@ -57,7 +57,7 @@ private:
 class SessionMenu final : public QObject {
     Q_OBJECT
 public:
-    SessionMenu(QWindow *panel,const QStringList &available,bool qualification);
+    SessionMenu(QWindow *panel,const QStringList &available,bool qualification,bool nativeActions=false);
     ~SessionMenu() override;
     Q_INVOKABLE bool openAt(int x);
     bool request(const QString &id);
@@ -67,5 +67,5 @@ private:
     QWindow *m_panel;
     QPointer<QMenu> m_menu;
     QStringList m_available,m_dispatched;
-    bool m_qualification;
+    bool m_qualification,m_nativeActions;
 };

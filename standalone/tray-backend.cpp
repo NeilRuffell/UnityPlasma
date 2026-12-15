@@ -70,11 +70,11 @@ TrayBackend::~TrayBackend()
         bus.unregisterObject(watcherPath);
     }
 }
-bool TrayBackend::start()
+bool TrayBackend::start(bool privateSession)
 {
     const auto address=qgetenv("DBUS_SESSION_BUS_ADDRESS");
-    if (address.isEmpty() || !qEnvironmentVariableIsSet("UNITY_HOST_BUS")
-        || address==qgetenv("UNITY_HOST_BUS")) return false;
+    if (address.isEmpty() || (privateSession && (!qEnvironmentVariableIsSet("UNITY_HOST_BUS")
+        || address==qgetenv("UNITY_HOST_BUS")))) return false;
     auto bus=QDBusConnection::sessionBus();
     auto *iface=bus.interface();
     if (!iface) return false;

@@ -13,6 +13,14 @@
 #include <QDebug>
 #include <QSet>
 #include <QHash>
+#ifdef UNITYQT_RELEASE_RUNTIME
+#include <KAuthorized>
+#include <QDBusConnection>
+#include <QDBusConnectionInterface>
+#include <QDBusReply>
+#include <QDBusPendingCallWatcher>
+#include <QRegularExpression>
+#endif
 
 namespace {
 QString mnemonic(const QString &label)
@@ -218,13 +226,84 @@ constexpr SessionAction sessionActions[]={
     {"shutdown","Shut Down…","system-shutdown"}
 };
 }
-SessionMenu::SessionMenu(QWindow *panel,const QStringList &available,bool qualification)
-    :QObject(panel),m_panel(panel),m_available(available),m_qualification(qualification)
+SessionMenu::SessionMenu(QWindow *panel,const QStringList &available,bool qualification,bool nativeActions)
+    :QObject(panel),m_panel(panel),m_available(available),m_qualification(qualification),m_nativeActions(nativeActions)
 {}
 SessionMenu::~SessionMenu() {delete m_menu.data();}
 QMenu *SessionMenu::root() const {return m_menu.data();}
+#ifdef UNITYQT_RELEASE_RUNTIME
+namespace {
+bool serviceKnown(const QDBusConnection &bus,const QString &name)
+{
+    auto *iface=bus.interface();
+    if (!iface) return false;
+    const QDBusReply<bool> registered=iface->isServiceRegistered(name);
+    if (registered.isValid() && registered.value()) return true;
+    auto message=QDBusMessage::createMethodCall("org.freedesktop.DBus","/org/freedesktop/DBus",
+                                               "org.freedesktop.DBus","ListActivatableNames");
+    const QDBusReply<QStringList> activatable=bus.call(message,QDBus::Block,500);
+    return activatable.isValid() && activatable.value().contains(name);
+}
+bool logindCan(const QString &method)
+{
+    auto bus=QDBusConnection::systemBus();
+    auto message=QDBusMessage::createMethodCall("org.freedesktop.login1","/org/freedesktop/login1",
+                                               "org.freedesktop.login1.Manager",method);
+    const QDBusReply<QString> reply=bus.call(message,QDBus::Block,500);
+    // Conservative subset of KDE's policy: unavailable/inhibited is disabled.
+    return reply.isValid() && (reply.value()=="yes" || reply.value()=="challenge");
+}
+bool nativeAllowed(const QString &id)
+{
+    const auto bus=QDBusConnection::sessionBus();
+    if (id=="lock" || id=="switch") {
+        if (!KAuthorized::authorizeAction("lock_screen") || !serviceKnown(bus,"org.freedesktop.ScreenSaver")) return false;
+        if (id=="lock") return true;
+        const auto seat=qEnvironmentVariable("XDG_SEAT_PATH");
+        return KAuthorized::authorizeAction("start_new_session") &&
+            QRegularExpression("^/org/freedesktop/DisplayManager/Seat[A-Za-z0-9_]+$").match(seat).hasMatch() &&
+            serviceKnown(QDBusConnection::systemBus(),"org.freedesktop.DisplayManager");
+    }
+    if (id=="suspend") return logindCan("CanSuspend");
+    if (id!="logout" && id!="restart" && id!="shutdown") return false;
+    if (!KAuthorized::authorizeAction("logout") || !KAuthorized::authorize("logout") ||
+        !serviceKnown(bus,"org.kde.LogoutPrompt")) return false;
+    return id=="logout" || logindCan(id=="restart"?"CanReboot":"CanPowerOff");
+}
+}
+#endif
 bool SessionMenu::request(const QString &id)
 {
+#ifdef UNITYQT_RELEASE_RUNTIME
+    if (m_nativeActions) {
+        if (!nativeAllowed(id)) return false;
+        auto bus=QDBusConnection::sessionBus();
+        QDBusMessage message;
+        if (id=="lock" || id=="switch")
+            message=QDBusMessage::createMethodCall("org.freedesktop.ScreenSaver","/ScreenSaver","org.freedesktop.ScreenSaver","Lock");
+        else if (id=="suspend") {
+            bus=QDBusConnection::systemBus();
+            message=QDBusMessage::createMethodCall("org.freedesktop.login1","/org/freedesktop/login1","org.freedesktop.login1.Manager","Suspend");
+            message<<true;
+        } else {
+            // Always use KDE confirmation prompts; never send raw reboot/poweroff.
+            const QString method=id=="logout"?"promptLogout":id=="restart"?"promptReboot":"promptShutDown";
+            message=QDBusMessage::createMethodCall("org.kde.LogoutPrompt","/LogoutPrompt","org.kde.LogoutPrompt",method);
+        }
+        auto *watcher=new QDBusPendingCallWatcher(bus.asyncCall(message,5000),this);
+        connect(watcher,&QDBusPendingCallWatcher::finished,this,[id](QDBusPendingCallWatcher *w){
+            const bool ok=!w->isError();
+            if (!ok) qWarning()<<"UNITYQT_SESSION_NATIVE_FAILED"<<id<<w->error().message();
+            w->deleteLater();
+            if (ok && id=="switch") {
+                auto message=QDBusMessage::createMethodCall("org.freedesktop.DisplayManager",
+                    qEnvironmentVariable("XDG_SEAT_PATH"),"org.freedesktop.DisplayManager.Seat","SwitchToGreeter");
+                QDBusConnection::systemBus().asyncCall(message,5000);
+            }
+        });
+        return true;
+    }
+#endif
     if (!m_qualification || !m_available.contains(id) ||
         qgetenv("DBUS_SESSION_BUS_ADDRESS").isEmpty() ||
         qgetenv("DBUS_SESSION_BUS_ADDRESS")==qgetenv("UNITY_HOST_BUS") ||
@@ -241,7 +320,10 @@ bool SessionMenu::request(const QString &id)
 }
 bool SessionMenu::openAt(int x)
 {
-    if (!m_qualification || !m_panel->isVisible()) return false;
+    if (!m_panel->isVisible()) return false;
+#ifndef UNITYQT_RELEASE_RUNTIME
+    if (!m_qualification) return false;
+#endif
     if (m_menu && m_menu->isVisible()) {m_menu->close();return true;}
     if (m_menu) m_menu->deleteLater();
     auto *menu=new QMenu;
@@ -253,7 +335,11 @@ bool SessionMenu::openAt(int x)
         const QString id=QString::fromLatin1(entry.id);
         auto *action=menu->addAction(QIcon::fromTheme(QString::fromLatin1(entry.icon)),tr(entry.label));
         action->setData(id);
-        action->setEnabled(m_available.contains(id));
+        bool enabled=m_available.contains(id);
+#ifdef UNITYQT_RELEASE_RUNTIME
+        enabled=m_nativeActions && nativeAllowed(id);
+#endif
+        action->setEnabled(enabled);
         connect(action,&QAction::triggered,this,[this,id]{request(id);});
     }
     menu->popup(m_panel->mapToGlobal(QPoint(x,m_panel->height())));

@@ -21,7 +21,9 @@
 #include "application-catalog.h"
 #include "menu-backend.h"
 #include "native-menu.h"
+#ifndef UNITYQT_RELEASE_RUNTIME
 #include "../tests/nested-input.h"
+#endif
 #include <QMenu>
 #include <QAction>
 #include <QStyle>
@@ -51,31 +53,72 @@ static bool marker(const QString &file)
 int main(int argc, char **argv)
 {
     QApplication app(argc, argv);
+#ifdef UNITYQT_RELEASE_RUNTIME
+    app.setApplicationName("unityqt-shell");
+    app.setDesktopFileName("org.unityqt.shell");
+#else
     app.setApplicationName("unityqt-shell-probe");
     app.setDesktopFileName("org.unityqt.shellprobe");
+#endif
     app.setQuitOnLastWindowClosed(false);
     const auto args = app.arguments();
     if (args.size() != 4 || !QGuiApplication::platformName().startsWith("wayland")) return 2;
+#ifdef UNITYQT_RELEASE_RUNTIME
+    // Real session mode is only for a directly selected UnityQt login.
+    // The private smoke mode has no native power or arbitrary app dispatch.
+    const bool smoke=args[1]=="--isolated-smoke";
+    const bool nativeSession=args[1]=="--session";
+    if (!smoke && !nativeSession) return 2;
+    const auto address=qgetenv("DBUS_SESSION_BUS_ADDRESS");
+    if (address.isEmpty()) return 2;
+    if (smoke) {
+        QString socket=qEnvironmentVariable("WAYLAND_DISPLAY");
+        if (!QDir::isAbsolutePath(socket)) socket=QDir(qEnvironmentVariable("XDG_RUNTIME_DIR")).filePath(socket);
+        const auto canonical=QFileInfo(socket).canonicalFilePath();
+        if (!qEnvironmentVariableIsSet("UNITY_HOST_BUS") || address==qgetenv("UNITY_HOST_BUS") ||
+            canonical.isEmpty() || canonical!=qEnvironmentVariable("UNITYQT_TEST_SOCKET") ||
+            canonical==qEnvironmentVariable("UNITYQT_HOST_SOCKET") || qEnvironmentVariableIsSet("WAYLAND_SOCKET")) return 2;
+    } else if (qEnvironmentVariableIsSet("UNITY_HOST_BUS") ||
+        qEnvironmentVariable("XDG_SESSION_TYPE")!="wayland" ||
+        qEnvironmentVariable("XDG_SESSION_DESKTOP")!="unityqt" ||
+        !qEnvironmentVariable("XDG_CURRENT_DESKTOP").split(':').contains("UnityQt")) return 2;
+    const QDir panel(args[2]),launcher(args[3]);
+    const bool live=true;
+#else
+    const bool nativeSession=false;
     const QDir panel(args[1]), launcher(args[2]), evidence(args[3]);
     if (!evidence.exists()) return 2;
     const bool live = qEnvironmentVariable("UNITYQT_TASK_GATE") == "1";
+#endif
     const auto screens = app.screens();
     qInfo() << "UNITYQT_START" << QGuiApplication::platformName()
             << "screens" << screens.size() << "QT_SCALE_FACTOR" << qgetenv("QT_SCALE_FACTOR");
     for (auto *s : screens)
         qInfo() << "UNITYQT_SCREEN" << s->name() << s->geometry()
                 << "screen DPR" << s->devicePixelRatio();
+#ifdef UNITYQT_RELEASE_RUNTIME
+    if (screens.isEmpty()) return 3;
+#else
     if (screens.size() != 2) return 3;
+#endif
     std::unique_ptr<WindowBackend> backend;
     if (live) {
         backend=std::make_unique<WindowBackend>();
         if (!backend->start()) return 11;
         QObject::connect(backend.get(),&WindowBackend::connectionFailed,&app,[&]{app.exit(11);});
     }
+#ifdef UNITYQT_RELEASE_RUNTIME
+    const bool appGate=true;
+#else
     const bool appGate=qEnvironmentVariable("UNITYQT_APP_GATE")=="1";
+#endif
     std::unique_ptr<ApplicationCatalog> applications;
-    if (appGate) applications=std::make_unique<ApplicationCatalog>();
+    if (appGate) applications=std::make_unique<ApplicationCatalog>(nullptr,nativeSession);
+#ifdef UNITYQT_RELEASE_RUNTIME
+    const bool menuGate=true;
+#else
     const bool menuGate=qEnvironmentVariable("UNITYQT_MENU_GATE")=="1";
+#endif
     std::unique_ptr<MenuBackend> menus;
     if (menuGate) {
         if (!backend) return 14;
@@ -84,8 +127,8 @@ int main(int argc, char **argv)
         // starting the exporter. Wayland publishes its address through KWin;
         // X11 RegisterWindow/GetMenuForWindow are NOT implemented by this probe.
         const auto address=qgetenv("DBUS_SESSION_BUS_ADDRESS");
-        if (address.isEmpty() || !qEnvironmentVariableIsSet("UNITY_HOST_BUS")
-            || address==qgetenv("UNITY_HOST_BUS")) return 14;
+        if (address.isEmpty() || (!nativeSession && (!qEnvironmentVariableIsSet("UNITY_HOST_BUS")
+            || address==qgetenv("UNITY_HOST_BUS")))) return 14;
         auto bus=QDBusConnection::sessionBus();
         const QString registrar=QStringLiteral("com.canonical.AppMenu.Registrar");
         auto *iface=bus.interface();
@@ -99,18 +142,25 @@ int main(int argc, char **argv)
         // The bus releases the name when this process exits.
         menus=std::make_unique<MenuBackend>(backend.get());
     }
+#ifdef UNITYQT_RELEASE_RUNTIME
+    const bool trayGate=true;
+#else
     const bool trayGate=qEnvironmentVariable("UNITYQT_TRAY_GATE")=="1";
+#endif
     std::unique_ptr<TrayBackend> tray;
     std::unique_ptr<TrayModel> trayModel;
     if (trayGate) {
         tray=std::make_unique<TrayBackend>();
-        if (!tray->start()) {qCritical()<<"UNITYQT_TRAY_WATCHER_FAILED";return 15;}
+        if (!tray->start(!nativeSession)) {qCritical()<<"UNITYQT_TRAY_WATCHER_FAILED";return 15;}
         trayModel=std::make_unique<TrayModel>(tray.get());
     }
     std::vector<std::unique_ptr<QQuickView>> dashes;
     QHash<QQuickView*,NativeMenu*> nativeMenus;
     QHash<QQuickView*,TrayMenu*> trayMenus;
     QHash<QQuickView*,SessionMenu*> sessionMenus;
+#ifdef UNITYQT_RELEASE_RUNTIME
+    const bool sessionControlsGate=true;
+#else
     const bool sessionControlsGate=qEnvironmentVariable("UNITYQT_SESSION_CONTROLS_GATE")=="1";
     const bool trayControlsGate=qEnvironmentVariable("UNITYQT_TRAY_CONTROLS_GATE")=="1";
     const bool nativeMenuGate=qEnvironmentVariable("UNITYQT_NATIVE_MENU_GATE")=="1";
@@ -119,16 +169,23 @@ int main(int argc, char **argv)
     if (interactionRun && !input.start()) {
         qCritical()<<"UNITYQT_NESTED_INPUT_UNAVAILABLE";return 14;
     }
+#endif
     std::vector<Surface> surfaces;
     std::vector<Surface> desktops;
+#ifdef UNITYQT_RELEASE_RUNTIME
+    const bool desktopGate=true;
+#else
     const bool desktopGate=qEnvironmentVariable("UNITYQT_DESKTOP_GATE")=="1";
+#endif
     QString wallpaper;
     if (desktopGate) {
         const QString config=QDir(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation))
             .filePath("unityqt-desktop.ini");
         QSettings settings(config,QSettings::IniFormat);
         wallpaper=settings.value("Desktop/Wallpaper").toString();
-        if (!QFileInfo(wallpaper).isFile() || !QDir::isAbsolutePath(wallpaper)) {
+        if (nativeSession && wallpaper.isEmpty()) {
+            // User may select a wallpaper later. Do not overwrite their settings.
+        } else if (!QFileInfo(wallpaper).isFile() || !QDir::isAbsolutePath(wallpaper)) {
             qCritical()<<"UNITYQT_WALLPAPER_INVALID"; return 13;
         }
     }
@@ -232,7 +289,11 @@ int main(int argc, char **argv)
             if (top && sessionControlsGate) {
                 // Deliberately disable switch user in the mock capability set.
                 // Never query or dispatch real system power in qualification.
+#ifdef UNITYQT_RELEASE_RUNTIME
+                sessionMenu=new SessionMenu(view.get(),{},false,nativeSession);
+#else
                 sessionMenu=new SessionMenu(view.get(),{"lock","logout","suspend","restart","shutdown"},true);
+#endif
                 sessionMenus.insert(view.get(),sessionMenu);
             }
             view->rootContext()->setContextProperty("unitySessionMenu",sessionMenu);
@@ -260,6 +321,27 @@ int main(int argc, char **argv)
     // First gate tests fixed initial topology only. Never touch a stale QScreen.
     QObject::connect(&app,&QGuiApplication::screenRemoved,&app,[&](QScreen*){app.exit(7);});
     QObject::connect(&app,&QGuiApplication::screenAdded,&app,[&](QScreen*){app.exit(7);});
+#ifdef UNITYQT_RELEASE_RUNTIME
+    // Readiness is emitted once; no test command files, fake input or
+    // qualification timeout are present in the release executable.
+    QTimer readiness;
+    readiness.setInterval(200);
+    QObject::connect(&readiness,&QTimer::timeout,&app,[&]{
+        for (const auto &surface:surfaces) {
+            if (!surface.view->isExposed()) return;
+            if (surface.kind=="launcher" &&
+                !surface.view->rootObject()->property("allTilesReady").toBool()) return;
+        }
+        for (const auto &surface:desktops) {
+            if (!surface.view->isExposed() || (!wallpaper.isEmpty() &&
+                !surface.view->rootObject()->property("wallpaperReady").toBool())) return;
+        }
+        readiness.stop();
+        qInfo()<<"UNITYQT_RELEASE_READY"<<screens.size()<<"nativeActions"<<nativeSession;
+    });
+    readiness.start();
+    return app.exec();
+#else
     bool captured = false;
     QString lastTaskCommand, lastDashCommand;
     int dashCommandNumber=0;
@@ -825,4 +907,5 @@ int main(int argc, char **argv)
     timer.start(500);
     QTimer::singleShot(sessionControlsGate ? 260000 : nativeMenuGate ? 240000 : trayGate ? 190000 : menuGate ? 150000 : appGate ? 100000 : 60000,&app,[&]{qCritical()<<"UNITYQT_PROBE_TIMEOUT";app.exit(8);});
     return app.exec();
+#endif
 }

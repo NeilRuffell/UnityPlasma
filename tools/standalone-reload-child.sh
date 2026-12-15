@@ -290,6 +290,38 @@ if [[ "${UNITYQT_MENU_GATE:-}" == 1 ]]; then
     [[ "$(cat "$dir/menu-registrar-after-stop.txt")" == '(false,)' ]]
     printf '%s\n' "$menu_rc" > "$dir/menu-status.txt"
 fi
+if [[ "${UNITYQT_RELEASE_GATE:-}" == 1 ]]; then
+    mkdir "$dir/release"
+    # Negative direct-session test: release mode must reject a nested login
+    # before acquiring the tray or registrar. No real actions are possible.
+    release_rc=0
+    timeout 5 "$root/build/standalone/unityqt-shell" --session \
+        "$UNITYQT_STAGE/panel/contents/ui" "$UNITYQT_STAGE/launcher/contents/ui" \
+        > "$dir/release/rejected-session.log" 2>&1 || release_rc=$?
+    [[ "$release_rc" == 2 ]]
+    printf '%s\n' "$release_rc" > "$dir/release/rejected-session-code.txt"
+    env QT_QPA_PLATFORMTHEME=kde "$root/build/standalone/unityqt-shell" --isolated-smoke \
+        "$UNITYQT_STAGE/panel/contents/ui" "$UNITYQT_STAGE/launcher/contents/ui" \
+        > "$dir/release/shell.log" 2>&1 &
+    pid=$!
+    printf '%s\n' "$pid" > "$dir/release/shell-pid.txt"
+    for ((i=0;i<20;i++)); do
+        grep -q 'UNITYQT_RELEASE_READY 2 nativeActions false' "$dir/release/shell.log" && break
+        kill -0 "$pid"
+        sleep 1
+    done
+    grep -q 'UNITYQT_RELEASE_READY 2 nativeActions false' "$dir/release/shell.log"
+    snapshot "$dir/release" release
+    heartbeat > "$dir/release/heartbeat.txt"
+    awk '$6 ~ /^\/usr\/.*\.so/ {print $6}' "/proc/$pid/maps" | sort -u > "$dir/release/runtime-library-paths.txt"
+    ! grep -Ei '/lib(plasma|KF6Plasma|taskmanager)' "$dir/release/runtime-library-paths.txt"
+    python3 "$root/tools/check-standalone-release.py" "$dir" > "$dir/release-check.log" 2>&1
+    kill "$pid"
+    release_rc=0; wait "$pid" || release_rc=$?
+    pid=
+    [[ "$release_rc" == 143 || "$release_rc" == 0 ]]
+    printf '0\n' > "$dir/release-status.txt"
+fi
 kill -0 "$fixture"
 touch "$dir/fixture-stop"
 wait "$fixture"

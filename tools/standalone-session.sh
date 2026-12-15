@@ -21,6 +21,18 @@ p.write_text("[Desktop Entry]\nType=Application\nName=UnityQt qualification shel
              + (",org_kde_kwin_fake_input" if os.environ.get("UNITYQT_NATIVE_MENU_GATE")=="1" else "") + "\n")
 PY
     cp "$XDG_DATA_HOME/applications/org.unityqt.shellprobe.desktop" "$UNITYQT_EVIDENCE/window-protocol.desktop"
+    if [[ "${UNITYQT_RELEASE_GATE:-}" == 1 ]]; then
+        python3 - "$root/build/standalone/unityqt-shell" <<'PY'
+import os,pathlib,re,sys
+exe=pathlib.Path(sys.argv[1]).resolve(strict=True)
+assert re.fullmatch(r"[/A-Za-z0-9_.-]+",str(exe))
+p=pathlib.Path(os.environ["XDG_DATA_HOME"])/"applications/org.unityqt.shell.desktop"
+p.write_text("[Desktop Entry]\nType=Application\nName=UnityQt shell\n"
+             f"Exec={exe}\nNoDisplay=true\n"
+             "X-KDE-Wayland-Interfaces=org_kde_plasma_window_management\n")
+PY
+        cp "$XDG_DATA_HOME/applications/org.unityqt.shell.desktop" "$UNITYQT_EVIDENCE/release-protocol.desktop"
+    fi
     kbuildsycoca6 --noincremental > "$UNITYQT_EVIDENCE/window-protocol-sycoca.log" 2>&1
     export QT_LOGGING_RULES='kwin_core.debug=true;KWIN_UTILS.debug=true'
 fi
@@ -33,6 +45,7 @@ fi
 if [[ "${UNITYQT_MENU_GATE:-}" == 1 ]]; then limit=180; fi
 if [[ "${UNITYQT_TRAY_GATE:-}" == 1 ]]; then limit=230; fi
 if [[ "${UNITYQT_NATIVE_MENU_GATE:-}" == 1 ]]; then limit=280; fi
+if [[ "${UNITYQT_RELEASE_GATE:-}" == 1 ]]; then limit=330; fi
 # Native-controls qualification uses fixed virtual outputs: no outer desktop
 # window resize can alter the fixture. Other wrappers preserve windowed mode.
 if [[ "${UNITYQT_NATIVE_MENU_GATE:-}" != 1 ]]; then

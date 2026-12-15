@@ -8,7 +8,7 @@
 #include <QDebug>
 #include <algorithm>
 
-ApplicationCatalog::ApplicationCatalog(QObject *parent):QObject(parent)
+ApplicationCatalog::ApplicationCatalog(QObject *parent,bool nativeLaunch):QObject(parent),m_nativeLaunch(nativeLaunch)
 {
     auto services=KApplicationTrader::query([](const KService::Ptr &s){
         return s && s->isValid() && !s->noDisplay() && !s->exec().isEmpty();
@@ -29,11 +29,12 @@ ApplicationCatalog::ApplicationCatalog(QObject *parent):QObject(parent)
 
 bool ApplicationCatalog::launch(const QString &identity)
 {
-    // This qualification binary never starts arbitrary installed applications.
+    const auto service=m_services.value(identity);
+    if (!service || m_status=="pending") return false;
+    if (!m_nativeLaunch) {
+    // Qualification only permits the explicitly staged fixture.
     if (qEnvironmentVariable("UNITYQT_APP_GATE")!="1"
         || identity!="org.unityqt.dashfixture.desktop" || !m_status.isEmpty()) return false;
-    const auto service=m_services.value(identity);
-    if (!service) return false;
     const QString expected=QDir(qEnvironmentVariable("XDG_DATA_HOME"))
         .filePath("applications/org.unityqt.dashfixture.desktop");
     const QString entry=service->entryPath();
@@ -41,6 +42,7 @@ bool ApplicationCatalog::launch(const QString &identity)
         QStandardPaths::locate(QStandardPaths::ApplicationsLocation,entry);
     if (QFileInfo(resolved).canonicalFilePath()!=QFileInfo(expected).canonicalFilePath()
         || !QFileInfo(expected).isFile()) return false;
+    }
     // KIO owns desktop-entry expansion and launching; no manual Exec parsing.
     auto *job=new KIO::ApplicationLauncherJob(service,this);
     m_status="pending";

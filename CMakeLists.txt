@@ -81,6 +81,21 @@ if(UNITY_STANDALONE_TEST)
     target_include_directories(unityqt-shell-probe PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
     target_link_libraries(unityqt-shell-probe PRIVATE PkgConfig::WAYLAND_CLIENT KF6::Service KF6::KIOGui)
     target_link_libraries(unityqt-shell-probe PRIVATE Qt6::Quick Qt6::Widgets Qt6::DBus LayerShellQt::Interface)
+    # Release runtime shares the qualified surface composition and backends,
+    # but does not compile the qualification input driver or file commands.
+    find_package(KF6Config REQUIRED)
+    add_executable(unityqt-shell standalone/shell-probe.cpp
+        standalone/native-menu.cpp standalone/native-menu.h
+        standalone/window-backend.cpp standalone/window-backend.h
+        standalone/application-catalog.cpp standalone/application-catalog.h
+        standalone/menu-backend.cpp standalone/menu-backend.h
+        standalone/tray-backend.cpp standalone/tray-backend.h
+        "${protocol_header}" "${protocol_code}")
+    set_target_properties(unityqt-shell PROPERTIES AUTOMOC ON)
+    target_compile_definitions(unityqt-shell PRIVATE UNITYQT_RELEASE_RUNTIME)
+    target_include_directories(unityqt-shell PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+    target_link_libraries(unityqt-shell PRIVATE PkgConfig::WAYLAND_CLIENT KF6::Service KF6::KIOGui KF6::ConfigCore
+        Qt6::Quick Qt6::Widgets Qt6::DBus LayerShellQt::Interface)
     add_executable(unityqt-window-fixture standalone/window-fixture.cpp)
     target_link_libraries(unityqt-window-fixture PRIVATE Qt6::Widgets)
 endif()

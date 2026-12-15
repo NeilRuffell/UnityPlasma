@@ -16,7 +16,7 @@ class TrayBackend final : public QObject, protected QDBusContext {
 public:
     explicit TrayBackend(QObject *parent=nullptr);
     ~TrayBackend() override;
-    bool start();
+    bool start(bool privateSession=true);
     QStringList registeredItems() const;
     bool hostRegistered() const {return m_owned;}
     int protocolVersion() const {return 0;}
