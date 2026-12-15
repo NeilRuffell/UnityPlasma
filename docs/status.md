@@ -20,7 +20,7 @@ Environment observed: Kubuntu 26.10, Plasma/KWin 6.7.5, Qt 6.11.2 in earlier evi
 | Dash | Catalog 132 apps on test host, filter/empty/launch/close pass; all three frames 900x570 logical, 1350x855 physical at 1.5 | Popup placement, actual keyboard/pointer use, lenses/files/blur/animation/Super |
 | Session menu | Six available action routes and invalid rejection pass through intercepted adapter | Real native action execution deliberately not tested; popup styling |
 | Multi-output | Two 1366x768 logical outputs at 1.5, four compositor-verified docks; fixture filtering on either monitor in separate runs | Cross-output movement, mixed DPI, work-area/maximize, hotplug/rearrangement and physical displays |
-| Interactive preview | Script committed, not independently host-qualified | Whole desktop screenshot and operator feedback |
+| Interactive preview | Evidence-capture candidate added, not independently host-qualified | Whole desktop screenshot and operator feedback |
 | Performance | Not measured | Matched stock Plasma comparison |
 | Production session | Not implemented | Dedicated login session, reversible install/uninstall, defaults and recovery |
 | HUD | Not started | Last phase |

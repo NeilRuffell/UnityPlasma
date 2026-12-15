@@ -16,7 +16,7 @@ These are historical checkpoints, not current status assertions. They are retain
 
 ## Focused host commands
 
-From repository root after fast-forwarding the candidate branch: bash qualify-reference.sh (background/typography); bash qualify-launcher.sh (art); bash qualify-window.sh; bash qualify-controls.sh; bash qualify-tasks.sh; bash qualify-pins.sh; bash qualify-groups.sh; bash qualify-menu.sh (known strict failure); bash qualify-indicators.sh (separate indicator and menu statuses); bash qualify-dash.sh; bash qualify-session.sh; bash qualify-outputs.sh. Run the gate appropriate to changed behavior, not every test on every patch. Each qualification outputs a ZIP in the home directory. Inspect original archive, not just past summaries. Preview uses bash preview.sh and logs under evidence/preview-*; no automatic qualification ZIP.
+From repository root after fast-forwarding the candidate branch: bash qualify-reference.sh (background/typography); bash qualify-launcher.sh (art); bash qualify-window.sh; bash qualify-controls.sh; bash qualify-tasks.sh; bash qualify-pins.sh; bash qualify-groups.sh; bash qualify-menu.sh (known strict failure); bash qualify-indicators.sh (separate indicator and menu statuses); bash qualify-dash.sh; bash qualify-session.sh; bash qualify-outputs.sh. Run the gate appropriate to changed behavior, not every test on every patch. Each qualification outputs a ZIP in the home directory. Inspect original archive, not just past summaries. Preview uses `bash preview.sh` and writes `~/unityplasma-preview-*.zip` on exit, including the nested desktop capture attempt, geometry, logs and provenance. See [preview evidence](preview-evidence.md).
 
 ## Reference provenance
 

@@ -153,6 +153,8 @@ if [[ -n "${UNITY_PREVIEW:-}" ]]; then
     fixture_pid=$!
     trap 'kill "$fixture_pid" "$shell_pid" 2>/dev/null || true; wait "$fixture_pid" "$shell_pid" 2>/dev/null || true' EXIT
     touch "$UNITY_EVIDENCE/preview-ready"
+    # Capture initial composed desktop once; never capture the host output.
+    bash "$PWD/tools/preview-evidence.sh" > "$UNITY_EVIDENCE/preview-evidence.log" 2>&1 || true
     # Keep the desktop alive after the fixture closes.
     wait "$shell_pid"
     exit 0
