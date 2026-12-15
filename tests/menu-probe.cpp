@@ -19,10 +19,10 @@ int main(int argc,char **argv) {
         QPainter painter(&pix); painter.setRenderHint(QPainter::Antialiasing);
         painter.setBrush(QColor("#e95420")); painter.setPen(Qt::NoPen);
         painter.drawEllipse(3,3,42,42); painter.end();
+        QMenu context;
         QSystemTrayIcon tray{QIcon(pix)};
         tray.setToolTip("UnityPlasma Indicator Fixture");
         const bool controlsGate=qEnvironmentVariable("UNITYQT_TRAY_CONTROLS_GATE")=="1";
-        QMenu context;
         if (controlsGate) {
             context.addAction("ProbeTrayAction",[]{qInfo()<<"fixture tray menu action invoked";});
             QObject::connect(&context,&QMenu::aboutToShow,[]{qInfo()<<"fixture tray menu aboutToShow";});

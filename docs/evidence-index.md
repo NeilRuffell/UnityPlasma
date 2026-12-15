@@ -60,3 +60,5 @@
 [Virtual output startup pass, scale reset and guarded native display configuration](standalone-architecture.md).
 
 [KScreen mutation failure and private KWin output configuration seed](standalone-architecture.md).
+
+[Native application controls full pass and native tray controls candidate](standalone-architecture.md).
