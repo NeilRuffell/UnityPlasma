@@ -54,4 +54,4 @@ First standalone gate at 05ae444 compiled, ldd no Plasma libs, runtime readiness
 Standalone edge surfaces passed at 5e8c568; next bash qualify-standalone-reload.sh, actual maximized fixture persists across shell-free gap. No installed changes. See standalone-architecture.md.
 ## Next concrete task
 
-Direct KWin protocol backend built at 3004caf; authorization failed because the extension declaration included a trailing semicolon. Retry `bash qualify-standalone-tasks.sh` with corrected KConfig list syntax and unchanged permission/dependency/geometry checks. Then application launch/Dash, desktop and native services, standalone login and rollback. HUD last.
+Direct standalone window integration passed at 02f600c. Run `bash qualify-standalone-dash.sh` for independent Dash, application search and fixture launch environment. Then desktop and native services, direct login and rollback, physical fidelity. HUD last.

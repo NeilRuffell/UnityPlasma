@@ -6,6 +6,7 @@ mkdir -p evidence sandbox
 prefix=standalone
 if [[ "${UNITYQT_RELOAD_GATE:-}" == 1 ]]; then prefix=standalone-reload; fi
 if [[ "${UNITYQT_TASK_GATE:-}" == 1 ]]; then prefix=standalone-tasks; fi
+if [[ "${UNITYQT_APP_GATE:-}" == 1 ]]; then prefix=standalone-dash; fi
 dir="$(mktemp -d "$root/evidence/$prefix-XXXXXXXX")"
 stage="$(mktemp -d "$root/sandbox/standalone-XXXXXXXX")"
 archive="$HOME/unityplasma-${dir##*/}.zip"
@@ -24,7 +25,7 @@ PY
     exit "$rc"
 }
 trap finish EXIT
-{ git rev-parse HEAD; git status --short; dpkg-query -W kwin-wayland qt6-declarative-dev; dpkg-query -W '*layershellqt*' plasma-wayland-protocols libwayland-dev libwayland-bin || true; } > "$dir/environment.txt" 2>&1
+{ git rev-parse HEAD; git status --short; dpkg-query -W kwin-wayland qt6-declarative-dev; dpkg-query -W '*layershellqt*' plasma-wayland-protocols libwayland-dev libwayland-bin libkf6service-dev libkf6kio-dev || true; } > "$dir/environment.txt" 2>&1
 cmake -S . -B build/standalone -DUNITY_STANDALONE_TEST=ON > "$dir/configure.log" 2>&1
 cmake --build build/standalone --target unityqt-shell-probe unityqt-window-fixture launcher-art -j2 > "$dir/build.log" 2>&1
 ldd build/standalone/unityqt-shell-probe > "$dir/linkage.txt"
@@ -38,7 +39,7 @@ env QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR=1 build/standalone/launcher-art \
 # task/session backend, or native power dispatch in the staged UI.
 rm "$stage/panel/contents/ui/SessionControls.qml" "$stage/panel/contents/ui/SessionBackend.qml"
 cp standalone/StandalonePanel.qml "$stage/panel/contents/ui/"
-cp standalone/StandaloneLauncher.qml "$stage/launcher/contents/ui/"
+cp standalone/StandaloneLauncher.qml standalone/StandaloneDash.qml "$stage/launcher/contents/ui/"
 export UNITYQT_EVIDENCE="$dir" UNITYQT_STAGE="$stage"
 export UNITY_HOST_BUS="${DBUS_SESSION_BUS_ADDRESS:-}"
 host_socket="${WAYLAND_DISPLAY:?Run from your current Wayland desktop}"

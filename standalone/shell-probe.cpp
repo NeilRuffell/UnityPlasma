@@ -7,6 +7,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QSaveFile>
 #include <QImage>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -15,6 +16,8 @@
 #include <QVariant>
 #include <QQmlContext>
 #include "window-backend.h"
+#include "application-catalog.h"
+#include <QQmlEngine>
 #include <LayerShellQt/Window>
 #include <memory>
 #include <vector>
@@ -55,9 +58,41 @@ int main(int argc, char **argv)
         if (!backend->start()) return 11;
         QObject::connect(backend.get(),&WindowBackend::connectionFailed,&app,[&]{app.exit(11);});
     }
+    const bool appGate=qEnvironmentVariable("UNITYQT_APP_GATE")=="1";
+    std::unique_ptr<ApplicationCatalog> applications;
+    if (appGate) applications=std::make_unique<ApplicationCatalog>();
+    std::vector<std::unique_ptr<QQuickView>> dashes;
     std::vector<Surface> surfaces;
     using L = LayerShellQt::Window;
     for (auto *screen : screens) {
+        QQuickView *dashWindow=nullptr;
+        if (appGate) {
+            auto dash=std::make_unique<QQuickView>();
+            dash->setScreen(screen);
+            dash->setFlags(Qt::FramelessWindowHint);
+            dash->setColor(Qt::transparent);
+            dash->setTitle("UnityQt Dash "+screen->name());
+            dash->setResizeMode(QQuickView::SizeRootObjectToView);
+            auto *layer=L::get(dash.get());
+            layer->setScreen(screen);
+            layer->setScope(QStringLiteral("dialog"));
+            layer->setLayer(L::LayerOverlay);
+            layer->setAnchors(L::Anchors(L::AnchorTop|L::AnchorLeft));
+            layer->setExclusiveZone(0);
+            layer->setKeyboardInteractivity(L::KeyboardInteractivityExclusive);
+            layer->setActivateOnShow(true);
+            const QSize size(qMin(900,screen->geometry().width()-64),
+                             qMin(570,screen->geometry().height()-24));
+            layer->setDesiredSize(size);
+            dash->resize(size);
+            dash->rootContext()->setContextProperty("unityApplications",applications.get());
+            dash->rootContext()->setContextProperty("unityDashWindow",dash.get());
+            dash->setSource(QUrl::fromLocalFile(launcher.filePath("StandaloneDash.qml")));
+            if (dash->status()!=QQuickView::Ready || !dash->rootObject()) return 12;
+            // QML owns the rendering; native window owns visibility/focus.
+            dashWindow=dash.get();
+            dashes.push_back(std::move(dash));
+        }
         for (const bool top : {true, false}) {
             auto view = std::make_unique<QQuickView>();
             const QString kind = top ? "panel" : "launcher";
@@ -83,6 +118,7 @@ int main(int argc, char **argv)
             view->resize(top ? QSize(screen->geometry().width(),24)
                              : QSize(64,screen->geometry().height()-24));
             if (live) view->rootContext()->setContextProperty("unityWindowBackend",backend.get());
+            view->rootContext()->setContextProperty("unityDashWindow",dashWindow);
             view->setSource(QUrl::fromLocalFile(top ? panel.filePath(live ? "StandalonePanel.qml" : "PanelSurface.qml")
                                                    : launcher.filePath(live ? "StandaloneLauncher.qml" : "LauncherSurface.qml")));
             if (view->status() != QQuickView::Ready || !view->rootObject()) {
@@ -107,13 +143,58 @@ int main(int argc, char **argv)
     QObject::connect(&app,&QGuiApplication::screenRemoved,&app,[&](QScreen*){app.exit(7);});
     QObject::connect(&app,&QGuiApplication::screenAdded,&app,[&](QScreen*){app.exit(7);});
     bool captured = false;
-    QString lastTaskCommand;
+    QString lastTaskCommand, lastDashCommand;
+    int dashCommandNumber=0;
     int commandNumber=0;
     QTimer timer;
     QObject::connect(&timer,&QTimer::timeout,&app,[&]{
         if (QFileInfo::exists(evidence.filePath("stop"))) {
             app.quit();
             return;
+        }
+        if (captured && appGate) {
+            QFile cmd(evidence.filePath("dash-command.txt"));
+            if (cmd.open(QIODevice::ReadOnly)) {
+                const QString request=QString::fromUtf8(cmd.readAll()).trimmed();
+                if (!request.isEmpty() && request!=lastDashCommand) {
+                    lastDashCommand=request;
+                    const auto parts=request.split(' ');
+                    if (parts.size()!=2 || parts[0].toInt()!=++dashCommandNumber) {app.exit(12);return;}
+                    auto *dash=dashes.front().get();
+                    auto *item=dash->rootObject();
+                    const auto action=parts[1];
+                    bool accepted=true;
+                    if (action=="open") {
+                        dash->show();
+                        accepted=QMetaObject::invokeMethod(item,"openDash");
+                    } else if (action=="filter") {
+                        accepted=item->setProperty("query","UnityQt Qualification Launch");
+                    } else if (action=="empty") {
+                        accepted=item->setProperty("query","unityqt-no-match-9fb671");
+                    } else if (action=="launch") {
+                        QVariant value;
+                        accepted=QMetaObject::invokeMethod(item,"activate",Q_RETURN_ARG(QVariant,value),
+                            Q_ARG(QVariant,QVariant(QStringLiteral("org.unityqt.dashfixture.desktop")))) && value.toBool();
+                    } else if (action!="observe") {app.exit(12);return;}
+                    QVariant response;
+                    if (!accepted || !QMetaObject::invokeMethod(item,"evidence",Q_RETURN_ARG(QVariant,response))) {app.exit(12);return;}
+                    auto doc=QJsonDocument::fromJson(response.toString().toUtf8());
+                    if (!doc.isObject()) {app.exit(12);return;}
+                    auto result=doc.object();
+                    result.insert("action",action);
+                    result.insert("visible",dash->isVisible());
+                    result.insert("exposed",dash->isExposed());
+                    result.insert("launchStatus",applications->launchStatus());
+                    if (action=="observe" && dash->isExposed()) {
+                        auto img=dash->grabWindow();
+                        if (img.isNull() || !img.save(evidence.filePath("dash-"+parts[0]+".png"))) {app.exit(12);return;}
+                        result.insert("dpr",dash->devicePixelRatio());
+                    }
+                    QSaveFile out(evidence.filePath("dash-"+parts[0]+".json"));
+                    if (!out.open(QIODevice::WriteOnly) || out.write(QJsonDocument(result).toJson())<0 || !out.commit()) {app.exit(12);return;}
+                    return;
+                }
+            }
         }
         if (captured && live) {
             // Test-only protocol, limited to the disposable named fixture.
@@ -189,6 +270,6 @@ int main(int argc, char **argv)
         if (!marker(evidence.filePath("ready"))) app.exit(6);
     });
     timer.start(500);
-    QTimer::singleShot(60000,&app,[&]{qCritical()<<"UNITYQT_PROBE_TIMEOUT";app.exit(8);});
+    QTimer::singleShot(appGate ? 100000 : 60000,&app,[&]{qCritical()<<"UNITYQT_PROBE_TIMEOUT";app.exit(8);});
     return app.exec();
 }

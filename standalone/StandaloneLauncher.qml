@@ -24,6 +24,11 @@ LauncherSurface {
     entries: localWindows
     // Application launching is a separate gate; do not dispatch host apps.
     availablePins: []
+    onDashRequested: {
+        if (!unityDashWindow) return
+        if (unityDashWindow.visible) unityDashWindow.hide()
+        else unityDashWindow.show()
+    }
     onTaskRequested: key => {
         const row=localWindows.find(e=>e.key===key)
         if (row) unityWindowBackend.request(key,row.active && !row.minimized && row.minimizable ? "minimize" : "activate")

@@ -90,6 +90,28 @@ stop_shell() {
 heartbeat() {
     grep 'UNITYQT_FIXTURE_HEARTBEAT' "$dir/fixture.log" | tail -1 | awk '{print $NF}'
 }
+if [[ "${UNITYQT_APP_GATE:-}" == 1 ]]; then
+    # The only launchable fixture is a disposable desktop entry in private XDG.
+    python3 - "$root" "$dir" <<'PY'
+import hashlib,json,os,pathlib,re,sys
+root, evidence=map(pathlib.Path,sys.argv[1:])
+apps=pathlib.Path(os.environ["XDG_DATA_HOME"])/"applications"
+apps.mkdir(exist_ok=True)
+script=root/"tests/config-environment-fixture.py"
+target=evidence/"dash-launched-environment.json"
+for p in (script,target):
+    if not re.fullmatch(r"[/A-Za-z0-9_.-]+",str(p)):
+        raise SystemExit("Unsupported qualification fixture path")
+(apps/"org.unityqt.dashfixture.desktop").write_text(
+    "[Desktop Entry]\nType=Application\nName=UnityQt Qualification Launch\n"
+    f"Exec=/usr/bin/python3 {script} {target}\nIcon=utilities-terminal\nStartupNotify=false\n")
+expected={k:os.environ.get(k) for k in ("XDG_CONFIG_HOME","XDG_DATA_HOME",
+    "DBUS_SESSION_BUS_ADDRESS","WAYLAND_DISPLAY","LD_PRELOAD","UNITYPLASMA_CONFIG_INIT")}
+expected["DBUS_SESSION_BUS_ADDRESS"]=hashlib.sha256((expected["DBUS_SESSION_BUS_ADDRESS"] or "").encode()).hexdigest()
+(evidence/"dash-expected-environment.json").write_text(json.dumps(expected,indent=2))
+PY
+    kbuildsycoca6 --noincremental > "$dir/dash-sycoca.log" 2>&1
+fi
 # First shell is ready before we ask the independent app to maximize.
 start_shell "$dir/before"
 "$root/build/standalone/unityqt-window-fixture" "$dir" > "$dir/fixture.log" 2>&1 &
@@ -139,6 +161,37 @@ if [[ "${UNITYQT_TASK_GATE:-}" == 1 ]]; then
     task_request 5 observe
     snapshot "$dir/task-restored" task-restored
     python3 "$root/tools/check-standalone-tasks.py" "$dir" > "$dir/task-check.log" 2>&1
+fi
+if [[ "${UNITYQT_APP_GATE:-}" == 1 ]]; then
+    dash_request() {
+        local seq="$1" action="$2"
+        printf '%s %s\n' "$seq" "$action" > "$dir/after/dash-command.tmp"
+        mv "$dir/after/dash-command.tmp" "$dir/after/dash-command.txt"
+        for ((i=0;i<6;i++)); do
+            [[ ! -s "$dir/after/dash-$seq.json" ]] || break
+            kill -0 "$pid"
+            sleep 1
+        done
+        [[ -s "$dir/after/dash-$seq.json" ]]
+    }
+    dash_request 1 open
+    sleep 2
+    dash_request 2 observe
+    dash_request 3 filter
+    dash_request 4 observe
+    dash_request 5 empty
+    dash_request 6 observe
+    dash_request 7 filter
+    dash_request 8 launch
+    for ((i=0;i<10;i++)); do
+        [[ ! -s "$dir/dash-launched-environment.json" ]] || break
+        kill -0 "$pid"
+        sleep 1
+    done
+    dash_request 9 observe
+    awk '$6 ~ /^\/usr\/.*\.so/ {print $6}' "/proc/$pid/maps" | sort -u > "$dir/after/dash-runtime-library-paths.txt"
+    ! grep -Ei '/lib(plasma|KF6Plasma)' "$dir/after/dash-runtime-library-paths.txt"
+    python3 "$root/tools/check-standalone-dash.py" "$dir" > "$dir/dash-check.log" 2>&1
 fi
 stop_shell "$dir/after"
 kill -0 "$fixture"
