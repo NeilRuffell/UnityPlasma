@@ -260,6 +260,10 @@ int main(int argc, char **argv)
     const bool menuSignalGate=qEnvironmentVariable("UNITYQT_MENU_SIGNAL_GATE")=="1";
     const bool menuPopupGate=qEnvironmentVariable("UNITYQT_MENU_POPUP_GATE")=="1";
     bool popupRequested=false;
+    const bool menuInteractionGate=qEnvironmentVariable("UNITYQT_MENU_INTERACTION_GATE")=="1";
+    int interactionStep=0;
+    QJsonObject interactionBefore,interactionAfter;
+    bool toggleRequested=false,toggleDismissed=false,toggleReopened=false;
     bool traySeen=false,trayRemoved=false;
     const bool trayActionGate=qEnvironmentVariable("UNITYQT_TRAY_ACTION_GATE")=="1";
     const bool traySignalGate=qEnvironmentVariable("UNITYQT_TRAY_SIGNAL_GATE")=="1";
@@ -387,6 +391,11 @@ int main(int argc, char **argv)
                     auto proof=QJsonDocument::fromJson(value.toString().toUtf8()).object();
                     proof.insert("screen",popup->screen()->name());
                     proof.insert("dpr",popup->devicePixelRatio());
+                    // Require independent actual window geometry and all rows.
+                    if (proof.value("height").toInt()!=proof.value("desiredHeight").toInt() ||
+                        proof.value("height").toInt()!=proof.value("contentHeight").toInt()+2 ||
+                        popup->height()!=proof.value("height").toInt() ||
+                        popup->width()!=proof.value("width").toInt()) return;
                     auto img=popup->grabWindow();
                     if (img.isNull() || !img.save(evidence.filePath("menu-dropdown.png"))) {app.exit(14);return;}
                     QVariant disabled,accepted;
@@ -400,6 +409,78 @@ int main(int argc, char **argv)
                     record.insert("popup",proof);
                     record.insert("dispatched",clicked);
                 } else if (phase=="A") record.insert("dispatched",menus->fixtureClick(fixturePid));
+                if (menuInteractionGate && phase=="C") {
+                    QQuickView *popup=nullptr;
+                    for (const auto &p:menuPopups)
+                        if (target && p->screen()==target->screen()) popup=p.get();
+                    if (!popup || !target) {app.exit(14);return;}
+                    auto open=[&]{
+                        QVariant accepted;
+                        return QMetaObject::invokeMethod(target->rootObject(),"fixtureOpenNamedMenu",
+                            Q_RETURN_ARG(QVariant,accepted),Q_ARG(QVariant,QVariant(fixturePid)),
+                            Q_ARG(QVariant,QVariant(QStringLiteral("ProbeTools")))) && accepted.toBool();
+                    };
+                    if (interactionStep==0) {
+                        if (!open()) {app.exit(14);return;}
+                        interactionStep=1;return;
+                    }
+                    if (interactionStep==2 || interactionStep==4) {
+                        if (!open()) {app.exit(14);return;}
+                        if (interactionStep==2) {interactionStep=3;return;}
+                        interactionStep=5;return;
+                    }
+                    if (!popup->isVisible() || !popup->isExposed()) return;
+                    QVariant value;
+                    if (!QMetaObject::invokeMethod(popup->rootObject(),"evidence",Q_RETURN_ARG(QVariant,value))) {app.exit(14);return;}
+                    auto proof=QJsonDocument::fromJson(value.toString().toUtf8()).object();
+                    proof.insert("screen",popup->screen()->name());
+                    proof.insert("dpr",popup->devicePixelRatio());
+                    if (proof.value("height").toInt()!=proof.value("desiredHeight").toInt() ||
+                        proof.value("height").toInt()!=proof.value("contentHeight").toInt()+2 ||
+                        popup->height()!=proof.value("height").toInt() ||
+                        popup->width()!=proof.value("width").toInt()) return;
+                    int state=-99;
+                    for (const auto &v:proof.value("rows").toArray()) {
+                        const auto row=v.toObject();
+                        if (row.value("label").toString()=="ProbeToggle" &&
+                            row.value("toggleType").toString()=="checkmark") state=row.value("toggleState").toInt();
+                    }
+                    if (interactionStep==1) {
+                        if (state!=1) return;
+                        auto img=popup->grabWindow();
+                        if (img.isNull() || !img.save(evidence.filePath("menu-checked.png"))) {app.exit(14);return;}
+                        interactionBefore=proof;
+                        QVariant accepted;
+                        toggleRequested=QMetaObject::invokeMethod(popup->rootObject(),"fixtureSelect",
+                            Q_RETURN_ARG(QVariant,accepted),Q_ARG(QVariant,QVariant(QStringLiteral("ProbeToggle"))))
+                            && accepted.toBool();
+                        toggleDismissed=!popup->isVisible();
+                        if (!toggleRequested || !toggleDismissed) {app.exit(14);return;}
+                        // Reopen on next tick, after the layer has been unmapped.
+                        interactionStep=2;return;
+                    }
+                    if (interactionStep==3) {
+                        if (state!=0) return;
+                        auto img=popup->grabWindow();
+                        if (img.isNull() || !img.save(evidence.filePath("menu-unchecked.png"))) {app.exit(14);return;}
+                        interactionAfter=proof;
+                        // Toggle the same top label to dismiss, then reopen for
+                        // the fixture-close test on a later tick.
+                        if (!open() || popup->isVisible()) {app.exit(14);return;}
+                        interactionStep=4;return;
+                    }
+                    if (interactionStep==5) {
+                        toggleReopened=popup->isVisible() && state==0;
+                        record.insert("interaction",QJsonObject{{"checked",interactionBefore},
+                            {"unchecked",interactionAfter},{"toggleRequested",toggleRequested},
+                            {"toggleDismissed",toggleDismissed},{"reopenedAfterLabelDismiss",toggleReopened}});
+                    }
+                }
+                if (menuInteractionGate && phase=="closed") {
+                    bool hidden=true;
+                    for (const auto &p:menuPopups) if (p->isVisible()) hidden=false;
+                    record.insert("popupsHidden",hidden);
+                }
                 QSaveFile out(evidence.filePath("menu-"+phase+".json"));
                 if (!out.open(QIODevice::WriteOnly) || out.write(QJsonDocument(record).toJson())<0 || !out.commit()) {app.exit(14);return;}
                 capturedMenus.insert(phase);

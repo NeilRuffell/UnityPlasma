@@ -121,11 +121,12 @@ PanelSurface {
             }
         }
     }
-    function fixtureOpenMenu(pid) {
+    function fixtureOpenMenu(pid) { return fixtureOpenNamedMenu(pid,"ProbeFile") }
+    function fixtureOpenNamedMenu(pid,label) {
         if (!activeRow || activeRow.pid!==pid || pid<=0) return false
         for (let i=0;i<menuLabels.count;i++) {
             const d=menuLabels.itemAt(i)
-            if (d && d.text==="ProbeFile") return d.openDropdown()
+            if (d && d.text===label) return d.openDropdown()
         }
         return false
     }

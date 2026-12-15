@@ -52,14 +52,39 @@ if os.environ.get("UNITYQT_MENU_POPUP_GATE")=="1":
     assert rows[0]["label"]=="ProbeOpen" and rows[0]["enabled"] and not rows[0]["separator"],rows
     assert rows[1]["separator"],rows
     assert rows[2]["label"]=="ProbeDisabled" and not rows[2]["enabled"],rows
-    assert all(r["height"]>0 for r in rows),rows
+    def geometry(proof,png):
+        rows=proof["rows"]
+        assert proof["height"]==proof["desiredHeight"]==sum(r["height"] for r in rows)+2,proof
+        assert proof["contentHeight"]==proof["viewportHeight"]==proof["height"]-2,proof
+        y=1
+        for row in rows:
+            assert row["height"]>=8 and row["y"]==y,row
+            y+=row["height"]
+        data=png.read_bytes()
+        assert data[:8]==b"\x89PNG\r\n\x1a\n"
+        assert struct.unpack(">II",data[16:24])==(round(proof["width"]*proof["dpr"]),round(proof["height"]*proof["dpr"])),proof
+        return data
+    geometry(proof,p/"after/menu-dropdown.png")
     assert "fixture file aboutToShow" in log and log.count("probe action invoked")==1,log
     assert "UNEXPECTED disabled callback" not in log,log
     data=(p/"after/menu-dropdown.png").read_bytes()
     assert data[:8]==b"\x89PNG\r\n\x1a\n"
     assert struct.unpack(">II",data[16:24])==(round(proof["width"]*proof["dpr"]),round(proof["height"]*proof["dpr"])),proof
     assert "UNITYQT_MENU_POPUP_CLICK" in (p/"after/shell.log").read_text()
-    print("PASS: independent rendered dropdown, AboutToShow, enabled action, disabled rejection and dismissal")
+    print("PASS: independent full-height dropdown, AboutToShow, enabled action, disabled rejection and dismissal")
+    if os.environ.get("UNITYQT_MENU_INTERACTION_GATE")=="1":
+        interaction=read("C")["interaction"]
+        assert all(interaction[k] for k in ("toggleRequested","toggleDismissed","reopenedAfterLabelDismiss")),interaction
+        checked,unchecked=interaction["checked"],interaction["unchecked"]
+        for proof,state,name in ((checked,1,"checked"),(unchecked,0,"unchecked")):
+            rows=proof["rows"]
+            assert [r["label"] for r in rows]==["ProbeBuild","ProbeToggle"],rows
+            assert rows[1]["toggleType"]=="checkmark" and rows[1]["toggleState"]==state,rows
+            geometry(proof,p/"after"/f"menu-{name}.png")
+        assert (p/"after/menu-checked.png").read_bytes()!=(p/"after/menu-unchecked.png").read_bytes()
+        assert log.count("fixture toggle triggered false")==1 and "fixture toggle triggered true" not in log,log
+        assert read("closed")["popupsHidden"] is True
+        print("PASS: native checkable action, updated state, label dismissal/reopen and exporter-close dismissal")
 assert read("A")["dispatched"] and "probe action invoked" in log,log
 assert "menu fixture closed" in log
 r=read("closed")

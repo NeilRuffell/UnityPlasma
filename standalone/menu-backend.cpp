@@ -35,6 +35,8 @@ QVariantMap decode(const QDBusArgument &arg,int depth,int &budget)
             {"visible",props.value("visible",true).toBool()},
             {"enabled",props.value("enabled",true).toBool()},
             {"separator",props.value("type").toString()==QStringLiteral("separator")},
+            {"toggleType",props.value("toggle-type").toString()},
+            {"toggleState",props.value("toggle-state",0).toInt()},
             {"submenu",props.value("children-display").toString()==QStringLiteral("submenu") || !children.isEmpty()},
             {"children",children}};
 }
@@ -148,7 +150,7 @@ void MenuBackend::refresh()
 {
     if (m_pending || !m_dirty || !hasEndpoint()) return;
     auto msg=QDBusMessage::createMethodCall(m_service,m_path,menuInterface,"GetLayout");
-    msg << 0 << -1 << QStringList{"label","visible","enabled","type","children-display"};
+    msg << 0 << -1 << QStringList{"label","visible","enabled","type","children-display","toggle-type","toggle-state"};
     const int generation=m_generation;
     m_pending=true;m_dirty=false;
     qInfo()<<"UNITYQT_MENU_FETCH"<<m_reason<<m_service<<m_path;
@@ -246,7 +248,8 @@ MenuPopupPositioner::MenuPopupPositioner(QQuickView *view):QObject(view),m_view(
 bool MenuPopupPositioner::showAt(int x,int height)
 {
     const auto *screen=m_view->screen();
-    if (!screen || height<1 || height>screen->geometry().height()-24) return false;
+    if (!screen || height<3 || screen->geometry().height()<=24) return false;
+    height=qMin(height,screen->geometry().height()-24);
     const int width=qMin(240,screen->geometry().width());
     if (width<1) return false;
     auto *layer=LayerShellQt::Window::get(m_view);

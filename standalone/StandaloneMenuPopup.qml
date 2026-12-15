@@ -9,6 +9,22 @@ Rectangle {
     border.width: 1
     property int selectedKey: -1
     property int selectedMenu: -1
+    property int anchorX: 0
+    // The row model, not a deferred Column polish, determines surface size.
+    readonly property int rowHeight: Math.max(28,Math.ceil(metrics.height+10))
+    FontMetrics { id: metrics; font: Application.font }
+    function neededHeight(items) {
+        return 2 + items.reduce((sum,row)=>sum+(row.separator ? 8 : rowHeight),0)
+    }
+    readonly property int desiredHeight: neededHeight(rows)
+    onDesiredHeightChanged: {
+        if (unityPopupWindow.visible && selectedKey>=0)
+            Qt.callLater(resizeOpenMenu)
+    }
+    function resizeOpenMenu() {
+        if (unityPopupWindow.visible && selectedKey>=0 &&
+                !unityPopupPositioner.showAt(anchorX,desiredHeight)) dismiss()
+    }
     readonly property var topMenu: unityMenuBackend.windowKey===selectedKey ?
         (unityMenuBackend.menus.find(m=>m.id===selectedMenu && m.enabled && m.visible) || null) : null
     readonly property var rows: topMenu ? topMenu.children.filter(m=>m.visible) : []
@@ -21,7 +37,11 @@ Rectangle {
         if (!unityMenuBackend.prepareMenu(key,id)) return false
         selectedMenu=id
         selectedKey=key
-        if (!rows.length || !unityPopupPositioner.showAt(x,Math.ceil(content.height+2))) {
+        anchorX=x
+        viewport.contentY=0
+        const selected=unityMenuBackend.menus.find(m=>m.id===id && m.visible && m.enabled)
+        const items=selected ? selected.children.filter(m=>m.visible) : []
+        if (!items.length || !unityPopupPositioner.showAt(x,neededHeight(items))) {
             dismiss()
             return false
         }
@@ -43,10 +63,18 @@ Rectangle {
     onTopMenuChanged: {
         if (selectedKey>=0 && !topMenu) dismiss()
     }
-    Column {
+    clip: true
+    Flickable {
+        id: viewport
+        anchors.fill: parent
+        anchors.margins: 1
+        clip: true
+        contentHeight: content.implicitHeight
+        contentWidth: width
+        boundsBehavior: Flickable.StopAtBounds
+        Column {
         id: content
-        x: 1; y: 1
-        width: parent.width-2
+        width: viewport.width
         Repeater {
             id: delegates
             model: root.rows
@@ -54,7 +82,18 @@ Rectangle {
                 id: entry
                 required property var modelData
                 width: content.width
-                height: modelData.separator ? 8 : Math.max(28,label.implicitHeight+10)
+                height: modelData.separator ? 8 : root.rowHeight
+                Text {
+                    visible: entry.modelData.toggleType==="checkmark" || entry.modelData.toggleType==="radio"
+                    x: 8
+                    width: 16
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: entry.modelData.toggleType==="radio" ?
+                        (entry.modelData.toggleState===1 ? "●" : "○") :
+                        (entry.modelData.toggleState===1 ? "✓" : entry.modelData.toggleState===-1 ? "−" : "")
+                    color: "#dfdbd2"
+                    font: Application.font
+                }
                 Rectangle {
                     anchors.fill: parent
                     color: mouse.containsMouse && mouse.enabled ? "#62594b" : "transparent"
@@ -67,8 +106,8 @@ Rectangle {
                 }
                 Text {
                     id: label
-                    x: 10
-                    width: parent.width-20
+                    x: 28
+                    width: parent.width-38
                     anchors.verticalCenter: parent.verticalCenter
                     text: entry.modelData.label.replace(/_/g,"") + (entry.modelData.submenu ? "  ›" : "")
                     visible: !entry.modelData.separator
@@ -86,6 +125,7 @@ Rectangle {
                 function activate() { return root.choose(modelData) }
             }
         }
+        }
     }
     function evidence() {
         const rendered=[]
@@ -93,10 +133,12 @@ Rectangle {
             const d=delegates.itemAt(i)
             if (d) rendered.push({id:d.modelData.id,label:d.modelData.label,
                 enabled:d.modelData.enabled,separator:d.modelData.separator,
-                submenu:d.modelData.submenu,height:d.height})
+                submenu:d.modelData.submenu,height:d.height,y:d.y+1,
+                toggleType:d.modelData.toggleType,toggleState:d.modelData.toggleState})
         }
         return JSON.stringify({key:selectedKey,menu:selectedMenu,rows:rendered,
-            width:width,height:height})
+            width:width,height:height,desiredHeight:desiredHeight,contentHeight:content.implicitHeight,
+            viewportHeight:viewport.height})
     }
     function fixtureSelect(label) {
         for (let i=0;i<delegates.count;i++) {

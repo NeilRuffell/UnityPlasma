@@ -46,3 +46,5 @@
 [Standalone tray signal-driven update pass and global-menu signal candidate](standalone-architecture.md).
 
 [Hybrid global menu refresh pass and independent dropdown candidate](standalone-architecture.md).
+
+[Dropdown geometry failure and combined interaction candidate](standalone-architecture.md).

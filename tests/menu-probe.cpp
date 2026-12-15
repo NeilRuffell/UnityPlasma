@@ -88,6 +88,14 @@ int main(int argc,char **argv) {
         bar->removeAction(edit->menuAction());
         auto *tools=bar->addMenu("ProbeTools");
         tools->addAction("ProbeBuild", [&]{qInfo()<<"probe build invoked";});
+        if (qEnvironmentVariable("UNITYQT_MENU_INTERACTION_GATE")=="1") {
+            auto *toggle=tools->addAction("ProbeToggle");
+            toggle->setCheckable(true);
+            toggle->setChecked(true);
+            QObject::connect(toggle,&QAction::triggered,&app,[](bool checked){
+                qInfo()<<"fixture toggle triggered"<<checked;
+            });
+        }
         window.setWindowTitle("UnityPlasma Menu Fixture C");
         QStringList labels;
         for (auto *action : bar->actions()) labels.append(action->text());

@@ -53,6 +53,6 @@ First standalone gate at 05ae444 compiled, ldd no Plasma libs, runtime readiness
 
 Standalone edge surfaces passed at 5e8c568; next bash qualify-standalone-reload.sh, actual maximized fixture persists across shell-free gap. No installed changes. See standalone-architecture.md.
 ## Next concrete task
-Standalone hybrid menu refresh passed at 66c3b37, including same-title ProbeNavigate rename and native property/layout notifications. Next `bash qualify-standalone-menu-popup.sh`: independent first-level dropdown, native AboutToShow and enabled action callback, disabled/separator handling and dismissal. No installation.
+Standalone dropdown at 21f7c1b compiled and all automated checks returned zero, but independent capture review FAILED: popup 240x2 logical, 360x3 physical, rows total 64 logical px. Do not accept prior visual gate. Next `bash qualify-standalone-menu-interaction.sh` batches corrected geometry, scroll bounds, native checkable action and state refresh, label-toggle dismissal/reopen and exporter-close dismissal with prior regressions in one build/run. No installation.
 
-Then keyboard/submenu/pointer interaction, remaining indicators, native standalone service/login integration and reversible live updates. HUD last.
+Operator asks to batch compatible gates; combine related features into one evidence archive while retaining independent assertions. Then submenu/keyboard/pointer, indicator controls, native standalone session/login and reversible live update. HUD last.
