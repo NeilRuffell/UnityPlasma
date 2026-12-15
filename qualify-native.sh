@@ -33,7 +33,7 @@ mkdir -p "$sandbox/desktop"
 printf 'XDG_DESKTOP_DIR="%s"\n' "$sandbox/desktop" > "$XDG_CONFIG_HOME/user-dirs.dirs"
 export UNITY_STAGE="$XDG_DATA_HOME/plasma/plasmoids/org.unityplasma.panel"
 mkdir -p "$(dirname "$UNITY_STAGE")"
-cp -a containments/panel "$UNITY_STAGE"
+python3 tools/stage-panel.py "$UNITY_STAGE" > "$dir/stage-panel.log" 2>&1
 # Add the capture hook only to the disposable staged copy. Shared paint source is unchanged.
 python3 - "$UNITY_STAGE/contents/ui/main.qml" <<'PY'
 import pathlib,sys

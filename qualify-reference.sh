@@ -52,6 +52,7 @@ env -u GTK_THEME -u GTK_PATH -u GTK_MODULES \
     XDG_CONFIG_HOME="$work/config" XDG_DATA_HOME="$work/data" XDG_CACHE_HOME="$work/cache" \
     "$work/probe" "$dir/panel-reference.css" "$dir"
 bash build.sh > "$dir/build.log" 2>&1
+cp build/panel-package/contents/ui/generated/manifest.json "$dir/strip-manifest.json"
 result=0
 for pair in 1:24 1.25:30 1.5:36 1.75:42 2:48; do
     scale="${pair%:*}"

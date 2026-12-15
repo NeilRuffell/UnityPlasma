@@ -5,20 +5,16 @@ Item {
     id: root
     implicitWidth: 1366
     implicitHeight: 24
-    // Xenial Ambiance apps/unity.css: shade(dark_bg_color, 1.5 / 1.04).
-    // RGB endpoints derived by GTK HSL shade; physical one-row frame is a fractional-DPR adaptation.
-    Rectangle {
+    // The generated physical strip combines gradient and frame into one texture,
+    // avoiding separate Rectangle geometry snapping in the software scene graph.
+    readonly property int physicalHeight: Math.max(1, Math.min(192, Math.round(height * root.Screen.devicePixelRatio)))
+    Image {
         anchors.fill: parent
-        gradient: Gradient {
-            GradientStop { position: 0; color: Qt.rgba(91.875/255, 89.625/255, 80.625/255, 1) }
-            GradientStop { position: 1; color: Qt.rgba(62.504/255, 61.422/255, 57.096/255, 1) }
-        }
-    }
-    Rectangle {
-        anchors.top: parent.top
-        width: parent.width
-        height: 1 / Math.max(1, root.Screen.devicePixelRatio)
-        color: "#626055"
+        source: "generated/panel-" + root.physicalHeight + ".png"
+        fillMode: Image.Stretch
+        smooth: false
+        mipmap: false
+        asynchronous: false
     }
     Text {
         anchors.left: parent.left

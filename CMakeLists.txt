@@ -3,6 +3,13 @@ project(UnityPlasma LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 find_package(Qt6 REQUIRED COMPONENTS Quick Gui Qml)
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+set(PANEL_PACKAGE "${CMAKE_CURRENT_BINARY_DIR}/panel-package")
+# Always stage from authoritative sources; the script only rewrites changed bytes.
+add_custom_target(stage-panel ALL
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/stage-panel.py" "${PANEL_PACKAGE}"
+    VERBATIM)
 add_executable(panel-probe tests/panel-probe.cpp)
 target_link_libraries(panel-probe PRIVATE Qt6::Quick Qt6::Gui Qt6::Qml)
-target_compile_definitions(panel-probe PRIVATE PANEL_QML="${CMAKE_CURRENT_SOURCE_DIR}/containments/panel/contents/ui/PanelSurface.qml")
+add_dependencies(panel-probe stage-panel)
+target_compile_definitions(panel-probe PRIVATE PANEL_QML="${PANEL_PACKAGE}/contents/ui/PanelSurface.qml")
