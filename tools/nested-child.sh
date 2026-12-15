@@ -89,6 +89,29 @@ if [[ -n "${UNITY_WINDOW_PROBE:-}" ]]; then
     done
     wait "$fixture_pid"
 fi
+if [[ -n "${UNITY_CONTROL_PROBE:-}" ]]; then
+    [[ -x "$UNITY_CONTROL_PROBE" ]]
+    "$UNITY_CONTROL_PROBE" --controls > "$UNITY_EVIDENCE/control-probe.log" 2>&1 &
+    fixture_pid=$!
+    trap 'kill "$fixture_pid" "$shell_pid" 2>/dev/null || true; wait "$fixture_pid" "$shell_pid" 2>/dev/null || true' EXIT
+    for ((i=0;i<28;i++)); do
+        if [[ -s "$UNITY_STAGE/contents/ui/control-closed.png" ]]; then break; fi
+        kill -0 "$shell_pid"
+        sleep 1
+    done
+    result=0
+    for state in control-maximized control-restored control-remaximized control-minimized control-reactivated control-closed; do
+        if [[ -s "$UNITY_STAGE/contents/ui/$state.png" ]]; then
+            cp "$UNITY_STAGE/contents/ui/$state.png" "$UNITY_EVIDENCE/$state.png"
+            grep -q "UNITY_CONTROL_STATE $state true" "$UNITY_EVIDENCE/plasmashell.log" || result=1
+        else
+            result=1
+        fi
+    done
+    if [[ "$result" != 0 ]]; then exit 1; fi
+    wait "$fixture_pid"
+    grep -q 'fixture close event' "$UNITY_EVIDENCE/control-probe.log"
+fi
 # Save only the private test configuration, not the operator's host config.
 if [[ -f "$XDG_CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc" ]]; then
     awk '

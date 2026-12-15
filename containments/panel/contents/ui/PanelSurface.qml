@@ -20,6 +20,35 @@ Item {
     // Ubuntu Bold 11 is the matched typography trial; original settings pending.
     property string titleText: "Ubuntu Desktop"
     property bool titleActive: true
+    property bool controlsAvailable: false
+    property bool canClose: false
+    property bool canMinimize: false
+    property bool canRestore: false
+    property bool forceControls: false // diagnostic only; false in installed containment
+    readonly property bool controlsVisible: controlsAvailable && (panelHover.hovered || forceControls)
+    readonly property bool controlsReady: controlsLoader.status === Loader.Ready
+        && controlsLoader.item.artworkReady
+    signal controlRequested(string action)
+    function requestControl(action) {
+        if (!controlsVisible || !controlsReady) return
+        if ((action === "close" && canClose) || (action === "minimize" && canMinimize)
+            || (action === "restore" && canRestore)) controlRequested(action)
+    }
+    HoverHandler { id: panelHover }
+    Loader {
+        id: controlsLoader
+        active: root.controlsVisible
+        source: active ? "WindowControls.qml" : ""
+        x: 4
+        anchors.verticalCenter: parent.verticalCenter
+    }
+    Binding { target: controlsLoader.item; property: "canClose"; value: root.canClose; when: controlsLoader.status === Loader.Ready }
+    Binding { target: controlsLoader.item; property: "canMinimize"; value: root.canMinimize; when: controlsLoader.status === Loader.Ready }
+    Binding { target: controlsLoader.item; property: "canRestore"; value: root.canRestore; when: controlsLoader.status === Loader.Ready }
+    Connections {
+        target: controlsLoader.item
+        function onActivated(action) { root.requestControl(action) }
+    }
     // Fractional width is the selected development candidate; retain baseline
     // and experimental alternatives for controlled fixture comparisons.
     property string typographyMode: "fractional-x"
@@ -31,6 +60,7 @@ Item {
     readonly property real titleScaleY: largeFontTrial ? 1/3 : 1
     Item {
         id: titleGroup
+        visible: !root.controlsVisible
         width: Math.min(titleLabel.implicitWidth * root.titleScaleX,
                         Math.max(0, indicatorRow.x - x - 8))
         clip: true

@@ -1,0 +1,47 @@
+    Timer {
+        interval: 200
+        repeat: true
+        running: true
+        property int phase: 0
+        property bool pending: false
+        onTriggered: {
+            if (pending || phase >= 6) return
+            var fixture = windowTracker.taskByCaption("UnityPlasma Control Fixture")
+            var isActive = fixture && fixture.selected
+            var name = ""
+            if (phase === 0 && isActive && fixture.maximized && surface.controlsReady
+                && surface.canRestore) name = "control-maximized"
+            if (phase === 1 && isActive && !fixture.maximized && !surface.controlsVisible) name = "control-restored"
+            if (phase === 2 && isActive && fixture.maximized && surface.controlsReady
+                && surface.canMinimize) name = "control-remaximized"
+            if (phase === 3 && fixture && fixture.minimized && !surface.controlsVisible) name = "control-minimized"
+            if (phase === 4 && isActive && !fixture.minimized && fixture.maximized
+                && surface.controlsReady && surface.canClose) name = "control-reactivated"
+            if (phase === 5 && !fixture && !surface.controlsVisible) name = "control-closed"
+            if (!name) return
+            pending = true
+            var step = phase
+            var started = surface.grabToImage(function(result) {
+                var path = decodeURIComponent(Qt.resolvedUrl(name + ".png").toString().replace(/^file:\/\//, ""))
+                var ok = result.saveToFile(path)
+                console.info("UNITY_CONTROL_STATE", name, ok)
+                if (ok) {
+                    phase += 1
+                    // Re-check the active fixture after asynchronous capture.
+                    var current = windowTracker.taskByCaption("UnityPlasma Control Fixture")
+                    if (step === 0 && current && current.selected && current.maximized)
+                        surface.requestControl("restore")
+                    if (step === 1 && current && current.selected && !current.maximized)
+                        windowTracker.taskModel.requestToggleMaximized(windowTracker.taskModel.makeModelIndex(current.index))
+                    if (step === 2 && current && current.selected && current.maximized)
+                        surface.requestControl("minimize")
+                    if (step === 3 && current && current.minimized)
+                        windowTracker.taskModel.requestActivate(windowTracker.taskModel.makeModelIndex(current.index))
+                    if (step === 4 && current && current.selected && current.maximized)
+                        surface.requestControl("close")
+                }
+                pending = false
+            })
+            if (!started) pending = false
+        }
+    }

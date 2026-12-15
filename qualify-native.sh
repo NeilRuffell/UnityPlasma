@@ -47,6 +47,7 @@ printf 'XDG_DESKTOP_DIR="%s"\n' "$sandbox/desktop" > "$XDG_CONFIG_HOME/user-dirs
 export UNITY_STAGE="$XDG_DATA_HOME/plasma/plasmoids/org.unityplasma.panel"
 mkdir -p "$(dirname "$UNITY_STAGE")"
 python3 tools/stage-panel.py "$UNITY_STAGE" > "$dir/stage-panel.log" 2>&1
+python3 tools/stage-window-art.py "$UNITY_STAGE" "$dir/window-art" > "$dir/window-art.log" 2>&1
 # Optionally stage a second dedicated containment from the same launcher fixture package.
 if [[ -n "${UNITY_LAUNCHER_PACKAGE:-}" ]]; then
     export UNITY_LAUNCHER_STAGE="$XDG_DATA_HOME/plasma/plasmoids/org.unityplasma.launcher"
@@ -122,6 +123,12 @@ if os.environ.get("UNITY_WINDOW_PROBE"):
         }
     }""")
     if "UNITY_WINDOW_STATE" not in s: raise SystemExit("Missing window capture hook")
+if os.environ.get("UNITY_CONTROL_PROBE"):
+    s=s.replace("id: surface\n        anchors.fill", "id: surface\n        forceControls: true\n        anchors.fill")
+    hook=(pathlib.Path("tests/control-hook.qml.txt")).read_text()
+    s=s.replace("    // Control qualification hook",hook)
+    if "UNITY_CONTROL_STATE" not in s or "forceControls: true" not in s:
+        raise SystemExit("Missing controls hook")
 p.write_text(s)
 PY
 cp "$UNITY_STAGE/contents/ui/main.qml" "$dir/staged-main.qml"

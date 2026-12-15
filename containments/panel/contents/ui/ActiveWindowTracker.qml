@@ -10,6 +10,36 @@ Item {
     property string activeTitle: "Ubuntu Desktop"
     property bool hasActiveWindow: false
     property bool activeMaximized: false
+    property bool canClose: false
+    property bool canMinimize: false
+    property bool canRestore: false
+    property alias taskModel: tasks
+
+    function activeTask() {
+        for (var i=0; i<rows.count; ++i) {
+            var item=rows.itemAt(i)
+            if (item && item.selected) return item
+        }
+        return null
+    }
+    function taskByCaption(caption) {
+        for (var i=0; i<rows.count; ++i) {
+            var item=rows.itemAt(i)
+            if (item && item.isWindow && item.caption === caption) return item
+        }
+        return null
+    }
+    function requestControl(action) {
+        // Re-resolve the active row at dispatch; never reuse a stale index.
+        var item=activeTask()
+        if (!item || !item.maximized) return false
+        var idx=tasks.makeModelIndex(item.index)
+        if (action === "close" && item.closable) tasks.requestClose(idx)
+        else if (action === "minimize" && item.minimizable && !item.minimized) tasks.requestToggleMinimized(idx)
+        else if (action === "restore" && item.maximizable) tasks.requestToggleMaximized(idx)
+        else return false
+        return true
+    }
 
     TaskManager.TasksModel {
         id: tasks
@@ -27,6 +57,9 @@ Item {
                 break
             }
         }
+        tracker.canClose = selected !== null && selected.closable
+        tracker.canMinimize = selected !== null && selected.minimizable
+        tracker.canRestore = selected !== null && selected.maximizable
         tracker.hasActiveWindow = selected !== null
         tracker.activeMaximized = selected !== null && selected.maximized
         tracker.activeTitle = selected !== null && selected.caption.length ?
@@ -37,7 +70,16 @@ Item {
         model: tasks
         delegate: Item {
             required property var model
-            property bool selected: !!model.IsWindow && !!model.IsActive
+            required property int index
+            property bool isWindow: !!model.IsWindow
+            property bool selected: isWindow && !!model.IsActive
+            property bool minimized: !!model.IsMinimized
+            property bool closable: !!model.IsClosable
+            property bool minimizable: !!model.IsMinimizable
+            property bool maximizable: !!model.IsMaximizable
+            onClosableChanged: Qt.callLater(tracker.refresh)
+            onMinimizableChanged: Qt.callLater(tracker.refresh)
+            onMaximizableChanged: Qt.callLater(tracker.refresh)
             property bool maximized: !!model.IsMaximized
             property string caption: String(model.display ?? "")
             onSelectedChanged: Qt.callLater(tracker.refresh)
