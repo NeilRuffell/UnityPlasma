@@ -5,6 +5,7 @@ root="$PWD"
 mkdir -p evidence sandbox
 prefix=standalone
 if [[ "${UNITYQT_RELOAD_GATE:-}" == 1 ]]; then prefix=standalone-reload; fi
+if [[ "${UNITYQT_TASK_GATE:-}" == 1 ]]; then prefix=standalone-tasks; fi
 dir="$(mktemp -d "$root/evidence/$prefix-XXXXXXXX")"
 stage="$(mktemp -d "$root/sandbox/standalone-XXXXXXXX")"
 archive="$HOME/unityplasma-${dir##*/}.zip"
@@ -36,6 +37,8 @@ env QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR=1 build/standalone/launcher-art \
 # Only independent rendering files used by this first gate. No widget host,
 # task/session backend, or native power dispatch in the staged UI.
 rm "$stage/panel/contents/ui/SessionControls.qml" "$stage/panel/contents/ui/SessionBackend.qml"
+cp standalone/StandalonePanel.qml "$stage/panel/contents/ui/"
+cp standalone/StandaloneLauncher.qml "$stage/launcher/contents/ui/"
 export UNITYQT_EVIDENCE="$dir" UNITYQT_STAGE="$stage"
 export UNITY_HOST_BUS="${DBUS_SESSION_BUS_ADDRESS:-}"
 host_socket="${WAYLAND_DISPLAY:?Run from your current Wayland desktop}"

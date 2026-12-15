@@ -1,53 +1,59 @@
-# UnityPlasma
+# Evidence and design document index
 
-UnityQt: standalone Unity 7 shell target using Qt 6 and unmodified KWin Wayland; previous Plasma-hosted implementation retained as legacy checkpoint. Private development project; not a separate compositor or a new desktop stack. Historical target: Ubuntu 16.04 Unity 7.4.5, package `7.4.5+16.04.20190312-0ubuntu1`.
+These are historical checkpoints, not current status assertions. They are retained unchanged to preserve provenance, failed attempts, original measurements and prior decisions. Consult [status.md](status.md) for present status and [roadmap.md](roadmap.md) for the continuation order.
 
-## Current status
+| Area | Existing records |
+|---|---|
+| Panel reference and typography | [panel-baseline-results](panel-baseline-results.md), [native-panel-results](native-panel-results.md), [panel-theme-results](panel-theme-results.md), [panel-raster-results](panel-raster-results.md), [panel-background-qualified](panel-background-qualified.md), [panel-typography-results](panel-typography-results.md), [typography-candidate](typography-candidate.md), [panel-phase-results](panel-phase-results.md) |
+| Launcher artwork | [launcher-baseline](launcher-baseline.md), [launcher-art-baseline](launcher-art-baseline.md), [launcher-art-results](launcher-art-results.md) |
+| Window tracking and controls | [window-backend](window-backend.md), [window-controls](window-controls.md), [controls-results](controls-results.md) |
+| Launcher tasks, pins, groups | [live-launcher](live-launcher.md), [live-task-results](live-task-results.md), [pinned-launch](pinned-launch.md), [pin-results](pin-results.md), [group-quicklist](group-quicklist.md), [group-results](group-results.md) |
+| Menu | [global-menu-baseline](global-menu-baseline.md), [global-menu-first-results](global-menu-first-results.md), [menu-export-results](menu-export-results.md), [menu-export-checkpoint](menu-export-checkpoint.md), [indicator-results](indicator-results.md) |
+| Indicators | [indicator-baseline](indicator-baseline.md), [indicator-results](indicator-results.md) |
+| Dash | [dash-baseline](dash-baseline.md), [dash-results](dash-results.md), [dash-geometry-results](dash-geometry-results.md) |
+| Session | [session-controls](session-controls.md), [session-import-results](session-import-results.md), [session-results](session-results.md) |
+| Outputs and preview | [output-baseline](output-baseline.md), [output-first-results](output-first-results.md), [output-results](output-results.md), [preview results](preview-results.md) |
 
-Development preview available. Dedicated panel and launcher, native window controls and tasks, grouped quicklists, global menu, system tray, clock, searchable application Dash and session menu are implemented at baseline level. Two same-scale nested outputs passed geometry and task tests. Global menu property-only rename remains a known compatibility defect. Exact historical fidelity, physical interactions, mixed-DPI/hotplug, installation and resource benchmarking are not complete.
+## Focused host commands
 
-## Interactive preview
+From repository root after fast-forwarding the candidate branch: bash qualify-reference.sh (background/typography); bash qualify-launcher.sh (art); bash qualify-window.sh; bash qualify-controls.sh; bash qualify-tasks.sh; bash qualify-pins.sh; bash qualify-groups.sh; bash qualify-menu.sh (known strict failure); bash qualify-indicators.sh (separate indicator and menu statuses); bash qualify-dash.sh; bash qualify-session.sh; bash qualify-outputs.sh. Run the gate appropriate to changed behavior, not every test on every patch. Each qualification outputs a ZIP in the home directory. Inspect original archive, not just past summaries. Preview uses `bash preview.sh` and writes `~/unityplasma-preview-*.zip` on exit, including the nested desktop capture attempt, geometry, logs and provenance. See [preview evidence](preview-evidence.md).
 
-From the existing checkout on Kubuntu 26.10:
+`bash qualify-xenial-reference.sh` collects authenticated historical package inventory into `~/unityplasma-xenial-reference-*.zip`; payloads remain in the disposable local sandbox. No installation.
 
-```bash
-cd ~/Projects/UnityPlasma/source && \
-git pull --ff-only && \
-bash preview.sh
-```
+See [Xenial inventory first result](xenial-inventory-first-results.md) and [second result](xenial-inventory-second-results.md) for earlier failures; [successful third result](xenial-inventory-results.md) records the authenticated package versions, hashes and first isolated appearance candidate.
 
-Use the development/panel-baseline branch. No sudo or host installation. A disposable Qt menu application opens automatically; close it or reopen it from the Dash by searching UnityPlasma Preview Test. Close nested KWin or use Ctrl+C to exit. Preview mode uses a single nested window, fresh XDG paths and private D-Bus. Session-menu dispatch is intercepted. This is not a VM/security sandbox: ordinary apps and native tray services can affect the host. Do not exercise host-affecting controls or use personal data in the preview. Preview startup capture passed at d1ef465; see [preview results](docs/preview-results.md). Preview attempts one startup screenshot inside nested KWin and writes an evidence ZIP on exit. Keep the disposable fixture visible initially. Capture failure does not block interaction. Startup/exit and physical pointer acceptance still require operator evidence. Review the archive before sharing.
+[Wallpaper results and typography candidate](xenial-wallpaper-results.md) remains historical; [appearance policy and font results](appearance-policy.md) supersede historical font/icon integration as release work.
 
-For the first historical appearance candidate, use `bash preview.sh --xenial-wallpaper`. This stages the authenticated original Xenial default wallpaper in the disposable nested desktop only; the ordinary preview remains available. See [inventory results](docs/xenial-inventory-results.md).
+## Reference provenance
 
-The original wallpaper is an optional customizable default. Ubuntu fonts may be initial defaults if installed already; live shell fonts and application icons follow native settings. Historical pinned font staging (`--xenial-fonts`) remains a known-failing reference experiment only. See [appearance policy](docs/appearance-policy.md).
+Unity source package 7.4.5+16.04.20190312-0ubuntu1, https://archive.ubuntu.com/ubuntu/pool/main/u/unity/ . Pinned SHA256: dsc 515fed27408feb5f57b7d1c3e89c0171d2b1b5f8ccd8cb7b19c32bad8b0af43d; orig tar.gz 8e8efc3a0e11067bdc140673abac1c87725a2ef87b3449d6dbf0ced7f2680150; diff.gz ccaf56725aeab930f669649b8f1b7985e8182641333291a7ccf7779e24732182. Theme light-themes_14.04+16.04.20160415-0ubuntu1_all.deb observed SHA256 2da7394bdf41800004feb9d452d2a8370d98def7d279187188e12655e43f8887. Original package signature independently unverified. Cache reference/cache; acquisition/export/staging scripts verify pinned input hashes, export source/assets and preserve licensing. No downloaded historical artwork committed without license review. Use original Unity reference rather than a modern reinterpretation.
 
-## Development
+[Experimental session scope and alternate shell gate](session-scope.md): `bash qualify-login-shell.sh`.
 
-Read [AGENTS.md](AGENTS.md), [handoff](docs/handoff.md), [current status](docs/status.md), [roadmap](docs/roadmap.md), [development log](docs/development.md) and [evidence index](docs/evidence-index.md) before editing. Focused qualification scripts create a ZIP with revision, logs, independent assertions and PNG captures. Historical source-derived reference tests use pinned upstream artifacts, not claimed original desktop captures. The main branch is intentionally untouched; development is on `development/panel-baseline`. No stable deployment or merge without approval.
+[First alternate shell result and audit correction](login-shell-first-results.md).
 
-## Experimental login-session development
+[Alternate shell success and experimental installation](experimental-install.md).
 
-`bash qualify-login-shell.sh` tests a distinct native shell package in two disposable nested outputs without registration or host layout changes. See [agreed scope and qualification](docs/session-scope.md). Physical login and installation remain unqualified.
+[Same-account direct login and reload qualification](same-account-session.md): `bash qualify-reload.sh` (candidate, not yet host-tested).
 
-Dedicated-account registration is retired. The operator requires direct login as the existing user and in-session shell-only updates. See [same-account session](docs/same-account-session.md). Run `bash qualify-reload.sh` to test nested shell reload; no host installation.
+[Reload result at 11262ad and main-config candidate](same-account-session.md).
 
-Nested reload passed at 11262ad. Next `bash qualify-config-namespace.sh` (no installation); see same-account-session.md.
+[First namespace gate failure and recovery procedure](same-account-session.md).
 
-First namespace gate failed; diagnostic recovery (no new nested windows): `python3 tools/recover-config-namespace.py config-namespace-EkaTwJ4T`. See same-account-session.md.
+[Recovered namespace diagnostic and migrated-profile regression](same-account-session.md).
 
-Diagnostic recovered; retry `bash qualify-config-namespace.sh` with a migrated stock profile containing explicit opposing floating values. See same-account-session.md.
+[Migrated-profile retry and second-shutdown crash](same-account-session.md).
 
-Latest namespace gate: first-exit isolation/reload pass, second shutdown crash. Recover diagnostics with `python3 tools/recover-config-namespace.py config-namespace-WSZ2sUdc`; no new nested windows.
+[Recovered second-shutdown configuration and Mesa stack](same-account-session.md).
 
-Recovered configuration and crash diagnostics: saved profiles unchanged; Mesa rendering fault during termination. Retry `bash qualify-config-namespace.sh` with graphics logging; see same-account-session.md.
+[Full namespace gate and same-account login candidate](same-account-session.md).
 
-Full nested namespace/reload gate passed at f76bba3. Same-account experimental installer: `bash install-session.sh`; first direct login and physical check still unqualified. See [same-account session](docs/same-account-session.md). No separate account or conversion script.
+[First same-account physical login evidence and architecture concern](physical-login-results.md).
 
-First same-account physical login and layout audit passed at 4b0c1ff. [Physical results and panel/widget architecture concern](docs/physical-login-results.md). Current alternate plasmashell remains a checkpoint, not a standalone shell.
+[Standalone architecture and first independent surface gate](standalone-architecture.md) — pending host qualification.
 
-**Authoritative target:** [standalone architecture](docs/standalone-architecture.md). No plasmashell or stock widgets in final session. First independent surface gate: `bash qualify-standalone.sh` (no installation).
+[First standalone build and readiness failure](standalone-architecture.md).
 
-First standalone gate compiled; runtime readiness failed before captures. Retry `bash qualify-standalone.sh` with corrected compositor scaling and diagnostics. No installation.
+[First independent surface pass and restart candidate](standalone-architecture.md).
 
-Independent edge surfaces passed at 5e8c568. Next `bash qualify-standalone-reload.sh` (nested only; no installation).
+Standalone restart passed at 07b575c; next `bash qualify-standalone-tasks.sh` (nested only).

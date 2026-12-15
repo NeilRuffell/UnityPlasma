@@ -1,15 +1,57 @@
-# Remaining work and acceptance gates
+# Continuation handoff
 
-The detailed gates below are retained; the operator-approved implementation order in [session scope](session-scope.md) takes precedence. User requested Unity 7 fidelity and HUD last. Keep native stack; prefer small source-grounded, independently testable patches.
+Repository: https://github.com/NeilRuffell/UnityPlasma (private).
+Candidate: development/panel-baseline; resolve latest HEAD before modifying. Last implementation commit c56f614495b9876c5ebb373def7887cc6597c72f introduced preview. Latest automated host qualification ba6511c0f2e6e0475a4a7965d7c369bac608aded passed two outputs. Main remains untouched. Documentation checkpoint changes no runtime code.
 
-1. **Interactive preview / visual reference acquisition.** Obtain whole desktop screenshot at known logical resolution, scale, theme, wallpaper and window states. Confirm startup/exit and basic pointer interactions. Capture matched original Ubuntu 16.04 Unity 7.4.5 VM states; identify font package, theme, icon versions and settings. Preserve original image files, provenance and hashes. Compare matched crops, geometry, luminance/color and difference maps; do not invent fidelity targets or scores. Existing source-derived GTK strips are not VM captures.
-2. **Panel and launcher appearance.** Match typography, shadows, spacing, active/inactive title policy, hover, original button assets, indicators, wallpaper-derived launcher color, backlight composition, marker positions and original Unity-specific artwork (not application icon themes). Reuse shared rendering sources. Address panel effective DPR distinction. Compare five scales (1, 1.25, 1.5, 1.75, 2), actual nested and physical outputs. Validate original window decorations using native theme/decorations, not a KWin fork; do not overwrite other projects.
-3. **Launcher and Dash interactions.** Implement Trash, persistent pin/unpin/reorder, overflow, actual window spread (current grouped click is a menu substitute), app actions. Dash: historical geometry and lenses, local file search, keyboard navigation/Super, blur and animations; verify actual popup placement and focus. No external search scopes by default without explicit design decision.
-4. **Global menu and indicators.** Preserve the strict rename failure and investigate a shell-side compatibility fix without modifying system libraries; qualify real menu popup/action paths, title/menu transitions. Refine tray width, clock/calendar, audio/network/battery and session menu against original references. Test post-removal visuals and minute rollover. Never trigger real power actions during nested tests.
-5. **Displays and layout.** Mixed DPI, different resolutions, cross-screen window movement, reserved workarea/maximized windows, hotplug, arrangement changes and actual monitor testing. Compare compositor geometry and independent window DPR for each output. Resolve original Unity monitor policy with references before production; do not assume tray-only-first or screen-local launcher is historically exact.
-6. **Desktop integration and production readiness.** Wallpaper, keyboard shortcuts, session defaults, complete application/window integration, dedicated login session and reversible installer/uninstaller. No host installation/merge without explicit approval. Benchmark stock Plasma vs UnityPlasma under matched conditions (idle and representative workloads; RAM/PSS, CPU, GPU where measurable, startup; disclose methodology and variability). No unmeasured savings claim. Run relevant full regression and document recovery.
-7. **HUD last.** Native menu search and activation, scope, keyboard workflow, historical visual comparison; qualify after preceding shell work.
+## Start here
 
+Read ../AGENTS.md, ../README.md, status.md, roadmap.md, development.md and evidence-index.md via GitHub connector, then inspect files pertinent to next patch. Other repositories (AmbianceQt, AirClassic, chromium-classic-ui, ubuntu-unity-setup, plasma-gnome2-menubar) may be consulted read-only for relevant techniques, never modified without separate request. No reliance on prior chat availability.
+
+Operator is developing a near-1:1 Unity 7 shell for Plasma 6 / KWin Wayland on Kubuntu 26.10, not a compositor fork. Historical target selected during development is Ubuntu 16.04 Unity 7.4.5+16.04.20190312-0ubuntu1. Core functional baseline exists. Preview startup screenshot and geometry passed at d1ef465; physical interaction acceptance remains unconfirmed. See preview-results.md. Historical appearance inventory passed at af6bf03; wallpaper candidate passed at 381c769. Pinned historical font resolution failed at d68b0f3. Operator directs native icon themes, customizable wallpaper and installed-only Ubuntu font defaults. Native font defaults passed at fb5ee6d. Operator approved experimental session and multi-monitor work before indicators. First shell audit succeeded at e060b96; full gate failed on absent debug marker. Retry bash qualify-login-shell.sh; see login-shell-first-results.md and session-scope.md. HUD last.
+
+## Operator workflow
+
+- Work directly in GitHub on candidate branch, verify exact latest ref and use expected SHA when updating; no main merge/host install without explicit permission.
+- Read relevant repository docs and exact release source before changes. Use pinned original assets and independent matched captures; never guess accuracy percentages. Separate software fixture, nested, physical and historical evidence.
+- Provide one short command to build/test in existing checkout and one evidence ZIP. Review ZIP integrity, exact source revision, statuses, logs and images. Continue directly to next coherent patch on archive submission, no redundant permission step. Report concise technical changes, outstanding limitations and Required from you.
+- Keep all qualification and preview sessions disposable: fresh XDG paths, private D-Bus, stage only, intercept every session/power action. Not a VM sandbox. Never exercise actual host power/session controls as a test.
+- Be concise, factual, direct; HK-47-inspired technical wording. Explicitly distinguish untested behavior and decisions. No background-work promises.
+
+## Initial command
+
+```bash
+cd ~/Projects/UnityPlasma/source && \
+git pull --ff-only && \
+bash preview.sh
+```
+
+Ask for a whole-desktop screenshot if no preview evidence is available, and proceed with source inventory where possible. Preview starts disposable native menu fixture. Do not claim preview passed from the operator's brief acknowledgement.
+
+## Copy-paste new-chat prompt
+
+Continue development of my private GitHub repository NeilRuffell/UnityPlasma on development/panel-baseline. Use the GitHub connector and read AGENTS.md, README.md, docs/handoff.md, docs/status.md, docs/roadmap.md, docs/development.md and docs/evidence-index.md first. Verify current branch HEAD. Do not start over. The core shell baseline and two same-scale nested outputs passed; preview is available, but historical fidelity and remaining interaction/production work are outstanding. Begin with the next concrete task in the roadmap, using my preview evidence if I supply it. Keep Plasma/KWin Wayland intact, target original Ubuntu 16.04 Unity 7, and implement HUD last. Work directly on the candidate branch, use independent evidence and exact release sources, and provide a single terminal command per iteration. When I upload a ZIP, inspect its logs and images, record results, then commit the next patch without asking for another approval. Do not merge main or install into my regular session without my explicit approval. Keep nested power actions intercepted. Be concise and factual. Report remaining work, known defects, test limitations and Required from you.
+
+Current milestone: ed99acd7 independent shell gate passed. Dedicated-account installation explicitly rejected; no host installation. Read same-account-session.md, run bash qualify-reload.sh, implement direct login using existing user and live shell-only update with rollback; preserve AirClassic override and regular Plasma settings. Do not claim physical login or app continuity until measured.
+
+Reload passed at 11262ad; next bash qualify-config-namespace.sh. Existing legacy entry observed in host preflight. See same-account-session.md; do not install until config isolation and routing qualified.
+
+First namespace gate failed at 3bbd093; recover disposable files with python3 tools/recover-config-namespace.py config-namespace-EkaTwJ4T. No rerun needed. Supervisor now reports child failures instead of waiting for timeout. See same-account-session.md.
+
+Recovered config diagnostic: stock floating=0 additions match native KDE migration source; separate Unity config contains correct panel values. Retry bash qualify-config-namespace.sh with explicit migrated stock floating=1. Exact byte comparisons retained. See same-account-session.md; no installer yet.
+
+55a767a first-exit migrated-profile isolation and reload passed; second shell final shutdown crashed 139, final config gate not reached. Next recover with python3 tools/recover-config-namespace.py config-namespace-WSZ2sUdc. See same-account-session.md. No installation yet.
+
+Recovered 23a3qiq_ diagnostics: both configs byte-identical after crash; fault in Mesa Gallium worker thread during termination. Root cause unknown. Next bash qualify-config-namespace.sh with graphics diagnostics, normal render loop; optional --basic-render-loop for comparison only. No installer yet.
+
+Full namespace/reload gate passed at f76bba3 with default GPU/threaded rendering; earlier crash not reproduced. Same-account experimental registration candidate: bash install-session.sh, native login using existing account, run installed session-check.sh. Live update transaction next, not yet implemented. See same-account-session.md. Preserve AirClassic and stock settings.
+
+First physical login/layout and stock config hash check pass at 4b0c1ff; operator questions dependence on Plasma panels/widgets. Read physical-login-results.md before changing runtime. Current alternative plasmashell is not standalone. Preserve checkpoint; investigate independent Qt surfaces/native KDE services and clarify plasmashell boundary. No live restart or logout; live updates still pending.
+
+Operator explicitly confirmed standalone UnityQt shell (no plasmashell, containments, stock applets). Read standalone-architecture.md first. First gate bash qualify-standalone.sh. Current physical login is legacy checkpoint; do not install or restart it for this test. Reuse rendering QML and assets; migrate hosting and service integration. Direct existing-account login and app-preserving updates remain required.
+
+First standalone gate at 05ae444 compiled, ldd no Plasma libs, runtime readiness failed. Retry bash qualify-standalone.sh with corrected compositor scale and per-surface diagnostics. No installed changes; preserve current legacy login. See standalone-architecture.md.
+
+Standalone edge surfaces passed at 5e8c568; next bash qualify-standalone-reload.sh, actual maximized fixture persists across shell-free gap. No installed changes. See standalone-architecture.md.
 ## Next concrete task
 
-Standalone edge surface gate passed at 5e8c568. Run `bash qualify-standalone-reload.sh` for actual maximize and application-preserving standalone process restart, retaining independent geometry assertions. Then task/application models, independent desktop and service lifecycle, native login and rollback, physical tests and fidelity. See [standalone architecture](standalone-architecture.md). HUD last.
+Standalone application-preserving restart passed at 07b575c. Run `bash qualify-standalone-tasks.sh` for standalone live window state and minimize/reactivate. Next application launch/Dash, desktop and native services, standalone login and rollback. HUD last. See [standalone architecture](standalone-architecture.md).

@@ -1,57 +1,24 @@
-# Evidence and design document index
+// Read-only independent KWin evidence for actual standalone layer surfaces.
+(function () {
+    function rect(r) { return {x:r.x,y:r.y,w:r.width,h:r.height}; }
+    var screens=[], docks=[], fixtures=[];
+    for (var s of workspace.screens) {
+        var g=rect(s.geometry);
+        g.name=s.name;
+        g.scale=s.devicePixelRatio;
+        g.workarea=rect(workspace.clientArea(KWin.MaximizeArea,s,workspace.currentDesktopForScreen(s)));
+        screens.push(g);
+    }
+    for (var w of workspace.windowList()) {
+        if (w.caption === "UnityQt Reload Fixture")
+            fixtures.push({pid:w.pid,id:String(w.internalId),caption:w.caption,
+                name:w.output ? w.output.name : "",x:w.x,y:w.y,w:w.width,h:w.height,
+                normal:w.normalWindow,maximizeMode:Number(w.maximizeMode)});
+        if (!w.dock) continue;
+        docks.push({name:w.output ? w.output.name : "",pid:w.pid,
+                    x:w.x,y:w.y,w:w.width,h:w.height});
+    }
+    console.log("UNITYQT_GEOMETRY "+JSON.stringify({screens:screens,docks:docks,fixtures:fixtures}));
+})();
 
-These are historical checkpoints, not current status assertions. They are retained unchanged to preserve provenance, failed attempts, original measurements and prior decisions. Consult [status.md](status.md) for present status and [roadmap.md](roadmap.md) for the continuation order.
-
-| Area | Existing records |
-|---|---|
-| Panel reference and typography | [panel-baseline-results](panel-baseline-results.md), [native-panel-results](native-panel-results.md), [panel-theme-results](panel-theme-results.md), [panel-raster-results](panel-raster-results.md), [panel-background-qualified](panel-background-qualified.md), [panel-typography-results](panel-typography-results.md), [typography-candidate](typography-candidate.md), [panel-phase-results](panel-phase-results.md) |
-| Launcher artwork | [launcher-baseline](launcher-baseline.md), [launcher-art-baseline](launcher-art-baseline.md), [launcher-art-results](launcher-art-results.md) |
-| Window tracking and controls | [window-backend](window-backend.md), [window-controls](window-controls.md), [controls-results](controls-results.md) |
-| Launcher tasks, pins, groups | [live-launcher](live-launcher.md), [live-task-results](live-task-results.md), [pinned-launch](pinned-launch.md), [pin-results](pin-results.md), [group-quicklist](group-quicklist.md), [group-results](group-results.md) |
-| Menu | [global-menu-baseline](global-menu-baseline.md), [global-menu-first-results](global-menu-first-results.md), [menu-export-results](menu-export-results.md), [menu-export-checkpoint](menu-export-checkpoint.md), [indicator-results](indicator-results.md) |
-| Indicators | [indicator-baseline](indicator-baseline.md), [indicator-results](indicator-results.md) |
-| Dash | [dash-baseline](dash-baseline.md), [dash-results](dash-results.md), [dash-geometry-results](dash-geometry-results.md) |
-| Session | [session-controls](session-controls.md), [session-import-results](session-import-results.md), [session-results](session-results.md) |
-| Outputs and preview | [output-baseline](output-baseline.md), [output-first-results](output-first-results.md), [output-results](output-results.md), [preview results](preview-results.md) |
-
-## Focused host commands
-
-From repository root after fast-forwarding the candidate branch: bash qualify-reference.sh (background/typography); bash qualify-launcher.sh (art); bash qualify-window.sh; bash qualify-controls.sh; bash qualify-tasks.sh; bash qualify-pins.sh; bash qualify-groups.sh; bash qualify-menu.sh (known strict failure); bash qualify-indicators.sh (separate indicator and menu statuses); bash qualify-dash.sh; bash qualify-session.sh; bash qualify-outputs.sh. Run the gate appropriate to changed behavior, not every test on every patch. Each qualification outputs a ZIP in the home directory. Inspect original archive, not just past summaries. Preview uses `bash preview.sh` and writes `~/unityplasma-preview-*.zip` on exit, including the nested desktop capture attempt, geometry, logs and provenance. See [preview evidence](preview-evidence.md).
-
-`bash qualify-xenial-reference.sh` collects authenticated historical package inventory into `~/unityplasma-xenial-reference-*.zip`; payloads remain in the disposable local sandbox. No installation.
-
-See [Xenial inventory first result](xenial-inventory-first-results.md) and [second result](xenial-inventory-second-results.md) for earlier failures; [successful third result](xenial-inventory-results.md) records the authenticated package versions, hashes and first isolated appearance candidate.
-
-[Wallpaper results and typography candidate](xenial-wallpaper-results.md) remains historical; [appearance policy and font results](appearance-policy.md) supersede historical font/icon integration as release work.
-
-## Reference provenance
-
-Unity source package 7.4.5+16.04.20190312-0ubuntu1, https://archive.ubuntu.com/ubuntu/pool/main/u/unity/ . Pinned SHA256: dsc 515fed27408feb5f57b7d1c3e89c0171d2b1b5f8ccd8cb7b19c32bad8b0af43d; orig tar.gz 8e8efc3a0e11067bdc140673abac1c87725a2ef87b3449d6dbf0ced7f2680150; diff.gz ccaf56725aeab930f669649b8f1b7985e8182641333291a7ccf7779e24732182. Theme light-themes_14.04+16.04.20160415-0ubuntu1_all.deb observed SHA256 2da7394bdf41800004feb9d452d2a8370d98def7d279187188e12655e43f8887. Original package signature independently unverified. Cache reference/cache; acquisition/export/staging scripts verify pinned input hashes, export source/assets and preserve licensing. No downloaded historical artwork committed without license review. Use original Unity reference rather than a modern reinterpretation.
-
-[Experimental session scope and alternate shell gate](session-scope.md): `bash qualify-login-shell.sh`.
-
-[First alternate shell result and audit correction](login-shell-first-results.md).
-
-[Alternate shell success and experimental installation](experimental-install.md).
-
-[Same-account direct login and reload qualification](same-account-session.md): `bash qualify-reload.sh` (candidate, not yet host-tested).
-
-[Reload result at 11262ad and main-config candidate](same-account-session.md).
-
-[First namespace gate failure and recovery procedure](same-account-session.md).
-
-[Recovered namespace diagnostic and migrated-profile regression](same-account-session.md).
-
-[Migrated-profile retry and second-shutdown crash](same-account-session.md).
-
-[Recovered second-shutdown configuration and Mesa stack](same-account-session.md).
-
-[Full namespace gate and same-account login candidate](same-account-session.md).
-
-[First same-account physical login evidence and architecture concern](physical-login-results.md).
-
-[Standalone architecture and first independent surface gate](standalone-architecture.md) — pending host qualification.
-
-[First standalone build and readiness failure](standalone-architecture.md).
-
-[First independent surface pass and restart candidate](standalone-architecture.md).
+[Standalone restart pass and live task candidate](standalone-architecture.md).

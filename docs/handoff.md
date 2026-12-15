@@ -1,23 +1,14 @@
-# Continuation handoff
+# UnityPlasma
 
-Repository: https://github.com/NeilRuffell/UnityPlasma (private).
-Candidate: development/panel-baseline; resolve latest HEAD before modifying. Last implementation commit c56f614495b9876c5ebb373def7887cc6597c72f introduced preview. Latest automated host qualification ba6511c0f2e6e0475a4a7965d7c369bac608aded passed two outputs. Main remains untouched. Documentation checkpoint changes no runtime code.
+UnityQt: standalone Unity 7 shell target using Qt 6 and unmodified KWin Wayland; previous Plasma-hosted implementation retained as legacy checkpoint. Private development project; not a separate compositor or a new desktop stack. Historical target: Ubuntu 16.04 Unity 7.4.5, package `7.4.5+16.04.20190312-0ubuntu1`.
 
-## Start here
+## Current status
 
-Read ../AGENTS.md, ../README.md, status.md, roadmap.md, development.md and evidence-index.md via GitHub connector, then inspect files pertinent to next patch. Other repositories (AmbianceQt, AirClassic, chromium-classic-ui, ubuntu-unity-setup, plasma-gnome2-menubar) may be consulted read-only for relevant techniques, never modified without separate request. No reliance on prior chat availability.
+Development preview available. Dedicated panel and launcher, native window controls and tasks, grouped quicklists, global menu, system tray, clock, searchable application Dash and session menu are implemented at baseline level. Two same-scale nested outputs passed geometry and task tests. Global menu property-only rename remains a known compatibility defect. Exact historical fidelity, physical interactions, mixed-DPI/hotplug, installation and resource benchmarking are not complete.
 
-Operator is developing a near-1:1 Unity 7 shell for Plasma 6 / KWin Wayland on Kubuntu 26.10, not a compositor fork. Historical target selected during development is Ubuntu 16.04 Unity 7.4.5+16.04.20190312-0ubuntu1. Core functional baseline exists. Preview startup screenshot and geometry passed at d1ef465; physical interaction acceptance remains unconfirmed. See preview-results.md. Historical appearance inventory passed at af6bf03; wallpaper candidate passed at 381c769. Pinned historical font resolution failed at d68b0f3. Operator directs native icon themes, customizable wallpaper and installed-only Ubuntu font defaults. Native font defaults passed at fb5ee6d. Operator approved experimental session and multi-monitor work before indicators. First shell audit succeeded at e060b96; full gate failed on absent debug marker. Retry bash qualify-login-shell.sh; see login-shell-first-results.md and session-scope.md. HUD last.
+## Interactive preview
 
-## Operator workflow
-
-- Work directly in GitHub on candidate branch, verify exact latest ref and use expected SHA when updating; no main merge/host install without explicit permission.
-- Read relevant repository docs and exact release source before changes. Use pinned original assets and independent matched captures; never guess accuracy percentages. Separate software fixture, nested, physical and historical evidence.
-- Provide one short command to build/test in existing checkout and one evidence ZIP. Review ZIP integrity, exact source revision, statuses, logs and images. Continue directly to next coherent patch on archive submission, no redundant permission step. Report concise technical changes, outstanding limitations and Required from you.
-- Keep all qualification and preview sessions disposable: fresh XDG paths, private D-Bus, stage only, intercept every session/power action. Not a VM sandbox. Never exercise actual host power/session controls as a test.
-- Be concise, factual, direct; HK-47-inspired technical wording. Explicitly distinguish untested behavior and decisions. No background-work promises.
-
-## Initial command
+From the existing checkout on Kubuntu 26.10:
 
 ```bash
 cd ~/Projects/UnityPlasma/source && \
@@ -25,30 +16,40 @@ git pull --ff-only && \
 bash preview.sh
 ```
 
-Ask for a whole-desktop screenshot if no preview evidence is available, and proceed with source inventory where possible. Preview starts disposable native menu fixture. Do not claim preview passed from the operator's brief acknowledgement.
+Use the development/panel-baseline branch. No sudo or host installation. A disposable Qt menu application opens automatically; close it or reopen it from the Dash by searching UnityPlasma Preview Test. Close nested KWin or use Ctrl+C to exit. Preview mode uses a single nested window, fresh XDG paths and private D-Bus. Session-menu dispatch is intercepted. This is not a VM/security sandbox: ordinary apps and native tray services can affect the host. Do not exercise host-affecting controls or use personal data in the preview. Preview startup capture passed at d1ef465; see [preview results](docs/preview-results.md). Preview attempts one startup screenshot inside nested KWin and writes an evidence ZIP on exit. Keep the disposable fixture visible initially. Capture failure does not block interaction. Startup/exit and physical pointer acceptance still require operator evidence. Review the archive before sharing.
 
-## Copy-paste new-chat prompt
+For the first historical appearance candidate, use `bash preview.sh --xenial-wallpaper`. This stages the authenticated original Xenial default wallpaper in the disposable nested desktop only; the ordinary preview remains available. See [inventory results](docs/xenial-inventory-results.md).
 
-Continue development of my private GitHub repository NeilRuffell/UnityPlasma on development/panel-baseline. Use the GitHub connector and read AGENTS.md, README.md, docs/handoff.md, docs/status.md, docs/roadmap.md, docs/development.md and docs/evidence-index.md first. Verify current branch HEAD. Do not start over. The core shell baseline and two same-scale nested outputs passed; preview is available, but historical fidelity and remaining interaction/production work are outstanding. Begin with the next concrete task in the roadmap, using my preview evidence if I supply it. Keep Plasma/KWin Wayland intact, target original Ubuntu 16.04 Unity 7, and implement HUD last. Work directly on the candidate branch, use independent evidence and exact release sources, and provide a single terminal command per iteration. When I upload a ZIP, inspect its logs and images, record results, then commit the next patch without asking for another approval. Do not merge main or install into my regular session without my explicit approval. Keep nested power actions intercepted. Be concise and factual. Report remaining work, known defects, test limitations and Required from you.
+The original wallpaper is an optional customizable default. Ubuntu fonts may be initial defaults if installed already; live shell fonts and application icons follow native settings. Historical pinned font staging (`--xenial-fonts`) remains a known-failing reference experiment only. See [appearance policy](docs/appearance-policy.md).
 
-Current milestone: ed99acd7 independent shell gate passed. Dedicated-account installation explicitly rejected; no host installation. Read same-account-session.md, run bash qualify-reload.sh, implement direct login using existing user and live shell-only update with rollback; preserve AirClassic override and regular Plasma settings. Do not claim physical login or app continuity until measured.
+## Development
 
-Reload passed at 11262ad; next bash qualify-config-namespace.sh. Existing legacy entry observed in host preflight. See same-account-session.md; do not install until config isolation and routing qualified.
+Read [AGENTS.md](AGENTS.md), [handoff](docs/handoff.md), [current status](docs/status.md), [roadmap](docs/roadmap.md), [development log](docs/development.md) and [evidence index](docs/evidence-index.md) before editing. Focused qualification scripts create a ZIP with revision, logs, independent assertions and PNG captures. Historical source-derived reference tests use pinned upstream artifacts, not claimed original desktop captures. The main branch is intentionally untouched; development is on `development/panel-baseline`. No stable deployment or merge without approval.
 
-First namespace gate failed at 3bbd093; recover disposable files with python3 tools/recover-config-namespace.py config-namespace-EkaTwJ4T. No rerun needed. Supervisor now reports child failures instead of waiting for timeout. See same-account-session.md.
+## Experimental login-session development
 
-Recovered config diagnostic: stock floating=0 additions match native KDE migration source; separate Unity config contains correct panel values. Retry bash qualify-config-namespace.sh with explicit migrated stock floating=1. Exact byte comparisons retained. See same-account-session.md; no installer yet.
+`bash qualify-login-shell.sh` tests a distinct native shell package in two disposable nested outputs without registration or host layout changes. See [agreed scope and qualification](docs/session-scope.md). Physical login and installation remain unqualified.
 
-55a767a first-exit migrated-profile isolation and reload passed; second shell final shutdown crashed 139, final config gate not reached. Next recover with python3 tools/recover-config-namespace.py config-namespace-WSZ2sUdc. See same-account-session.md. No installation yet.
+Dedicated-account registration is retired. The operator requires direct login as the existing user and in-session shell-only updates. See [same-account session](docs/same-account-session.md). Run `bash qualify-reload.sh` to test nested shell reload; no host installation.
 
-Recovered 23a3qiq_ diagnostics: both configs byte-identical after crash; fault in Mesa Gallium worker thread during termination. Root cause unknown. Next bash qualify-config-namespace.sh with graphics diagnostics, normal render loop; optional --basic-render-loop for comparison only. No installer yet.
+Nested reload passed at 11262ad. Next `bash qualify-config-namespace.sh` (no installation); see same-account-session.md.
 
-Full namespace/reload gate passed at f76bba3 with default GPU/threaded rendering; earlier crash not reproduced. Same-account experimental registration candidate: bash install-session.sh, native login using existing account, run installed session-check.sh. Live update transaction next, not yet implemented. See same-account-session.md. Preserve AirClassic and stock settings.
+First namespace gate failed; diagnostic recovery (no new nested windows): `python3 tools/recover-config-namespace.py config-namespace-EkaTwJ4T`. See same-account-session.md.
 
-First physical login/layout and stock config hash check pass at 4b0c1ff; operator questions dependence on Plasma panels/widgets. Read physical-login-results.md before changing runtime. Current alternative plasmashell is not standalone. Preserve checkpoint; investigate independent Qt surfaces/native KDE services and clarify plasmashell boundary. No live restart or logout; live updates still pending.
+Diagnostic recovered; retry `bash qualify-config-namespace.sh` with a migrated stock profile containing explicit opposing floating values. See same-account-session.md.
 
-Operator explicitly confirmed standalone UnityQt shell (no plasmashell, containments, stock applets). Read standalone-architecture.md first. First gate bash qualify-standalone.sh. Current physical login is legacy checkpoint; do not install or restart it for this test. Reuse rendering QML and assets; migrate hosting and service integration. Direct existing-account login and app-preserving updates remain required.
+Latest namespace gate: first-exit isolation/reload pass, second shutdown crash. Recover diagnostics with `python3 tools/recover-config-namespace.py config-namespace-WSZ2sUdc`; no new nested windows.
 
-First standalone gate at 05ae444 compiled, ldd no Plasma libs, runtime readiness failed. Retry bash qualify-standalone.sh with corrected compositor scale and per-surface diagnostics. No installed changes; preserve current legacy login. See standalone-architecture.md.
+Recovered configuration and crash diagnostics: saved profiles unchanged; Mesa rendering fault during termination. Retry `bash qualify-config-namespace.sh` with graphics logging; see same-account-session.md.
 
-Standalone edge surfaces passed at 5e8c568; next bash qualify-standalone-reload.sh, actual maximized fixture persists across shell-free gap. No installed changes. See standalone-architecture.md.
+Full nested namespace/reload gate passed at f76bba3. Same-account experimental installer: `bash install-session.sh`; first direct login and physical check still unqualified. See [same-account session](docs/same-account-session.md). No separate account or conversion script.
+
+First same-account physical login and layout audit passed at 4b0c1ff. [Physical results and panel/widget architecture concern](docs/physical-login-results.md). Current alternate plasmashell remains a checkpoint, not a standalone shell.
+
+**Authoritative target:** [standalone architecture](docs/standalone-architecture.md). No plasmashell or stock widgets in final session. First independent surface gate: `bash qualify-standalone.sh` (no installation).
+
+First standalone gate compiled; runtime readiness failed before captures. Retry `bash qualify-standalone.sh` with corrected compositor scaling and diagnostics. No installation.
+
+Independent edge surfaces passed at 5e8c568. Next `bash qualify-standalone-reload.sh` (nested only; no installation).
+
+Standalone restart passed at 07b575c. Next bash qualify-standalone-tasks.sh. No installed changes; task backend is KDE library, no applet host. See standalone-architecture.md.

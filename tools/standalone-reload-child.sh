@@ -107,6 +107,29 @@ snapshot "$dir/after" after
 python3 "$root/tools/check-standalone.py" "$dir/after" > "$dir/after/check.log" 2>&1
 heartbeat > "$dir/after/heartbeat.txt"
 python3 "$root/tools/check-standalone-reload.py" "$dir" > "$dir/reload-check.log" 2>&1
+if [[ "${UNITYQT_TASK_GATE:-}" == 1 ]]; then
+    # Only commands for the uniquely named disposable fixture, never host windows.
+    task_request() {
+        local seq="$1" action="$2"
+        printf '%s %s\n' "$seq" "$action" > "$dir/after/task-command.tmp"
+        mv "$dir/after/task-command.tmp" "$dir/after/task-command.txt"
+        for ((i=0;i<5;i++)); do
+            [[ ! -s "$dir/after/task-$seq.json" ]] || break
+            kill -0 "$pid"
+            sleep 1
+        done
+        [[ -s "$dir/after/task-$seq.json" ]]
+    }
+    task_request 1 observe
+    task_request 2 minimize
+    sleep 2
+    task_request 3 observe
+    task_request 4 activate
+    sleep 2
+    task_request 5 observe
+    snapshot "$dir/task-restored" task-restored
+    python3 "$root/tools/check-standalone-tasks.py" "$dir" > "$dir/task-check.log" 2>&1
+fi
 stop_shell "$dir/after"
 kill -0 "$fixture"
 touch "$dir/fixture-stop"

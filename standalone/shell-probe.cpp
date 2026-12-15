@@ -10,7 +10,9 @@
 #include <QImage>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QJsonArray>
 #include <QDebug>
+#include <QVariant>
 #include <LayerShellQt/Window>
 #include <memory>
 #include <vector>
@@ -37,6 +39,7 @@ int main(int argc, char **argv)
     if (args.size() != 4 || !QGuiApplication::platformName().startsWith("wayland")) return 2;
     const QDir panel(args[1]), launcher(args[2]), evidence(args[3]);
     if (!evidence.exists()) return 2;
+    const bool live = qEnvironmentVariable("UNITYQT_TASK_GATE") == "1";
     const auto screens = app.screens();
     qInfo() << "UNITYQT_START" << QGuiApplication::platformName()
             << "screens" << screens.size() << "QT_SCALE_FACTOR" << qgetenv("QT_SCALE_FACTOR");
@@ -71,15 +74,17 @@ int main(int argc, char **argv)
             // first within a layer; launcher uses the remaining work area.
             view->resize(top ? QSize(screen->geometry().width(),24)
                              : QSize(64,screen->geometry().height()-24));
-            view->setSource(QUrl::fromLocalFile(top ? panel.filePath("PanelSurface.qml")
-                                                   : launcher.filePath("LauncherSurface.qml")));
+            view->setSource(QUrl::fromLocalFile(top ? panel.filePath(live ? "StandalonePanel.qml" : "PanelSurface.qml")
+                                                   : launcher.filePath(live ? "StandaloneLauncher.qml" : "LauncherSurface.qml")));
             if (view->status() != QQuickView::Ready || !view->rootObject()) {
                 qCritical() << "UNITYQT_QML_FAILED" << kind << screen->name()
                             << view->status() << view->errors();
                 return 4;
             }
             auto *item = view->rootObject();
-            if (top) {
+            if (live) {
+                // Standalone wrappers own their bindings; do not overwrite them.
+            } else if (top) {
                 if (!item->setProperty("useSystemFonts",true)
                     || !item->setProperty("titleText","Ubuntu Desktop")
                     || !item->setProperty("liveIndicators",true)
@@ -93,10 +98,49 @@ int main(int argc, char **argv)
     QObject::connect(&app,&QGuiApplication::screenRemoved,&app,[&](QScreen*){app.exit(7);});
     QObject::connect(&app,&QGuiApplication::screenAdded,&app,[&](QScreen*){app.exit(7);});
     bool captured = false;
+    QString lastTaskCommand;
+    int commandNumber=0;
     QTimer timer;
     QObject::connect(&timer,&QTimer::timeout,&app,[&]{
         if (QFileInfo::exists(evidence.filePath("stop"))) {
             app.quit();
+            return;
+        }
+        if (captured && live) {
+            // Test-only protocol, limited to the disposable named fixture.
+            QFile command(evidence.filePath("task-command.txt"));
+            if (!command.open(QIODevice::ReadOnly)) return;
+            const QString request=QString::fromUtf8(command.readAll()).trimmed();
+            if (request.isEmpty() || request==lastTaskCommand) return;
+            lastTaskCommand=request;
+            const auto parts=request.split(' ');
+            if (parts.size()!=2 || parts[0].toInt()!=++commandNumber) {app.exit(10); return;}
+            QJsonArray states;
+            bool dispatched=false;
+            for (const auto &s:surfaces) {
+                QVariant response;
+                auto *item=s.view->rootObject();
+                if (!QMetaObject::invokeMethod(item,"taskEvidence",Q_RETURN_ARG(QVariant,response))) {app.exit(10);return;}
+                const auto parsed=QJsonDocument::fromJson(response.toString().toUtf8());
+                if (!parsed.isObject()) {app.exit(10);return;}
+                auto row=parsed.object();
+                row.insert("kind",s.kind);
+                row.insert("screen",s.screen->name());
+                states.append(row);
+                const bool panelAction=parts[1]=="minimize" || parts[1]=="restore";
+                if (!dispatched && row.value("present").toBool()
+                    && parts[1]!="observe" && (panelAction==(s.kind=="panel"))) {
+                    QVariant accepted;
+                    if (!QMetaObject::invokeMethod(item,"fixtureAction",Q_RETURN_ARG(QVariant,accepted),
+                                                   Q_ARG(QVariant,QVariant(parts[1])))) {app.exit(10);return;}
+                    dispatched=accepted.toBool();
+                }
+            }
+            QJsonObject result{{"states",states},{"action",parts[1]},{"dispatched",dispatched}};
+            QFile out(evidence.filePath(QStringLiteral("task-%1.json").arg(commandNumber)));
+            if (!out.open(QIODevice::WriteOnly|QIODevice::NewOnly)) {app.exit(10);return;}
+            out.write(QJsonDocument(result).toJson());
+            out.close();
             return;
         }
         if (captured) return;
