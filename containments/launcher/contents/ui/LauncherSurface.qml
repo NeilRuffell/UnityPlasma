@@ -14,6 +14,13 @@ Item {
     property var entries: []
     property var availablePins: []
     signal pinLaunchRequested(string id)
+    signal dashRequested()
+    function requestDash() {
+        if (liveMode && dashReady) {
+            quicklist.close()
+            dashRequested()
+        }
+    }
     signal windowSelected(int key)
     signal windowCloseRequested(int key)
     readonly property var liveGroups: groupWindows(entries)
@@ -177,9 +184,13 @@ Item {
         }
         MouseArea {
             anchors.fill: parent
-            enabled: root.liveMode && (tile.liveTask || (tile.pin && root.pinEnabled(tile.tileId)))
+            enabled: root.liveMode && (tile.tileId==="dash" || tile.liveTask || (tile.pin && root.pinEnabled(tile.tileId)))
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             onClicked: mouse => {
+                if (tile.tileId==="dash") {
+                    if (mouse.button===Qt.LeftButton) root.requestDash()
+                    return
+                }
                 if (mouse.button===Qt.RightButton || (tile.liveTask && tile.groupWindows.length>1)) {
                     root.openQuicklist(tile.groupIdentity,tile)
                 } else if (tile.liveTask) root.requestTask(tile.groupWindows[0].key)

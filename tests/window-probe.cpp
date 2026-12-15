@@ -43,6 +43,15 @@ int main(int argc, char **argv) {
         QTimer::singleShot(27000,&app,[&]{qCritical()<<"group watchdog";app.exit(5);});
         return app.exec();
     }
+    if (app.arguments().contains("--dash")) {
+        window.setTitle("UnityPlasma Dash Fixture");
+        window.resize(480,320);
+        window.show();
+        window.requestActivate();
+        qInfo()<<"dash fixture launched";
+        QTimer::singleShot(8000,&app,[&]{window.close();app.quit();});
+        return app.exec();
+    }
     if (app.arguments().contains("--pin")) {
         window.setTitle("UnityPlasma Pin Fixture");
         window.resize(480,320);

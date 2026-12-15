@@ -1,0 +1,52 @@
+    Timer {
+        interval: 250
+        running: true
+        repeat: true
+        property int phase: 0
+        property bool pending: false
+        property bool requested: false
+        onTriggered: {
+            if (pending || phase>=5 || !surface.allTilesReady) return
+            if (!requested) {
+                if (surface.width<60 || surface.height<400 || dash.appCount<1) return
+                requested=true
+                surface.requestDash()
+                return
+            }
+            var fixture=dash.results.find(e=>e.name==="UnityPlasma Dash Fixture")
+            var running=tracker.entries.find(e=>e.caption==="UnityPlasma Dash Fixture")
+            var name=""
+            if (phase===0 && dash.visible && dash.query==="" && dash.appCount>0 && fixture)
+                name="dash-browse"
+            if (phase===1 && dash.visible && dash.query==="unityplasma_no_such_app_719b" && dash.results.length===0)
+                name="dash-empty"
+            if (phase===2 && dash.visible && dash.results.length===1 && fixture)
+                name="dash-search"
+            if (phase===3 && !dash.visible && running && running.active)
+                name="dash-launched"
+            if (phase===4 && !dash.visible && !running)
+                name="dash-closed"
+            if (!name) return
+            pending=true
+            var step=phase
+            var identity=fixture ? fixture.identity : ""
+            console.info("UNITY_DASH_OBSERVATION",name,dash.appCount,dash.results.length)
+            var callback=function(result) {
+                var path=decodeURIComponent(Qt.resolvedUrl(name+".png").toString().replace(/^file:\/\//,""))
+                var ok=result.saveToFile(path)
+                console.info("UNITY_DASH_STATE",name,ok)
+                if (ok) {
+                    phase++
+                    if(step===0) dash.query="unityplasma_no_such_app_719b"
+                    if(step===1) dash.query="UnityPlasma Dash Fixture"
+                    if(step===2) {
+                        var current=dash.results.find(e=>e.identity===identity && e.name==="UnityPlasma Dash Fixture")
+                        if(current) console.info("UNITY_DASH_DISPATCH",dash.activate(identity))
+                    }
+                }
+                pending=false
+            }
+            var started=step<3 ? dash.capture(callback) : surface.grabToImage(callback)
+            if (!started) pending=false
+        }
+    }

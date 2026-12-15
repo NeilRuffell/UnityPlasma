@@ -3,7 +3,7 @@ set -euo pipefail
 : "${UNITY_EVIDENCE:?}" "${UNITY_STAGE:?}" "${UNITY_HOST_BUS+x}"
 [[ -n "${DBUS_SESSION_BUS_ADDRESS:-}" && "$DBUS_SESSION_BUS_ADDRESS" != "$UNITY_HOST_BUS" ]]
 export QT_QPA_PLATFORM=wayland
-if [[ -n "${UNITY_PIN_PROBE:-}" ]]; then
+if [[ -n "${UNITY_PIN_PROBE:-}" || -n "${UNITY_DASH_PROBE:-}" ]]; then
     # Desktop entry and executable wrapper exist only in the private XDG tree.
     # Explicit environment prevents the fixture from connecting to host Wayland
     # even if the launcher delegates execution to a service.
@@ -16,14 +16,16 @@ wrapper=data/"unity-pin-probe"
 env={k:os.environ[k] for k in ("WAYLAND_DISPLAY","XDG_RUNTIME_DIR","DBUS_SESSION_BUS_ADDRESS","XDG_CONFIG_HOME","XDG_DATA_HOME","XDG_CACHE_HOME","XDG_STATE_HOME")}
 if env["DBUS_SESSION_BUS_ADDRESS"]==os.environ["UNITY_HOST_BUS"]: raise SystemExit("Host bus")
 args=["env","QT_QPA_PLATFORM=wayland"]+[k+"="+v for k,v in env.items()]
-args += [os.environ["UNITY_PIN_PROBE"],"--pin"]
-log=pathlib.Path(os.environ["UNITY_EVIDENCE"])/"pin-probe.log"
+dash=bool(os.environ.get("UNITY_DASH_PROBE"))
+args += [os.environ["UNITY_DASH_PROBE" if dash else "UNITY_PIN_PROBE"],"--dash" if dash else "--pin"]
+log=pathlib.Path(os.environ["UNITY_EVIDENCE"])/("dash-probe.log" if dash else "pin-probe.log")
 wrapper.write_text("#!/bin/sh\nexec "+shlex.join(args)+" >> "+shlex.quote(str(log))+" 2>&1\n")
 wrapper.chmod(0o700)
 # Desktop Exec quoting differs from shell quoting; escape the absolute path.
 command='"'+str(wrapper).replace("\\","\\\\").replace('"','\\"').replace("%","%%")+'"'
 (apps/"org.unityplasma.windowprobe.desktop").write_text(
-    "[Desktop Entry]\nType=Application\nName=UnityPlasma Pin Fixture\nIcon=utilities-terminal\nStartupNotify=false\nExec="+command+"\n")
+    "[Desktop Entry]\nType=Application\nName="+("UnityPlasma Dash Fixture" if dash else "UnityPlasma Pin Fixture")+
+    "\nIcon=utilities-terminal\nCategories=Utility;\nStartupNotify=false\nExec="+command+"\n")
 PY
     kbuildsycoca6 --noincremental > "$UNITY_EVIDENCE/pin-sycoca.log" 2>&1
 fi
@@ -57,7 +59,7 @@ p.floating = false;
 if (p.type !== "org.unityplasma.panel") throw new Error("Unexpected panel type: " + p.type);
 print("UNITY_PANEL " + p.id + " " + p.type + " " + p.height + " " + p.location);
 ' > "$UNITY_EVIDENCE/layout.log" 2>&1
-if [[ -n "${UNITY_INDICATOR_PROBE:-}" ]]; then
+if [[ -n "${UNITY_INDICATOR_PROBE:-}" || -n "${UNITY_DASH_PROBE:-}" ]]; then
     gdbus call --session --dest org.kde.plasmashell --object-path /PlasmaShell --method org.kde.PlasmaShell.evaluateScript '
 var list=panels(); var p=null;
 for(var i=0;i<list.length;++i) if(list[i].type==="org.unityplasma.panel") p=list[i];
@@ -67,7 +69,7 @@ if(!tray) throw new Error("Stock system tray unavailable");
 print("UNITY_TRAY_ADDED "+tray.id);
 ' > "$UNITY_EVIDENCE/indicator-layout.log" 2>&1
 fi
-if [[ -n "${UNITY_MENU_PROBE:-}" ]]; then
+if [[ -n "${UNITY_MENU_PROBE:-}" || -n "${UNITY_DASH_PROBE:-}" ]]; then
     gdbus call --session --dest org.kde.plasmashell --object-path /PlasmaShell --method org.kde.PlasmaShell.evaluateScript '
 var panelsList = panels();
 var p = null;
@@ -277,6 +279,25 @@ if [[ -n "${UNITY_INDICATOR_PROBE:-}" ]]; then
     grep -q 'UNITY_TRAY_ATTACHED' "$UNITY_EVIDENCE/plasmashell.log" || indicator_failed=1
     python3 tools/check-clock.py "$UNITY_EVIDENCE" > "$UNITY_EVIDENCE/clock-check.log" 2>&1 || indicator_failed=1
     [[ "${indicator_failed:-0}" == 0 ]]
+fi
+if [[ -n "${UNITY_DASH_PROBE:-}" ]]; then
+    [[ -x "$UNITY_DASH_PROBE" && -n "${UNITY_LAUNCHER_STAGE:-}" ]]
+    failed=0
+    for ((i=0;i<32;i++)); do
+        [[ ! -s "$UNITY_LAUNCHER_STAGE/contents/ui/dash-closed.png" ]] || break
+        kill -0 "$shell_pid"
+        sleep 1
+    done
+    for state in dash-browse dash-empty dash-search dash-launched dash-closed; do
+        if [[ -s "$UNITY_LAUNCHER_STAGE/contents/ui/$state.png" ]]; then
+            cp "$UNITY_LAUNCHER_STAGE/contents/ui/$state.png" "$UNITY_EVIDENCE/$state.png"
+            grep -q "UNITY_DASH_STATE $state true" "$UNITY_EVIDENCE/plasmashell.log" || failed=1
+        else
+            failed=1
+        fi
+    done
+    [[ -f "$UNITY_EVIDENCE/dash-probe.log" ]] && grep -q 'dash fixture launched' "$UNITY_EVIDENCE/dash-probe.log" && grep -q 'fixture close event' "$UNITY_EVIDENCE/dash-probe.log" || failed=1
+    [[ "$failed" == 0 ]]
 fi
 # Save only the private test configuration, not the operator's host config.
 if [[ -f "$XDG_CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc" ]]; then

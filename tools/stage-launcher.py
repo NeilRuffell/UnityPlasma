@@ -25,7 +25,7 @@ with tempfile.TemporaryDirectory() as td:
     src = pathlib.Path(td) / "unity"
     subprocess.run(["dpkg-source", "-x", str(cache / next(iter(pins))), str(src)], check=True)
     wanted = set()
-    for pattern in ("launcher/**/*.cpp", "launcher/**/*.h", "unity-shared/*IconRenderer*", "unity-shared/UnitySettings.*", "resources/*launcher*", "resources/*round*", "tests/test_launcher*", "COPYING*", "debian/copyright", "unityshell.xml.in", "plugins/unityshell/*.xml.in"):
+    for pattern in ("launcher/**/*.cpp", "launcher/**/*.h", "unity-shared/*IconRenderer*", "unity-shared/UnitySettings.*", "resources/*launcher*", "resources/*round*", "dash/*.cpp", "dash/*.h", "resources/*dash*", "resources/*lens*", "tests/test_launcher*", "COPYING*", "debian/copyright", "unityshell.xml.in", "plugins/unityshell/*.xml.in"):
         wanted.update(p for p in src.glob(pattern) if p.is_file())
     for path in sorted(wanted):
         rel = path.relative_to(src)

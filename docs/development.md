@@ -21,3 +21,6 @@ See docs/group-results.md and docs/global-menu-baseline.md. Grouping, quicklist 
 
 ## Phase 6: indicators
 See docs/menu-export-checkpoint.md and docs/indicator-baseline.md. Top-level property-only menu rename remains failed; initial export, structural updates and teardown verified. Do not patch installed Qt or KWin. The next combined test keeps the strict menu gate and independently exercises the live clock and fixed native tray. No system session actions implemented yet.
+
+## Phase 7: Dash application surface
+See docs/indicator-results.md and docs/dash-baseline.md. Live clock and native tray lifecycle passed; original menu rename still fails despite correct exported label and working protocol action, so keep strict menu qualification separate. Begin Dash with native installed-app catalog, local name/description matching and native launch. Historical lenses, layout, animation, overlay behavior and file search remain pending. No HUD yet.
