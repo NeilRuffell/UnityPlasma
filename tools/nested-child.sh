@@ -15,6 +15,13 @@ for ((i=0;i<30;i++)); do
 done
 # Allow initial layout startup to finish before adding the test containment.
 sleep 4
+if [[ -n "${UNITY_LAUNCHER_STAGE:-}" ]]; then
+    # This is a fresh private configuration/session bus, never the host.
+    gdbus call --session --dest org.kde.plasmashell --object-path /PlasmaShell --method org.kde.PlasmaShell.evaluateScript '
+var old = panels();
+for (var i = 0; i < old.length; ++i) old[i].remove();
+' > "$UNITY_EVIDENCE/remove-default-panels.log" 2>&1
+fi
 gdbus call --session --dest org.kde.plasmashell --object-path /PlasmaShell --method org.kde.PlasmaShell.evaluateScript '
 if (knownPanelTypes.indexOf("org.unityplasma.panel") < 0) throw new Error("Unity panel missing: " + knownPanelTypes);
 var p = new Panel("org.unityplasma.panel");
@@ -26,6 +33,19 @@ p.floating = false;
 if (p.type !== "org.unityplasma.panel") throw new Error("Unexpected panel type: " + p.type);
 print("UNITY_PANEL " + p.id + " " + p.type + " " + p.height + " " + p.location);
 ' > "$UNITY_EVIDENCE/layout.log" 2>&1
+if [[ -n "${UNITY_LAUNCHER_STAGE:-}" ]]; then
+    gdbus call --session --dest org.kde.plasmashell --object-path /PlasmaShell --method org.kde.PlasmaShell.evaluateScript '
+if (knownPanelTypes.indexOf("org.unityplasma.launcher") < 0) throw new Error("Unity launcher missing");
+var p = new Panel("org.unityplasma.launcher");
+p.location = "left";
+p.height = 64;
+p.lengthMode = "fill";
+p.hiding = "none";
+p.floating = false;
+if (p.type !== "org.unityplasma.launcher") throw new Error("Unexpected launcher type: " + p.type);
+print("UNITY_LAUNCHER " + p.id + " " + p.type + " " + p.height + " " + p.location);
+' > "$UNITY_EVIDENCE/launcher-layout.log" 2>&1
+fi
 for ((i=0;i<20;i++)); do
     if [[ -s "$UNITY_STAGE/contents/ui/native-panel.png" ]]; then
         sleep 1
@@ -37,6 +57,19 @@ for ((i=0;i<20;i++)); do
 done
 [[ -s "$UNITY_EVIDENCE/native-panel.png" ]]
 grep -q 'UNITY_NATIVE_CAPTURE true' "$UNITY_EVIDENCE/plasmashell.log"
+if [[ -n "${UNITY_LAUNCHER_STAGE:-}" ]]; then
+    for ((i=0;i<20;i++)); do
+        if [[ -s "$UNITY_LAUNCHER_STAGE/contents/ui/native-launcher.png" ]]; then
+            sleep 1
+            cp "$UNITY_LAUNCHER_STAGE/contents/ui/native-launcher.png" "$UNITY_EVIDENCE/native-launcher.png"
+            break
+        fi
+        kill -0 "$shell_pid"
+        sleep 1
+    done
+    [[ -s "$UNITY_EVIDENCE/native-launcher.png" ]]
+    grep -q 'UNITY_LAUNCHER_CAPTURE true' "$UNITY_EVIDENCE/plasmashell.log"
+fi
 # Save only the private test configuration, not the operator's host config.
 if [[ -f "$XDG_CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc" ]]; then
     awk '

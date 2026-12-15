@@ -13,3 +13,8 @@ add_executable(panel-probe tests/panel-probe.cpp)
 target_link_libraries(panel-probe PRIVATE Qt6::Quick Qt6::Gui Qt6::Qml)
 add_dependencies(panel-probe stage-panel)
 target_compile_definitions(panel-probe PRIVATE PANEL_QML="${PANEL_PACKAGE}/contents/ui/PanelSurface.qml")
+
+set(LAUNCHER_PACKAGE "${CMAKE_CURRENT_BINARY_DIR}/launcher-package")
+add_executable(launcher-probe tests/launcher-probe.cpp)
+target_link_libraries(launcher-probe PRIVATE Qt6::Quick Qt6::Gui Qt6::Qml)
+target_compile_definitions(launcher-probe PRIVATE LAUNCHER_QML="${LAUNCHER_PACKAGE}/contents/ui/LauncherSurface.qml")

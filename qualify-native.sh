@@ -47,6 +47,30 @@ printf 'XDG_DESKTOP_DIR="%s"\n' "$sandbox/desktop" > "$XDG_CONFIG_HOME/user-dirs
 export UNITY_STAGE="$XDG_DATA_HOME/plasma/plasmoids/org.unityplasma.panel"
 mkdir -p "$(dirname "$UNITY_STAGE")"
 python3 tools/stage-panel.py "$UNITY_STAGE" > "$dir/stage-panel.log" 2>&1
+# Optionally stage a second dedicated containment from the same launcher fixture package.
+if [[ -n "${UNITY_LAUNCHER_PACKAGE:-}" ]]; then
+    export UNITY_LAUNCHER_STAGE="$XDG_DATA_HOME/plasma/plasmoids/org.unityplasma.launcher"
+    cp -a "$UNITY_LAUNCHER_PACKAGE" "$UNITY_LAUNCHER_STAGE"
+    python3 - "$UNITY_LAUNCHER_STAGE/contents/ui/main.qml" <<'PYLAUNCH'
+import pathlib,sys
+p=pathlib.Path(sys.argv[1])
+s=p.read_text().replace("LauncherSurface { anchors.fill: parent }", """LauncherSurface { id: surface; anchors.fill: parent }
+    Timer {
+        interval: 1500; running: true; repeat: true
+        onTriggered: {
+            if (surface.width < 60 || surface.width > 68 || surface.height < 400 || !surface.dashReady) return
+            surface.grabToImage(function(result) {
+                var path = decodeURIComponent(Qt.resolvedUrl("native-launcher.png").toString().replace(/^file:\\/\\//, ""))
+                var ok = result.saveToFile(path)
+                console.info("UNITY_LAUNCHER_CAPTURE", ok, surface.width, surface.height)
+                if (ok) running = false
+            })
+        }
+    }""")
+if "UNITY_LAUNCHER_CAPTURE" not in s: raise SystemExit("Launcher hook missing")
+p.write_text(s)
+PYLAUNCH
+fi
 # Add the capture hook only to the disposable staged copy. Shared paint source is unchanged.
 python3 - "$UNITY_STAGE/contents/ui/main.qml" <<'PY'
 import pathlib,sys
