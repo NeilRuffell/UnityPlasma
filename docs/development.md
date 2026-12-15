@@ -48,3 +48,5 @@ Second two-output run passed, see docs/output-results.md. Both outputs at 150% s
 Current milestone: ed99acd7 alternate shell gate passed. Experimental registration and physical qualification are next; see experimental-install.md.
 
 Operator correction: same-account direct login and live shell-only update required; dedicated-account registration retired. See same-account-session.md; next nested reload gate.
+
+Namespace attempt at 3bbd093 failed bytewise stock comparison; recover disposable configuration before further changes. See same-account-session.md.

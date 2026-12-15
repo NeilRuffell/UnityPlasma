@@ -68,7 +68,11 @@ cmp "$reload_dir/before-kwin-owner.txt" "$reload_dir/during-kwin-owner.txt"
 rm -f "$UNITY_STAGE/contents/ui/native-panel.png" "$UNITY_LAUNCHER_STAGE/contents/ui/native-launcher.png"
 if [[ "${UNITY_NAMESPACE_GATE:-}" == 1 ]]; then
     grep -q '^UNITY_CONFIG_NAMESPACE_INITIALIZED$' "$UNITY_EVIDENCE/plasmashell.log"
-    cmp "$XDG_CONFIG_HOME/plasmashellrc" "$UNITY_EVIDENCE/namespace/stock-before.ini"
+    cp "$XDG_CONFIG_HOME/plasmashellrc" "$UNITY_EVIDENCE/namespace/stock-first-exit.ini"
+    if [[ -f "$XDG_CONFIG_HOME/unityplasma-shellrc" ]]; then
+        cp "$XDG_CONFIG_HOME/unityplasma-shellrc" "$UNITY_EVIDENCE/namespace/unity-first-exit.ini"
+    fi
+    cmp "$UNITY_EVIDENCE/namespace/stock-first-exit.ini" "$UNITY_EVIDENCE/namespace/stock-before.ini"
     python3 - "$UNITY_LAUNCHER_STAGE/contents/ui/main.qml" <<'PY'
 import pathlib,sys
 p=pathlib.Path(sys.argv[1])

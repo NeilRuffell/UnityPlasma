@@ -33,3 +33,5 @@ Read [AGENTS.md](AGENTS.md), [handoff](docs/handoff.md), [current status](docs/s
 Dedicated-account registration is retired. The operator requires direct login as the existing user and in-session shell-only updates. See [same-account session](docs/same-account-session.md). Run `bash qualify-reload.sh` to test nested shell reload; no host installation.
 
 Nested reload passed at 11262ad. Next `bash qualify-config-namespace.sh` (no installation); see same-account-session.md.
+
+First namespace gate failed; diagnostic recovery (no new nested windows): `python3 tools/recover-config-namespace.py config-namespace-EkaTwJ4T`. See same-account-session.md.

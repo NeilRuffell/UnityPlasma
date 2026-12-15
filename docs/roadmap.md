@@ -12,4 +12,4 @@ The detailed gates below are retained; the operator-approved implementation orde
 
 ## Next concrete task
 
-Nested reload passed at 11262ad. Run `bash qualify-config-namespace.sh` for separate main config and native app launch environment. Preserve AirClassic and migrate existing retired experimental entry only after safe login selection and rollback. See [same-account requirements and evidence](same-account-session.md). Physical multi-monitor and native-styled indicators next; HUD last.
+Namespace gate failed at 3bbd093. Recover existing disposable config with `python3 tools/recover-config-namespace.py config-namespace-EkaTwJ4T` before further runtime changes. No new nested run needed. See [same-account evidence](same-account-session.md). Then qualify configuration isolation, service routing, physical login/live updates and multi-monitor, followed by native-styled indicators. HUD last.
