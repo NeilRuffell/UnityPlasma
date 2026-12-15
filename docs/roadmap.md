@@ -12,4 +12,4 @@ The detailed gates below are retained; the operator-approved implementation orde
 
 ## Next concrete task
 
-Full nested namespace and reload gate passed at f76bba3. Register same-account experimental session using `bash install-session.sh`, validate direct login via SDDM and run installed session-check.sh. No automatic conversion or logout. Next qualify live shell-only update with rollback and physical monitor changes, then indicator menus. See [same-account requirements](same-account-session.md). HUD last.
+First same-account physical login/layout audit passed at 4b0c1ff. Operator raised that Plasma panels/widgets were not intended. Align standalone Qt surface architecture before further containment-specific implementation; investigate LayerShellQt and native service integration. Preserve working baseline, no logout or live conversion. Live update and rollback must be qualified for selected architecture. See [physical results and architecture concern](physical-login-results.md). HUD last.

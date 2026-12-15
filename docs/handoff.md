@@ -44,3 +44,5 @@ Recovered config diagnostic: stock floating=0 additions match native KDE migrati
 Recovered 23a3qiq_ diagnostics: both configs byte-identical after crash; fault in Mesa Gallium worker thread during termination. Root cause unknown. Next bash qualify-config-namespace.sh with graphics diagnostics, normal render loop; optional --basic-render-loop for comparison only. No installer yet.
 
 Full namespace/reload gate passed at f76bba3 with default GPU/threaded rendering; earlier crash not reproduced. Same-account experimental registration candidate: bash install-session.sh, native login using existing account, run installed session-check.sh. Live update transaction next, not yet implemented. See same-account-session.md. Preserve AirClassic and stock settings.
+
+First physical login/layout and stock config hash check pass at 4b0c1ff; operator questions dependence on Plasma panels/widgets. Read physical-login-results.md before changing runtime. Current alternative plasmashell is not standalone. Preserve checkpoint; investigate independent Qt surfaces/native KDE services and clarify plasmashell boundary. No live restart or logout; live updates still pending.

@@ -13,3 +13,5 @@ Recreate the Unity shell, not Ubuntu's distribution-specific appearance profile.
 Follow docs/session-scope.md and docs/same-account-session.md. Direct selectable Wayland login as existing user, no separate account or stock-session conversion. Routine updates restart only the verified Unity shell, not KWin or apps. Do not modify AirClassic's service override or stock layout; qualify same-account config isolation and rollback. Nested power actions remain intercepted. Operator explicitly runs registration only after qualification.
 
 Latest milestone: full nested namespace gate passed at f76bba3. Same-account experimental registration candidate authorized; operator runs installer explicitly, no current-session conversion. Physical login check before enabling live update transaction.
+
+Operator raised no Plasma panels/widgets after successful physical login. Do not assume the fixed-containment preference above is final; see docs/physical-login-results.md. Align standalone surface architecture and plasmashell boundary before further containment-specific work. Preserve installed checkpoint, no forced logout or live conversion.

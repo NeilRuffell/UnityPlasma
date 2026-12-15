@@ -47,3 +47,5 @@ Unity source package 7.4.5+16.04.20190312-0ubuntu1, https://archive.ubuntu.com/u
 [Recovered second-shutdown configuration and Mesa stack](same-account-session.md).
 
 [Full namespace gate and same-account login candidate](same-account-session.md).
+
+[First same-account physical login evidence and architecture concern](physical-login-results.md).

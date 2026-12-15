@@ -8,9 +8,9 @@ Environment observed: Kubuntu 26.10, Plasma/KWin 6.7.5, Qt 6.11.2 in earlier evi
 
 | Component | Evidence-backed status | Remaining limitation |
 |---|---|---|
-| Native fixed containments | Nested pass | Production layout and install |
+| Native fixed containments | Physical shell layout audit passed at 4b0c1ff | Operator questions Plasma panel/widget dependency; standalone target not implemented |
 | Panel background | Five software scales max RGB error 1 vs independent GTK source-derived strip; native capture also compared | Original VM and full historical comparison; effective window DPR vs screen DPR |
-| Typography | Fractional-x development candidate improves four states | Native font inheritance and installed defaults passed at fb5ee6d; historical font resolution failed; VM matching remains |
+| Typography | Fractional-x development candidate improves four states | Native font inheritance and installed defaults at fb5ee6d not independently reverified; historical font resolution failed; VM matching remains |
 | Launcher artwork | Five static scales and native geometry pass | Original composite comparison, wallpaper-derived background, live tint; native icon theme retained |
 | Active window and controls | Native state/action-path pass | Physical clicks, exact title/menu selection and decorations |
 | Launcher tasks and pins | Native minimize/reactivate/close and stopped pin fixture launch pass | Real app diversity, pin management, sorting, overflow, Trash |
@@ -23,7 +23,7 @@ Environment observed: Kubuntu 26.10, Plasma/KWin 6.7.5, Qt 6.11.2 in earlier evi
 | Interactive preview | Startup capture and geometry pass | Physical interaction acceptance; matched original VM images |
 | Historical appearance inventory | Ten packages authenticated; original wallpaper candidate rendered and compared | Original VM matching; optional pinned-font resolution failed; no icon theme integration |
 | Performance | Not measured | Matched stock Plasma comparison |
-| Production session | Same-account login candidate | Full nested namespace/reload and clean normal-renderer shutdown passed at f76bba3; real login, coexistence, physical outputs and live-update rollback pending |
+| Production session | Experimental same-account login and physical layout audit passed at 4b0c1ff | Standalone architecture alignment, physical compositor geometry/input, logout cleanup and live update rollback pending |
 | HUD | Not started | Last phase |
 
 ## Architecture and important decisions
@@ -37,3 +37,5 @@ Qt menu export GetLayout contains ProbeView after rename, but no corresponding t
 Wayland client mapToGlobal reports launcher y=0 while actual KWin dock y=24. Qt QScreen DPR can report 2 while compositor scale and QWindow DPR are 1.5. Use read-only nested KWin geometry and independent window DPR for placement/scale checks, not these client values as interchangeable measures. Panel strip selection currently uses Screen.devicePixelRatio: verify effective render scale before historical comparisons.
 
 All previous passes are scoped to their revision, fixture and test setup. There has not been a comprehensive regression after every later change. No claimed percentage of visual fidelity or lower RAM/CPU/GPU usage.
+
+[First same-account physical login and architecture concern](physical-login-results.md).
