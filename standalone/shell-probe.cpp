@@ -473,7 +473,9 @@ int main(int argc, char **argv)
                                 oldNestedPath={top,more->data().toInt(),deep->data().toInt(),leaf->data().toInt()};
                                 proofSaved.insert("wrongParentRejected",!menus->clickPath(oldMenuKey,oldMenuGeneration,{top,leaf->data().toInt()}));
                                 proofSaved.insert("deep",proof);
-                                if (!input.key(KEY_DOWN)) {app.exit(14);return;}
+                                // A menu with one entry may already have selected it.
+                                // Still exercise native keyboard selection before Return.
+                                if (third->activeAction()!=leaf && !input.key(KEY_DOWN)) {app.exit(14);return;}
                                 menuStep=4;return;
                             }
                             if (third->activeAction()!=leaf) return;
@@ -515,8 +517,21 @@ int main(int argc, char **argv)
                         }
                         if (menuStep==5) {
                             if (!readyMenu(root)) return;
-                            const auto screen=target->screen()->geometry();
-                            if (!input.click(QPoint(screen.x()+screen.width()-20,screen.y()+screen.height()-20))) {app.exit(14);return;}
+                            // Click inside the known disposable application, not the
+                            // desktop: retain its active menu exporter for reopen.
+                            QPoint outside;
+                            bool found=false;
+                            for (const auto &v:backend->entries()) {
+                                const auto row=v.toMap();
+                                if (row.value("pid").toUInt()!=fixturePid || row.value("key").toInt()!=native->key()) continue;
+                                const auto g=row.value("geometry").toRect();
+                                if (g.width()<80 || g.height()<80) continue;
+                                outside=QPoint(g.right()-30,g.bottom()-30);
+                                found=target->screen()->geometry().contains(outside) &&
+                                    !QRect(root->mapToGlobal(QPoint()),root->size()).contains(outside);
+                                if (found) break;
+                            }
+                            if (!found || !input.click(outside)) {app.exit(14);return;}
                             menuStep=6;return;
                         }
                         if (menuStep==6) {

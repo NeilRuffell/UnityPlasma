@@ -54,7 +54,8 @@ bool NativeMenu::openAt(int key,int menuId,int x)
     bindMenu(menu,path);
     syncMenu(menu,row.value("children").toList(),path);
     menu->popup(m_panel->mapToGlobal(QPoint(x,m_panel->height())));
-    qInfo()<<"UNITYQT_NATIVE_MENU_STYLE"<<menu->style()->objectName()<<menu->metaObject()->className();
+    qInfo()<<"UNITYQT_NATIVE_MENU_STYLE"<<menu->style()->objectName()<<menu->metaObject()->className()
+           <<"platform"<<QGuiApplication::platformName()<<"screen"<<m_panel->screen()->name();
     return menu->isVisible();
 }
 void NativeMenu::bindMenu(QMenu *menu,const QList<int> &path)

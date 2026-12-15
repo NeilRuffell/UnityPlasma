@@ -52,3 +52,5 @@
 [Full-height menu interaction pass and cascading submenu candidate](standalone-architecture.md).
 
 [Cascade gate blocked by nested output drift, diagnostic retry](standalone-architecture.md).
+
+[Operator-directed native controls correction](standalone-architecture.md).
