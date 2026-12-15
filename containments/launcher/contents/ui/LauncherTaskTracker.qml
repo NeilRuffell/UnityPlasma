@@ -6,6 +6,7 @@ Item {
     visible: false
     width: 0
     height: 0
+    property rect outputGeometry: Qt.rect(0,0,0,0)
     property var entries: []
     property int nextKey: 0
     property var pinDesktopIds: ({
@@ -40,7 +41,8 @@ Item {
         id: tasks
         launcherList: root.launcherUrls
         groupMode: TaskManager.TasksModel.GroupDisabled
-        filterByScreen: false
+        filterByScreen: true
+        screenGeometry: root.outputGeometry
         filterByVirtualDesktop: false
         filterByActivity: false
     }

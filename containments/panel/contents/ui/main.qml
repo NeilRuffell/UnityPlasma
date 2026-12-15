@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 
@@ -62,7 +63,11 @@ ContainmentItem {
         onTriggered: { panel.attachMenu(); panel.attachTray() }
     }
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
-    ActiveWindowTracker { id: windowTracker }
+    ActiveWindowTracker {
+        id: windowTracker
+        outputGeometry: Qt.rect(surface.Screen.virtualX,surface.Screen.virtualY,
+                                surface.Screen.width,surface.Screen.height)
+    }
     PanelSurface {
         id: surface
         anchors.fill: parent
@@ -85,4 +90,5 @@ ContainmentItem {
     // Menu qualification hook
     // Indicator qualification hook
     // Session qualification hook
+    // Output qualification hook
 }

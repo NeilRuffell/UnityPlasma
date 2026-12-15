@@ -7,6 +7,7 @@ Item {
     visible: false
     width: 0
     height: 0
+    property rect outputGeometry: Qt.rect(0,0,0,0)
     property string activeTitle: "Ubuntu Desktop"
     property bool hasActiveWindow: false
     property bool activeMaximized: false
@@ -44,7 +45,8 @@ Item {
     TaskManager.TasksModel {
         id: tasks
         groupMode: TaskManager.TasksModel.GroupDisabled
-        filterByScreen: false
+        filterByScreen: true
+        screenGeometry: tracker.outputGeometry
         filterByVirtualDesktop: false
         filterByActivity: false
     }

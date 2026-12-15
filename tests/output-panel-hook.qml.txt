@@ -1,0 +1,33 @@
+    Timer {
+        interval: 500
+        repeat: true
+        running: true
+        property var captures: ({})
+        property bool pending: false
+        onTriggered: {
+            if (pending || surface.width<24 || surface.height<24 || surface.Screen.width<100) return
+            var matched=windowTracker.activeTitle==="UnityPlasma Output Fixture"
+            var present=windowTracker.taskByCaption("UnityPlasma Output Fixture")!==null
+            var caption=windowTracker.activeTitle
+            var sx=surface.Screen.virtualX, sy=surface.Screen.virtualY
+            var pos=surface.mapToGlobal(0,0)
+            var state=present ? (matched ? "active" : "present") : "idle"
+            var key="panel-"+sx+"-"+sy+"-"+state
+            if (captures[key]) return
+            var data={kind:"panel",screen:surface.Screen.name,sx:sx,sy:sy,
+                sw:surface.Screen.width,sh:surface.Screen.height,dpr:surface.Screen.devicePixelRatio,
+                x:pos.x,y:pos.y,w:surface.width,h:surface.height,
+                present:present,active:matched,caption:caption,file:"output-"+key+".png"}
+            pending=true
+            var started=surface.grabToImage(function(result) {
+                var path=decodeURIComponent(Qt.resolvedUrl(data.file).toString().replace(/^file:\/\//,""))
+                var ok=result.saveToFile(path)
+                if(ok) {
+                    captures[key]=true
+                    console.info("UNITY_OUTPUT_FRAME",JSON.stringify(data))
+                }
+                pending=false
+            })
+            if(!started) pending=false
+        }
+    }

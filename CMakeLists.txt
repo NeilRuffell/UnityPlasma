@@ -30,3 +30,6 @@ target_link_libraries(menu-probe PRIVATE Qt6::Widgets Qt6::DBus)
 
 add_executable(dash-image-check tests/dash-image-check.cpp)
 target_link_libraries(dash-image-check PRIVATE Qt6::Gui)
+
+add_executable(output-probe tests/output-probe.cpp)
+target_link_libraries(output-probe PRIVATE Qt6::Gui)

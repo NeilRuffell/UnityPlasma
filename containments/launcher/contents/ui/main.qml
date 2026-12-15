@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 
@@ -7,6 +8,8 @@ ContainmentItem {
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
     LauncherTaskTracker {
         id: tracker
+        outputGeometry: Qt.rect(surface.Screen.virtualX,surface.Screen.virtualY,
+                                surface.Screen.width,surface.Screen.height)
         // Pin configuration qualification hook
     }
     LauncherSurface {
@@ -34,4 +37,5 @@ ContainmentItem {
     // Pin qualification hook
     // Group qualification hook
     // Dash qualification hook
+    // Output qualification hook
 }

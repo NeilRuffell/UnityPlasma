@@ -29,3 +29,6 @@ Dash first functional pass recorded in docs/dash-results.md. A query-dependent c
 
 ## Phase 8: session controls
 Dash geometry and background-inclusive image gates passed; see docs/dash-geometry-results.md. Add capability-gated session menu using KDE SessionManagement. All nested qualifications replace the actual native action dispatcher in the disposable staged package; never exercise real power/session actions in nested KWin. See docs/session-controls.md. Next: combined desktop geometry and multi-output qualification, then historical visual refinement and HUD last.
+
+## Phase 9: two-output qualification
+See docs/session-results.md and docs/output-baseline.md. Session menu routing qualified with safe interception. Test two nested KWin outputs using exact 6.7.5 output-count option, one custom panel/launcher pair per screen and native task model screen filtering. Independent QScreen geometry and PNG gates. Mixed-DPI and physical outputs remain distinct gates.

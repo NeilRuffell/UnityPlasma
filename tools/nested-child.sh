@@ -48,6 +48,25 @@ var old = panels();
 for (var i = 0; i < old.length; ++i) old[i].remove();
 ' > "$UNITY_EVIDENCE/remove-default-panels.log" 2>&1
 fi
+if [[ -n "${UNITY_OUTPUT_PROBE:-}" ]]; then
+    # Only the private bus and fresh XDG configuration reach this branch.
+    [[ -x "$UNITY_OUTPUT_PROBE" && -n "${UNITY_LAUNCHER_STAGE:-}" ]]
+    gdbus call --session --dest org.kde.plasmashell --object-path /PlasmaShell --method org.kde.PlasmaShell.evaluateScript '
+if (screenCount !== 2) throw new Error("Expected two screens, got "+screenCount);
+for (var i=0;i<screenCount;++i) {
+    var p=new Panel("org.unityplasma.panel");
+    p.screen=i; p.location="top"; p.height=24; p.lengthMode="fill"; p.hiding="none"; p.floating=false;
+    var menu=p.addWidget("org.kde.plasma.appmenu");
+    if (!menu) throw new Error("Missing appmenu");
+    menu.currentConfigGroup=["General"]; menu.writeConfig("compactView",false); menu.reloadConfig();
+    // Only the first screen hosts the tray in this initial candidate.
+    if(i===0 && !p.addWidget("org.kde.plasma.systemtray")) throw new Error("Missing tray");
+    var l=new Panel("org.unityplasma.launcher");
+    l.screen=i; l.location="left"; l.height=64; l.lengthMode="fill"; l.hiding="none"; l.floating=false;
+    print("UNITY_OUTPUT_LAYOUT "+JSON.stringify({screen:i,panel:p.id,launcher:l.id,panelScreen:p.screen,launcherScreen:l.screen,geometry:screenGeometry(i)}));
+}
+' > "$UNITY_EVIDENCE/output-layout.log" 2>&1
+else
 gdbus call --session --dest org.kde.plasmashell --object-path /PlasmaShell --method org.kde.PlasmaShell.evaluateScript '
 if (knownPanelTypes.indexOf("org.unityplasma.panel") < 0) throw new Error("Unity panel missing: " + knownPanelTypes);
 var p = new Panel("org.unityplasma.panel");
@@ -97,6 +116,7 @@ if (p.type !== "org.unityplasma.launcher") throw new Error("Unexpected launcher 
 print("UNITY_LAUNCHER " + p.id + " " + p.type + " " + p.height + " " + p.location);
 ' > "$UNITY_EVIDENCE/launcher-layout.log" 2>&1
 fi
+fi # single-output layout
 for ((i=0;i<20;i++)); do
     if [[ -s "$UNITY_STAGE/contents/ui/native-panel.png" ]]; then
         sleep 1
@@ -318,6 +338,17 @@ if [[ -n "${UNITY_SESSION_PROBE:-}" ]]; then
     grep -q 'UNITY_SESSION_REJECTED true' "$UNITY_EVIDENCE/plasmashell.log" || failed=1
     grep -q 'UNITY_SESSION_ROUTE_PASS true' "$UNITY_EVIDENCE/plasmashell.log" || failed=1
     [[ "$failed" == 0 ]]
+fi
+if [[ -n "${UNITY_OUTPUT_PROBE:-}" ]]; then
+    "$UNITY_OUTPUT_PROBE" > "$UNITY_EVIDENCE/output-probe.log" 2>&1 &
+    fixture_pid=$!
+    trap 'kill "$fixture_pid" "$shell_pid" 2>/dev/null || true; wait "$fixture_pid" "$shell_pid" 2>/dev/null || true' EXIT
+    wait "$fixture_pid"
+    sleep 2
+    for p in "$UNITY_STAGE"/contents/ui/output-panel-*.png "$UNITY_LAUNCHER_STAGE"/contents/ui/output-launcher-*.png; do
+        [[ ! -f "$p" ]] || cp "$p" "$UNITY_EVIDENCE/"
+    done
+    python3 tools/check-outputs.py "$UNITY_EVIDENCE" > "$UNITY_EVIDENCE/output-check.log" 2>&1
 fi
 # Save only the private test configuration, not the operator's host config.
 if [[ -f "$XDG_CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc" ]]; then

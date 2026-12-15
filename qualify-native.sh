@@ -69,6 +69,9 @@ s=p.read_text().replace("    // Launcher qualification hook", """    Timer {
     }""")
 if "UNITY_LAUNCHER_CAPTURE" not in s: raise SystemExit("Launcher hook missing")
 import os
+if os.environ.get("UNITY_OUTPUT_PROBE"):
+    s=s.replace("    // Output qualification hook",pathlib.Path("tests/output-launcher-hook.qml.txt").read_text())
+    if "UNITY_OUTPUT_FRAME" not in s: raise SystemExit("Missing output launcher hook")
 if os.environ.get("UNITY_PIN_PROBE"):
     s=s.replace("// Pin configuration qualification hook",
         'pinDesktopIds: ({files:"org.unityplasma.windowprobe.desktop"})')
@@ -155,6 +158,9 @@ if os.environ.get("UNITY_WINDOW_PROBE"):
         }
     }""")
     if "UNITY_WINDOW_STATE" not in s: raise SystemExit("Missing window capture hook")
+if os.environ.get("UNITY_OUTPUT_PROBE"):
+    s=s.replace("    // Output qualification hook",pathlib.Path("tests/output-panel-hook.qml.txt").read_text())
+    if "UNITY_OUTPUT_FRAME" not in s: raise SystemExit("Missing output panel hook")
 if os.environ.get("UNITY_SESSION_PROBE"):
     s=s.replace("    // Session qualification hook",pathlib.Path("tests/session-hook.qml.txt").read_text())
     if "UNITY_SESSION_STATE" not in s: raise SystemExit("Missing session hook")
