@@ -178,6 +178,7 @@ int main(int argc, char **argv)
             popup->setScreen(screen);
             popup->setFlags(Qt::FramelessWindowHint);
             popup->setTitle("UnityQt menu dropdown "+screen->name());
+            popup->setColor(Qt::transparent);
             popup->setResizeMode(QQuickView::SizeRootObjectToView);
             auto *layer=L::get(popup.get());
             layer->setScreen(screen);
@@ -262,6 +263,9 @@ int main(int argc, char **argv)
     bool popupRequested=false;
     const bool menuInteractionGate=qEnvironmentVariable("UNITYQT_MENU_INTERACTION_GATE")=="1";
     int interactionStep=0;
+    const bool cascadeGate=qEnvironmentVariable("UNITYQT_MENU_CASCADE_GATE")=="1";
+    int cascadeStep=0,cascadeKey=-1,cascadeMenu=-1,cascadeSub=-1,cascadeLeaf=-1;
+    QJsonObject cascadeProof;
     QJsonObject interactionBefore,interactionAfter;
     bool toggleRequested=false,toggleDismissed=false,toggleReopened=false;
     bool traySeen=false,trayRemoved=false;
@@ -409,6 +413,66 @@ int main(int argc, char **argv)
                     record.insert("popup",proof);
                     record.insert("dispatched",clicked);
                 } else if (phase=="A") record.insert("dispatched",menus->fixtureClick(fixturePid));
+                if (cascadeGate && phase=="Bsilent") {
+                    QQuickView *popup=nullptr;
+                    for (const auto &p:menuPopups)
+                        if (target && p->screen()==target->screen()) popup=p.get();
+                    if (!popup || !target) {app.exit(14);return;}
+                    auto select=[&](const char *method,const QString &label){
+                        QVariant accepted;
+                        return QMetaObject::invokeMethod(popup->rootObject(),method,Q_RETURN_ARG(QVariant,accepted),
+                            Q_ARG(QVariant,QVariant(label))) && accepted.toBool();
+                    };
+                    if (cascadeStep==0) {
+                        QVariant accepted;
+                        if (!QMetaObject::invokeMethod(target->rootObject(),"fixtureOpenNamedMenu",
+                            Q_RETURN_ARG(QVariant,accepted),Q_ARG(QVariant,QVariant(fixturePid)),
+                            Q_ARG(QVariant,QVariant(QStringLiteral("ProbeNavigate")))) ||
+                            !accepted.toBool()) {app.exit(14);return;}
+                        cascadeStep=1;return;
+                    }
+                    if (!popup->isVisible() || !popup->isExposed()) return;
+                    if (cascadeStep==1 || cascadeStep==3) {
+                        if (popup->width()!=240) return;
+                        if (!select("fixtureSelect",QStringLiteral("ProbeMore"))) {app.exit(14);return;}
+                        ++cascadeStep;return;
+                    }
+                    QVariant value;
+                    if (!QMetaObject::invokeMethod(popup->rootObject(),"submenuEvidence",
+                        Q_RETURN_ARG(QVariant,value))) {app.exit(14);return;}
+                    auto proof=QJsonDocument::fromJson(value.toString().toUtf8()).object();
+                    proof.insert("screen",popup->screen()->name());
+                    proof.insert("dpr",popup->devicePixelRatio());
+                    if (!proof.value("visible").toBool() || popup->width()!=480 ||
+                        popup->height()!=proof.value("height").toInt() ||
+                        proof.value("subWidth").toInt()!=240 ||
+                        proof.value("contentHeight").toInt()!=proof.value("viewportHeight").toInt()) return;
+                    if (cascadeStep==2) {
+                        if (!select("fixtureSelect",QStringLiteral("ProbeMore"))) {app.exit(14);return;}
+                        cascadeStep=3;return;
+                    }
+                    if (cascadeStep==4) {
+                        const auto rows=proof.value("rows").toArray();
+                        if (rows.size()!=2) return;
+                        cascadeKey=proof.value("key").toInt();
+                        cascadeMenu=proof.value("menu").toInt();
+                        cascadeSub=proof.value("sub").toInt();
+                        cascadeLeaf=rows.at(0).toObject().value("id").toInt();
+                        const int disabled=rows.at(1).toObject().value("id").toInt();
+                        if (rows.at(0).toObject().value("label").toString()!="ProbeNested" ||
+                            rows.at(1).toObject().value("label").toString()!="ProbeNestedDisabled") {app.exit(14);return;}
+                        auto img=popup->grabWindow();
+                        if (img.isNull() || !img.save(evidence.filePath("menu-cascade.png"))) {app.exit(14);return;}
+                        proof.insert("disabledRejected",!select("fixtureSelectSub",QStringLiteral("ProbeNestedDisabled"))
+                            && !menus->clickSubItem(cascadeKey,cascadeMenu,cascadeSub,disabled));
+                        proof.insert("wrongParentRejected",!menus->clickItem(cascadeKey,cascadeMenu,cascadeLeaf));
+                        proof.insert("reopened",true);
+                        proof.insert("dispatched",select("fixtureSelectSub",QStringLiteral("ProbeNested")));
+                        proof.insert("dismissed",!popup->isVisible());
+                        cascadeProof=proof;
+                        record.insert("cascade",cascadeProof);
+                    }
+                }
                 if (menuInteractionGate && phase=="C") {
                     QQuickView *popup=nullptr;
                     for (const auto &p:menuPopups)
@@ -480,6 +544,8 @@ int main(int argc, char **argv)
                     bool hidden=true;
                     for (const auto &p:menuPopups) if (p->isVisible()) hidden=false;
                     record.insert("popupsHidden",hidden);
+                    if (cascadeGate) record.insert("staleNestedRejected",cascadeKey>=0 &&
+                        !menus->clickSubItem(cascadeKey,cascadeMenu,cascadeSub,cascadeLeaf));
                 }
                 QSaveFile out(evidence.filePath("menu-"+phase+".json"));
                 if (!out.open(QIODevice::WriteOnly) || out.write(QJsonDocument(record).toJson())<0 || !out.commit()) {app.exit(14);return;}

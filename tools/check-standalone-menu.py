@@ -43,6 +43,25 @@ if os.environ.get("UNITYQT_MENU_SIGNAL_GATE")=="1":
     assert data[:8]==b"\x89PNG\r\n\x1a\n" and struct.unpack(">II",data[16:24])==(2049,36)
     assert "menu fixture same-title rename" in log
     print("PASS: native layout signal and compatibility refresh of same-window, same-title rename")
+    if os.environ.get("UNITYQT_MENU_CASCADE_GATE")=="1":
+        proof=r["cascade"]
+        assert all(proof[k] for k in ("visible","disabledRejected","wrongParentRejected","reopened","dispatched","dismissed")),proof
+        assert proof["screen"]==next(s["screen"] for s in r["panels"] if s["visible"]),proof
+        rows=proof["rows"]
+        assert [x["label"] for x in rows]==["ProbeNested","ProbeNestedDisabled"],rows
+        assert rows[0]["enabled"] and not rows[1]["enabled"],rows
+        assert proof["width"]==480 and proof["mainWidth"]==proof["subWidth"]==proof["subX"]==240,proof
+        assert proof["subHeight"]==sum(x["height"] for x in rows)+2,proof
+        assert proof["subHeight"]==proof["contentHeight"]+2==proof["viewportHeight"]+2,proof
+        assert proof["height"]>=proof["subY"]+proof["subHeight"] and proof["height"]>=proof["mainHeight"],proof
+        assert rows[0]["y"]==1 and rows[1]["y"]==1+rows[0]["height"],rows
+        data=(p/"after/menu-cascade.png").read_bytes()
+        assert data[:8]==b"\x89PNG\r\n\x1a\n"
+        assert struct.unpack(">II",data[16:24])==(round(proof["width"]*proof["dpr"]),round(proof["height"]*proof["dpr"])),proof
+        assert log.count("fixture nested aboutToShow")>=2 and log.count("fixture nested invoked")==1,log
+        assert "UNEXPECTED nested disabled callback" not in log,log
+        assert read("closed")["staleNestedRejected"] is True
+        print("PASS: two-column cascade, submenu reopen, native nested callback, disabled/wrong-parent/stale rejection")
 if os.environ.get("UNITYQT_MENU_POPUP_GATE")=="1":
     proof=read("A")["popup"]
     assert proof["disabledRejected"] and proof["dismissed"],proof

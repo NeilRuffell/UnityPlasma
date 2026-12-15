@@ -15,6 +15,7 @@ if [[ "${UNITYQT_TRAY_SIGNAL_GATE:-}" == 1 ]]; then prefix=standalone-tray-signa
 if [[ "${UNITYQT_MENU_SIGNAL_GATE:-}" == 1 ]]; then prefix=standalone-menu-signals; fi
 if [[ "${UNITYQT_MENU_POPUP_GATE:-}" == 1 ]]; then prefix=standalone-menu-popup; fi
 if [[ "${UNITYQT_MENU_INTERACTION_GATE:-}" == 1 ]]; then prefix=standalone-menu-interaction; fi
+if [[ "${UNITYQT_MENU_CASCADE_GATE:-}" == 1 ]]; then prefix=standalone-menu-cascade; fi
 dir="$(mktemp -d "$root/evidence/$prefix-XXXXXXXX")"
 stage="$(mktemp -d "$root/sandbox/standalone-XXXXXXXX")"
 archive="$HOME/unityplasma-${dir##*/}.zip"

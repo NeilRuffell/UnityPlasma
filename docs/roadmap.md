@@ -53,6 +53,6 @@ First standalone gate at 05ae444 compiled, ldd no Plasma libs, runtime readiness
 
 Standalone edge surfaces passed at 5e8c568; next bash qualify-standalone-reload.sh, actual maximized fixture persists across shell-free gap. No installed changes. See standalone-architecture.md.
 ## Next concrete task
-Standalone dropdown at 21f7c1b compiled and all automated checks returned zero, but independent capture review FAILED: popup 240x2 logical, 360x3 physical, rows total 64 logical px. Do not accept prior visual gate. Next `bash qualify-standalone-menu-interaction.sh` batches corrected geometry, scroll bounds, native checkable action and state refresh, label-toggle dismissal/reopen and exporter-close dismissal with prior regressions in one build/run. No installation.
+Standalone menu interaction passed at 6dceb83; full-height 360x99 popup, checked/unchecked 360x87 captures, callbacks and dismissal verified. Next `bash qualify-standalone-menu-cascade.sh`: first cascading submenu, reopen and nested native action, disabled/wrong-parent/stale rejection plus prior combined gates. No installation.
 
-Operator asks to batch compatible gates; combine related features into one evidence archive while retaining independent assertions. Then submenu/keyboard/pointer, indicator controls, native standalone session/login and reversible live update. HUD last.
+Batch compatible gates; next keyboard and outside-pointer dismissal, deeper submenus, remaining indicator controls, standalone service/login, reversible updates, physical and historical reference qualification. HUD last.

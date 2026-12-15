@@ -48,3 +48,5 @@
 [Hybrid global menu refresh pass and independent dropdown candidate](standalone-architecture.md).
 
 [Dropdown geometry failure and combined interaction candidate](standalone-architecture.md).
+
+[Full-height menu interaction pass and cascading submenu candidate](standalone-architecture.md).

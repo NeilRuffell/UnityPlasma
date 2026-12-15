@@ -204,6 +204,24 @@ QVariantMap MenuBackend::topMenu(int windowKey,int menuId) const
 bool MenuBackend::prepareMenu(int windowKey,int menuId)
 {
     if (topMenu(windowKey,menuId).isEmpty()) return false;
+    return prepareNode(menuId);
+}
+QVariantMap MenuBackend::subMenu(int windowKey,int menuId,int submenuId) const
+{
+    const auto top=topMenu(windowKey,menuId);
+    for (const auto &v:top.value("children").toList()) {
+        const auto row=v.toMap();
+        if (row.value("id").toInt()==submenuId && row.value("visible").toBool()
+            && row.value("enabled").toBool() && row.value("submenu").toBool()) return row;
+    }
+    return {};
+}
+bool MenuBackend::prepareSubmenu(int windowKey,int menuId,int submenuId)
+{
+    return !subMenu(windowKey,menuId,submenuId).isEmpty() && prepareNode(submenuId);
+}
+bool MenuBackend::prepareNode(int menuId)
+{
     auto msg=QDBusMessage::createMethodCall(m_service,m_path,menuInterface,"AboutToShow");
     msg<<menuId;
     const int generation=m_generation;
@@ -228,8 +246,15 @@ bool MenuBackend::sendEvent(int id,const QString &event)
 }
 bool MenuBackend::clickItem(int windowKey,int menuId,int itemId)
 {
-    const auto top=topMenu(windowKey,menuId);
-    for (const auto &v:top.value("children").toList()) {
+    return clickLeaf(topMenu(windowKey,menuId),windowKey,menuId,itemId);
+}
+bool MenuBackend::clickSubItem(int windowKey,int menuId,int submenuId,int itemId)
+{
+    return clickLeaf(subMenu(windowKey,menuId,submenuId),windowKey,submenuId,itemId);
+}
+bool MenuBackend::clickLeaf(const QVariantMap &parent,int windowKey,int menuId,int itemId)
+{
+    for (const auto &v:parent.value("children").toList()) {
         const auto row=v.toMap();
         if (row.value("id").toInt()!=itemId) continue;
         if (!row.value("visible").toBool() || !row.value("enabled").toBool()
@@ -244,13 +269,23 @@ void MenuBackend::closeMenu(int windowKey,int menuId)
 {
     if (!topMenu(windowKey,menuId).isEmpty()) sendEvent(menuId,QStringLiteral("closed"));
 }
+void MenuBackend::closeSubmenu(int windowKey,int menuId,int submenuId)
+{
+    if (!subMenu(windowKey,menuId,submenuId).isEmpty()) sendEvent(submenuId,QStringLiteral("closed"));
+}
 MenuPopupPositioner::MenuPopupPositioner(QQuickView *view):QObject(view),m_view(view) {}
 bool MenuPopupPositioner::showAt(int x,int height)
+{
+    return showColumnsAt(x,height,1);
+}
+bool MenuPopupPositioner::showColumnsAt(int x,int height,int columns)
 {
     const auto *screen=m_view->screen();
     if (!screen || height<3 || screen->geometry().height()<=24) return false;
     height=qMin(height,screen->geometry().height()-24);
-    const int width=qMin(240,screen->geometry().width());
+    if (columns<1 || columns>2) return false;
+    if (columns==2 && screen->geometry().width()<480) return false;
+    const int width=qMin(240*columns,screen->geometry().width());
     if (width<1) return false;
     auto *layer=LayerShellQt::Window::get(m_view);
     if (!layer) return false;

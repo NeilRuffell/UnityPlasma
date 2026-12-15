@@ -61,6 +61,14 @@ int main(int argc,char **argv) {
     }
     auto *edit=bar->addMenu("ProbeEdit");
     edit->addAction("ProbeCopy", [&]{qInfo()<<"probe copy invoked";});
+    const bool cascadeGate=qEnvironmentVariable("UNITYQT_MENU_CASCADE_GATE")=="1";
+    if (cascadeGate) {
+        auto *more=edit->addMenu("ProbeMore");
+        QObject::connect(more,&QMenu::aboutToShow,[]{qInfo()<<"fixture nested aboutToShow";});
+        more->addAction("ProbeNested",[]{qInfo()<<"fixture nested invoked";});
+        auto *disabled=more->addAction("ProbeNestedDisabled",[]{qInfo()<<"UNEXPECTED nested disabled callback";});
+        disabled->setEnabled(false);
+    }
     window.show();
     window.activateWindow();
     qInfo().noquote()<<"UNITY_MENU_BUS"<<QDBusConnection::sessionBus().baseService();
@@ -83,7 +91,7 @@ int main(int argc,char **argv) {
             qInfo()<<"menu fixture same-title rename"<<edit->title()<<window.windowTitle();
         });
     }
-    QTimer::singleShot(13000,&app,[&]{
+    QTimer::singleShot(cascadeGate ? 18000 : 13000,&app,[&]{
         // Separate structural change from property-only update.
         bar->removeAction(edit->menuAction());
         auto *tools=bar->addMenu("ProbeTools");
@@ -101,6 +109,6 @@ int main(int argc,char **argv) {
         for (auto *action : bar->actions()) labels.append(action->text());
         qInfo()<<"menu fixture rebuilt"<<labels;
     });
-    QTimer::singleShot(22000,&app,[&]{window.close();qInfo()<<"menu fixture closed";app.quit();});
+    QTimer::singleShot(cascadeGate ? 29000 : 22000,&app,[&]{window.close();qInfo()<<"menu fixture closed";app.quit();});
     return app.exec();
 }
