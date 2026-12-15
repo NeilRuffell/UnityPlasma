@@ -61,7 +61,7 @@ public:
     ~SessionMenu() override;
     Q_INVOKABLE bool openAt(int x);
     bool request(const QString &id);
-    QMenu *root() const {return m_menu.data();}
+    QMenu *root() const;
     QStringList dispatched() const {return m_dispatched;}
 private:
     QWindow *m_panel;

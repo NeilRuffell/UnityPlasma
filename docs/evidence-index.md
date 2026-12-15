@@ -62,3 +62,5 @@
 [KScreen mutation failure and private KWin output configuration seed](standalone-architecture.md).
 
 [Native application controls full pass and native tray controls candidate](standalone-architecture.md).
+
+[Native tray qualification and window-art staging defect; native session menu candidate](standalone-architecture.md).

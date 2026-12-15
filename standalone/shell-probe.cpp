@@ -760,6 +760,10 @@ int main(int argc, char **argv)
             if (!out.open(QIODevice::WriteOnly|QIODevice::NewOnly)) {app.exit(10);return;}
             out.write(QJsonDocument(result).toJson());
             out.close();
+            if (commandNumber==5) {
+                for (const auto &surface:surfaces)
+                    if (surface.kind=="panel") surface.view->rootObject()->setProperty("forceControls",false);
+            }
             return;
         }
         if (captured) return;

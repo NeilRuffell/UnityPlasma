@@ -222,6 +222,7 @@ SessionMenu::SessionMenu(QWindow *panel,const QStringList &available,bool qualif
     :QObject(panel),m_panel(panel),m_available(available),m_qualification(qualification)
 {}
 SessionMenu::~SessionMenu() {delete m_menu.data();}
+QMenu *SessionMenu::root() const {return m_menu.data();}
 bool SessionMenu::request(const QString &id)
 {
     if (!m_qualification || !m_available.contains(id) ||
