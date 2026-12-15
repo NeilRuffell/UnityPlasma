@@ -230,6 +230,8 @@ int main(int argc, char **argv)
     QSet<QString> capturedMenus;
     bool traySeen=false,trayRemoved=false;
     const bool trayActionGate=qEnvironmentVariable("UNITYQT_TRAY_ACTION_GATE")=="1";
+    const bool traySignalGate=qEnvironmentVariable("UNITYQT_TRAY_SIGNAL_GATE")=="1";
+    bool trayUpdated=false;
     QString fixtureTrayKey;
     QTimer timer;
     QObject::connect(&timer,&QTimer::timeout,&app,[&]{
@@ -243,6 +245,7 @@ int main(int argc, char **argv)
             const uint fixturePid=pidFile.readAll().trimmed().toUInt();
             QJsonArray panels;
             QQuickView *target=nullptr;
+            QString iconCenter;
             for (const auto &s:surfaces) {
                 if (s.kind!="panel") continue;
                 QVariant result;
@@ -254,16 +257,20 @@ int main(int argc, char **argv)
                     const auto r=v.toObject();
                     if (fixturePid>0 && r.value("pid").toInt()==int(fixturePid)
                         && r.value("ready").toBool() && r.value("pixmap").toBool()
-                        && row.value("primary").toBool()) target=s.view.get();
+                        && row.value("primary").toBool()) {
+                        target=s.view.get();
+                        iconCenter=r.value("iconCenter").toString();
+                    }
                 }
             }
             QString phase;
             if (!traySeen && target) phase="registered";
+            if (traySignalGate && traySeen && !trayUpdated && target && iconCenter=="#26a69a") phase="updated";
             if (traySeen && tray->registeredItems().isEmpty() && !target) phase="removed";
             if (!phase.isEmpty()) {
                 if (target) {
                     const auto img=target->grabWindow();
-                    if (img.isNull() || !img.save(evidence.filePath("tray-registered.png"))) {app.exit(15);return;}
+                    if (img.isNull() || !img.save(evidence.filePath("tray-"+phase+".png"))) {app.exit(15);return;}
                 }
                 QJsonObject record{{"panels",panels},{"registered",QJsonArray::fromStringList(tray->registeredItems())}};
                 if (trayActionGate && phase=="registered") {
@@ -282,6 +289,7 @@ int main(int argc, char **argv)
                 QSaveFile out(evidence.filePath("tray-"+phase+".json"));
                 if (!out.open(QIODevice::WriteOnly) || out.write(QJsonDocument(record).toJson())<0 || !out.commit()) {app.exit(15);return;}
                 if (phase=="registered") traySeen=true;
+                else if (phase=="updated") trayUpdated=true;
                 else trayRemoved=true;
             }
         }

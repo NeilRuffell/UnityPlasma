@@ -53,6 +53,6 @@ First standalone gate at 05ae444 compiled, ldd no Plasma libs, runtime readiness
 
 Standalone edge surfaces passed at 5e8c568; next bash qualify-standalone-reload.sh, actual maximized fixture persists across shell-free gap. No installed changes. See standalone-architecture.md.
 ## Next concrete task
-Standalone tray gate passed at 0d0c3a5. Next `bash qualify-standalone-tray-actions.sh`: primary action from the rendered tray delegate, native application callback and stale-item rejection. No installation; physical pointer input, context menus, scroll and production service lifecycle remain pending.
+Standalone tray activation passed at 4604ba4. Next `bash qualify-standalone-tray-signals.sh`: replace fixed-interval tray refresh with authenticated item signals, and require a real changed icon and retained registration, activation and removal. No installation or physical pointer qualification.
 
-Then interactive global-menu dropdowns and indicators, native standalone service/login integration and reversible shell-only live updates. HUD last.
+Then interactive global menu and indicator controls, standalone native service/login integration and reversible live updates. HUD last.

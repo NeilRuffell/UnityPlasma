@@ -67,7 +67,8 @@ PanelSurface {
             const item=trayIcons.itemAt(i)
             if (item) rows.push({key:item.modelData.key,pid:item.modelData.pid,
                 status:item.modelData.status,ready:item.iconReady,
-                pixmap:!!item.modelData.source,w:item.modelData.iconWidth,h:item.modelData.iconHeight})
+                pixmap:!!item.modelData.source,w:item.modelData.iconWidth,h:item.modelData.iconHeight,
+                iconCenter:item.modelData.iconCenter,iconToken:Qt.md5(item.modelData.source || "")})
         }
         return JSON.stringify({primary:unityTrayPrimary,visible:surface.trayAttached,rows:rows})
     }

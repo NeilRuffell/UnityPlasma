@@ -10,6 +10,7 @@
 #include <QtEndian>
 #include <QDebug>
 #include <QRegularExpression>
+#include <QTimer>
 
 namespace {
 const QString watcherName=QStringLiteral("org.kde.StatusNotifierWatcher");
@@ -58,11 +59,10 @@ TrayBackend::TrayBackend(QObject *parent):QObject(parent)
             if (m_items.value(key).owner==name) remove(key);
         m_watcher.removeWatchedService(name);
     });
-    connect(&m_timer,&QTimer::timeout,this,&TrayBackend::refresh);
 }
 TrayBackend::~TrayBackend()
 {
-    m_timer.stop();
+    for (const auto &item:m_items) unsubscribe(item);
     if (m_owned) {
         auto bus=QDBusConnection::sessionBus();
         bus.unregisterService(watcherName);
@@ -86,8 +86,7 @@ bool TrayBackend::start()
     }
     m_owned=true;
     emit StatusNotifierHostRegistered();
-    // Qualification-only refresh while items exist; production signals pending.
-    m_timer.start(500);
+    qInfo()<<"UNITYQT_TRAY_SIGNAL_MODE";
     qInfo()<<"UNITYQT_TRAY_WATCHER_OWNED"<<bus.baseService();
     return true;
 }
@@ -155,6 +154,13 @@ void TrayBackend::RegisterStatusNotifierItem(const QString &serviceOrPath)
     if (m_items.contains(key)) return;
     Item r;
     r.service=service;r.path=path;r.owner=owner.value();r.pid=pid.value();r.generation=++m_generation;
+    // One registration per unique endpoint prevents duplicate signal hooks.
+    for (const auto &item:m_items)
+        if (item.owner==r.owner && item.path==r.path) return;
+    if (!subscribe(r)) {
+        qWarning()<<"UNITYQT_TRAY_SUBSCRIBE_FAILED"<<key;
+        return;
+    }
     m_items.insert(key,r);
     m_watcher.addWatchedService(r.owner);
     fetch(key);
@@ -165,6 +171,7 @@ void TrayBackend::remove(const QString &key)
     if (it==m_items.end()) return;
     const bool registered=it->registered;
     const QString owner=it->owner;
+    unsubscribe(*it);
     m_items.erase(it);
     bool stillUsed=false;
     for (const auto &r:m_items) if (r.owner==owner) stillUsed=true;
@@ -196,9 +203,65 @@ bool TrayBackend::activate(const QString &key,int x,int y)
     });
     return true;
 }
-void TrayBackend::refresh()
+bool TrayBackend::subscribe(const Item &item)
 {
-    for (const auto &key:m_items.keys()) fetch(key);
+    auto bus=QDBusConnection::sessionBus();
+    // Native KDE v6.29 signals plus the standard NewTitle signal. Match
+    // the authenticated unique owner and exact object path.
+    for (const auto &name:QStringList{"NewIcon","NewTitle","NewToolTip","NewMenu",
+                                    "NewOverlayIcon","NewAttentionIcon"}) {
+        if (!bus.connect(item.owner,item.path,itemInterface,name,
+                         this,SLOT(itemChanged(QDBusMessage)))) {
+            unsubscribe(item);
+            return false;
+        }
+    }
+    if (!bus.connect(item.owner,item.path,itemInterface,"NewStatus",
+                     this,SLOT(itemStatusChanged(QString,QDBusMessage)))) {
+        unsubscribe(item);
+        return false;
+    }
+    return true;
+}
+void TrayBackend::unsubscribe(const Item &item)
+{
+    auto bus=QDBusConnection::sessionBus();
+    for (const auto &name:QStringList{"NewIcon","NewTitle","NewToolTip","NewMenu",
+                                    "NewOverlayIcon","NewAttentionIcon"})
+        bus.disconnect(item.owner,item.path,itemInterface,name,
+                       this,SLOT(itemChanged(QDBusMessage)));
+    bus.disconnect(item.owner,item.path,itemInterface,"NewStatus",
+                   this,SLOT(itemStatusChanged(QString,QDBusMessage)));
+}
+void TrayBackend::itemChanged(const QDBusMessage &message)
+{
+    for (auto it=m_items.begin();it!=m_items.end();++it) {
+        if (it->owner!=message.service() || it->path!=message.path()) continue;
+        qInfo()<<"UNITYQT_TRAY_SIGNAL"<<message.member()<<it.key();
+        it->dirty=true;
+        schedule(it.key());
+        return;
+    }
+}
+void TrayBackend::itemStatusChanged(const QString &status,const QDBusMessage &message)
+{
+    Q_UNUSED(status)
+    itemChanged(message);
+}
+void TrayBackend::schedule(const QString &key)
+{
+    auto it=m_items.find(key);
+    if (it==m_items.end() || it->pending || it->scheduled || !it->dirty) return;
+    it->scheduled=true;
+    const int generation=it->generation;
+    // Coalesce bursts; if a signal arrives during GetAll, a trailing
+    // refresh is scheduled when the request finishes.
+    QTimer::singleShot(50,this,[this,key,generation]{
+        auto it=m_items.find(key);
+        if (it==m_items.end() || it->generation!=generation) return;
+        it->scheduled=false;
+        if (it->dirty) fetch(key);
+    });
 }
 void TrayBackend::fetch(const QString &key)
 {
@@ -209,12 +272,15 @@ void TrayBackend::fetch(const QString &key)
     msg<<itemInterface;
     const int generation=it->generation;
     it->pending=true;
+    it->dirty=false;
+    qInfo()<<"UNITYQT_TRAY_FETCH"<<key;
     auto *watcher=new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(msg,1500),this);
     connect(watcher,&QDBusPendingCallWatcher::finished,this,[this,key,generation](QDBusPendingCallWatcher *w){
         const auto reply=w->reply();w->deleteLater();
         auto it=m_items.find(key);
         if (it==m_items.end() || it->generation!=generation) return;
         it->pending=false;
+        if (it->dirty) schedule(key);
         if (reply.type()!=QDBusMessage::ReplyMessage || reply.arguments().size()!=1) {
             qWarning()<<"UNITYQT_TRAY_PROPERTIES_FAILED"<<key<<reply.errorMessage();
             if (!it->registered) remove(key);
@@ -237,7 +303,8 @@ void TrayBackend::fetch(const QString &key)
             {"status",status},{"iconName",props.value("IconName").toString()},
             {"menuOnly",props.value("ItemIsMenu",false).toBool()},
             {"source",png.isEmpty()?QString():QStringLiteral("data:image/png;base64,")+QString::fromLatin1(png.toBase64())},
-            {"iconWidth",image.width()},{"iconHeight",image.height()}};
+            {"iconWidth",image.width()},{"iconHeight",image.height()},
+            {"iconCenter",image.isNull()?QString():image.pixelColor(image.width()/2,image.height()/2).name()}};
         const bool initial=!it->registered;
         const bool different=model!=it->model;
         it->registered=true;it->model=model;

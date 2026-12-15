@@ -3,7 +3,7 @@
 #include <QDBusContext>
 #include <QHash>
 #include <QVariantList>
-#include <QTimer>
+#include <QDBusMessage>
 #include <QDBusServiceWatcher>
 
 // Standalone watcher and host in the same process. No Plasma tray applet.
@@ -31,20 +31,24 @@ signals:
     Q_SCRIPTABLE void StatusNotifierHostRegistered();
     Q_SCRIPTABLE void StatusNotifierHostUnregistered();
     void itemsChanged();
+private slots:
+    void itemChanged(const QDBusMessage &message);
+    void itemStatusChanged(const QString &status,const QDBusMessage &message);
 private:
     struct Item {
         QString service,path,owner;
         uint pid=0;
         int generation=0;
-        bool pending=false,registered=false;
+        bool pending=false,registered=false,dirty=false,scheduled=false;
         QVariantMap model;
     };
-    void refresh();
+    bool subscribe(const Item &item);
+    void unsubscribe(const Item &item);
+    void schedule(const QString &key);
     void fetch(const QString &key);
     void remove(const QString &key);
     QHash<QString,Item> m_items;
     QDBusServiceWatcher m_watcher;
-    QTimer m_timer;
     bool m_owned=false;
     int m_generation=0;
 };

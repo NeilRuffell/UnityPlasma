@@ -40,3 +40,5 @@
 [Tray registration failure and corrective candidate](standalone-architecture.md).
 
 [Standalone tray registration, rendering and removal pass; primary action candidate](standalone-architecture.md).
+
+[Standalone tray primary activation pass and signal-driven refresh candidate](standalone-architecture.md).
