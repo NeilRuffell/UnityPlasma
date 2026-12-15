@@ -13,6 +13,8 @@
 #include <QJsonArray>
 #include <QDebug>
 #include <QVariant>
+#include <QQmlContext>
+#include "window-backend.h"
 #include <LayerShellQt/Window>
 #include <memory>
 #include <vector>
@@ -47,6 +49,12 @@ int main(int argc, char **argv)
         qInfo() << "UNITYQT_SCREEN" << s->name() << s->geometry()
                 << "screen DPR" << s->devicePixelRatio();
     if (screens.size() != 2) return 3;
+    std::unique_ptr<WindowBackend> backend;
+    if (live) {
+        backend=std::make_unique<WindowBackend>();
+        if (!backend->start()) return 11;
+        QObject::connect(backend.get(),&WindowBackend::connectionFailed,&app,[&]{app.exit(11);});
+    }
     std::vector<Surface> surfaces;
     using L = LayerShellQt::Window;
     for (auto *screen : screens) {
@@ -74,6 +82,7 @@ int main(int argc, char **argv)
             // first within a layer; launcher uses the remaining work area.
             view->resize(top ? QSize(screen->geometry().width(),24)
                              : QSize(64,screen->geometry().height()-24));
+            if (live) view->rootContext()->setContextProperty("unityWindowBackend",backend.get());
             view->setSource(QUrl::fromLocalFile(top ? panel.filePath(live ? "StandalonePanel.qml" : "PanelSurface.qml")
                                                    : launcher.filePath(live ? "StandaloneLauncher.qml" : "LauncherSurface.qml")));
             if (view->status() != QQuickView::Ready || !view->rootObject()) {

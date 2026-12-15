@@ -6,25 +6,41 @@ PanelSurface {
     useSystemFonts: true
     liveIndicators: true
     sessionEnabled: false
-    titleText: tracker.activeTitle
-    controlsAvailable: tracker.activeMaximized
-    canClose: tracker.canClose
-    canMinimize: tracker.canMinimize
-    canRestore: tracker.canRestore
-    onControlRequested: action => tracker.requestControl(action)
-    ActiveWindowTracker {
-        id: tracker
-        outputGeometry: Qt.rect(surface.Screen.virtualX,surface.Screen.virtualY,
-                                surface.Screen.width,surface.Screen.height)
+    readonly property var localWindows: {
+        const result=[]
+        const sx=surface.Screen.virtualX, sy=surface.Screen.virtualY
+        const sw=surface.Screen.width, sh=surface.Screen.height
+        for (const row of unityWindowBackend.entries) {
+            const g=row.geometry
+            const x=g.x+g.width/2, y=g.y+g.height/2
+            if (x>=sx && x<sx+sw && y>=sy && y<sy+sh) result.push(row)
+        }
+        return result
+    }
+    function fixtureRow() {
+        for (const row of localWindows)
+            if (row.caption==="UnityQt Reload Fixture") return row
+        return null
+    }
+
+    readonly property var activeRow: localWindows.find(e=>e.active && !e.minimized) || null
+    titleText: activeRow ? activeRow.caption : "Ubuntu Desktop"
+    controlsAvailable: !!activeRow && activeRow.maximized
+    canClose: !!activeRow && activeRow.closable
+    canMinimize: !!activeRow && activeRow.minimizable
+    canRestore: !!activeRow && activeRow.maximizable
+    onControlRequested: action => {
+        if (activeRow && activeRow.maximized) unityWindowBackend.request(activeRow.key,action)
     }
     function taskEvidence() {
-        const row=tracker.taskByCaption("UnityQt Reload Fixture")
-        return JSON.stringify({present:row!==null,active:row!==null && row.selected,
-            maximized:row!==null && row.maximized,minimized:row!==null && row.minimized,
+        const row=fixtureRow()
+        return JSON.stringify({present:!!row,active:!!row && row.active,
+            maximized:!!row && row.maximized,minimized:!!row && row.minimized,
             title:surface.titleText,controls:surface.controlsAvailable})
     }
     function fixtureAction(action) {
-        const row=tracker.activeTask()
-        return row!==null && row.caption==="UnityQt Reload Fixture" && tracker.requestControl(action)
+        const row=activeRow
+        return !!row && row.caption==="UnityQt Reload Fixture" && row.maximized &&
+            unityWindowBackend.request(row.key,action)
     }
 }

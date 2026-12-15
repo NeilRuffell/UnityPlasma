@@ -4,27 +4,39 @@ import QtQuick.Window
 LauncherSurface {
     id: surface
     liveMode: true
-    entries: tracker.entries
-    availablePins: tracker.availablePins
-    onPinLaunchRequested: id => tracker.launchPin(id)
-    onTaskRequested: key => tracker.activateOrMinimize(key)
-    onWindowSelected: key => tracker.selectWindow(key)
-    onWindowCloseRequested: key => tracker.closeWindow(key)
-    LauncherTaskTracker {
-        id: tracker
-        outputGeometry: Qt.rect(surface.Screen.virtualX,surface.Screen.virtualY,
-                                surface.Screen.width,surface.Screen.height)
+    readonly property var localWindows: {
+        const result=[]
+        const sx=surface.Screen.virtualX, sy=surface.Screen.virtualY
+        const sw=surface.Screen.width, sh=surface.Screen.height
+        for (const row of unityWindowBackend.entries) {
+            const g=row.geometry
+            const x=g.x+g.width/2, y=g.y+g.height/2
+            if (x>=sx && x<sx+sw && y>=sy && y<sy+sh) result.push(row)
+        }
+        return result
     }
+    function fixtureRow() {
+        for (const row of localWindows)
+            if (row.caption==="UnityQt Reload Fixture") return row
+        return null
+    }
+
+    entries: localWindows
+    // Application launching is a separate gate; do not dispatch host apps.
+    availablePins: []
+    onTaskRequested: key => {
+        const row=localWindows.find(e=>e.key===key)
+        if (row) unityWindowBackend.request(key,row.active && !row.minimized && row.minimizable ? "minimize" : "activate")
+    }
+    onWindowSelected: key => unityWindowBackend.request(key,"activate")
+    onWindowCloseRequested: key => unityWindowBackend.request(key,"close")
     function taskEvidence() {
-        const row=tracker.entries.find(e=>e.caption==="UnityQt Reload Fixture")
-        return JSON.stringify({present:row!==undefined,active:row!==undefined && row.active,
-            minimized:row!==undefined && row.minimized, count:tracker.entries.length})
+        const row=fixtureRow()
+        return JSON.stringify({present:!!row,active:!!row && row.active,
+            minimized:!!row && row.minimized,count:localWindows.length})
     }
     function fixtureAction(action) {
-        const row=tracker.entries.find(e=>e.caption==="UnityQt Reload Fixture")
-        if (!row) return false
-        if (action==="activate") return tracker.selectWindow(row.key)
-        if (action==="close") return tracker.closeWindow(row.key)
-        return false
+        const row=fixtureRow()
+        return !!row && (action==="activate" || action==="close") && unityWindowBackend.request(row.key,action)
     }
 }

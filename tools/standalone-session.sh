@@ -2,6 +2,25 @@
 set -euo pipefail
 [[ -n "${DBUS_SESSION_BUS_ADDRESS:-}" && "$DBUS_SESSION_BUS_ADDRESS" != "$UNITY_HOST_BUS" ]]
 root="$(cd "$(dirname "$0")/.." && pwd)"
+if [[ "${UNITYQT_TASK_GATE:-}" == 1 ]]; then
+    # KWin checks the canonical executable in a matching KService desktop entry.
+    # This file and cache are private to the nested session; no global bypass.
+    python3 - "$root/build/standalone/unityqt-shell-probe" <<'PY'
+import os,pathlib,re,sys
+exe=pathlib.Path(sys.argv[1]).resolve(strict=True)
+if not re.fullmatch(r"[/A-Za-z0-9_.-]+",str(exe)):
+    raise SystemExit("Unsupported executable path for qualification desktop entry")
+d=pathlib.Path(os.environ["XDG_DATA_HOME"])/"applications"
+d.mkdir(parents=True,exist_ok=True)
+p=d/"org.unityqt.shellprobe.desktop"
+p.write_text("[Desktop Entry]\nType=Application\nName=UnityQt qualification shell\n"
+             f"Exec={exe}\nNoDisplay=true\n"
+             "X-KDE-Wayland-Interfaces=org_kde_plasma_window_management;\n")
+PY
+    cp "$XDG_DATA_HOME/applications/org.unityqt.shellprobe.desktop" "$UNITYQT_EVIDENCE/window-protocol.desktop"
+    kbuildsycoca6 --noincremental > "$UNITYQT_EVIDENCE/window-protocol-sycoca.log" 2>&1
+    export QT_LOGGING_RULES='kwin_core.debug=true;kwin_utils.debug=true'
+fi
 child="$root/tools/standalone-child.sh"
 limit=75
 if [[ "${UNITYQT_RELOAD_GATE:-}" == 1 ]]; then

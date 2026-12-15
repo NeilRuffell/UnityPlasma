@@ -1,0 +1,186 @@
+#include "window-backend.h"
+#include <QSocketNotifier>
+#include <QDebug>
+#include <QVariantMap>
+#include <QTimer>
+#include <cerrno>
+#include <cstring>
+
+using WM=org_kde_plasma_window_management;
+using W=org_kde_plasma_window;
+namespace {
+constexpr uint32_t active=ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_ACTIVE;
+constexpr uint32_t minimized=ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_MINIMIZED;
+constexpr uint32_t maximized=ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_MAXIMIZED;
+constexpr uint32_t closeable=ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_CLOSEABLE;
+constexpr uint32_t minimizable=ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_MINIMIZABLE;
+constexpr uint32_t maximizable=ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_MAXIMIZABLE;
+constexpr uint32_t skipTaskbar=ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_SKIPTASKBAR;
+}
+
+WindowBackend::WindowBackend(QObject *parent):QObject(parent) {}
+WindowBackend::~WindowBackend()
+{
+    if (reader) reader->setEnabled(false);
+    if (writer) writer->setEnabled(false);
+    for (auto &[key,row]:rows)
+        if (row->proxy) org_kde_plasma_window_destroy(row->proxy);
+    if (manager) wl_proxy_destroy(reinterpret_cast<wl_proxy*>(manager));
+    if (registry) wl_registry_destroy(registry);
+    if (display) wl_display_disconnect(display);
+}
+
+bool WindowBackend::start()
+{
+    display=wl_display_connect(nullptr);
+    if (!display) {qCritical()<<"UNITYQT_WINDOW_CONNECTION_FAILED";return false;}
+    registry=wl_display_get_registry(display);
+    static const wl_registry_listener registryListener={
+        [](void *data,wl_registry *r,uint32_t name,const char *iface,uint32_t version){
+            auto *self=static_cast<WindowBackend*>(data);
+            if (std::strcmp(iface,"org_kde_plasma_window_management")!=0 || self->manager) return;
+            // Bind version 13 deliberately: UUID, geometry, state, menu address.
+            // No dependency on newer stacking-order or activity extensions.
+            if (version<13) return;
+            self->managerName=name;
+            self->manager=static_cast<WM*>(wl_registry_bind(r,name,&org_kde_plasma_window_management_interface,13));
+            static const auto listener=[]{
+                org_kde_plasma_window_management_listener l{};
+                l.show_desktop_changed=[](void*,WM*,uint32_t){};
+                l.window=[](void*,WM*,uint32_t){};
+                l.stacking_order_changed=[](void*,WM*,wl_array*){};
+                l.stacking_order_uuid_changed=[](void*,WM*,const char*){};
+                l.window_with_uuid=[](void *p,WM*,uint32_t,const char *uuid){
+                    static_cast<WindowBackend*>(p)->addWindow(uuid);
+                };
+                return l;
+            }();
+            org_kde_plasma_window_management_add_listener(self->manager,&listener,self);
+            qInfo()<<"UNITYQT_WINDOW_PROTOCOL_BOUND"<<"advertised"<<version<<"bound"<<13;
+        },
+        [](void *data,wl_registry*,uint32_t name){
+            auto *self=static_cast<WindowBackend*>(data);
+            if (name==self->managerName) self->fail();
+        }
+    };
+    wl_registry_add_listener(registry,&registryListener,this);
+    if (wl_display_roundtrip(display)<0 || !manager) {
+        qCritical()<<"UNITYQT_WINDOW_PROTOCOL_UNAVAILABLE (check KWin desktop-entry authorization)";
+        return false;
+    }
+    if (wl_display_roundtrip(display)<0 || failed) return false;
+    const int fd=wl_display_get_fd(display);
+    reader=new QSocketNotifier(fd,QSocketNotifier::Read,this);
+    writer=new QSocketNotifier(fd,QSocketNotifier::Write,this);
+    writer->setEnabled(false);
+    connect(reader,&QSocketNotifier::activated,this,[this]{
+        if (wl_display_dispatch(display)<0) {fail();return;}
+        flush();
+    });
+    connect(writer,&QSocketNotifier::activated,this,[this]{flush();});
+    flush();
+    return !failed;
+}
+
+void WindowBackend::fail()
+{
+    if (failed) return;
+    failed=true;
+    if (reader) reader->setEnabled(false);
+    if (writer) writer->setEnabled(false);
+    qCritical()<<"UNITYQT_WINDOW_PROTOCOL_DISCONNECTED";
+    emit connectionFailed();
+}
+void WindowBackend::flush()
+{
+    if (failed) return;
+    if (wl_display_flush(display)<0) {
+        if (errno==EAGAIN) {if (writer) writer->setEnabled(true);}
+        else fail();
+    } else if (writer) writer->setEnabled(false);
+}
+void WindowBackend::changed() { emit entriesChanged(); }
+
+void WindowBackend::addWindow(const char *uuid)
+{
+    if (!uuid || !*uuid) return;
+    for (const auto &[key,row]:rows)
+        if (row->uuid==QString::fromUtf8(uuid)) return;
+    auto row=std::make_unique<Row>();
+    row->owner=this;
+    row->key=nextKey++;
+    row->uuid=QString::fromUtf8(uuid);
+    row->proxy=org_kde_plasma_window_management_get_window_by_uuid(manager,uuid);
+    static const auto listener=[]{
+        org_kde_plasma_window_listener l{};
+        l.title_changed=[](void *p,W*,const char *v){auto *r=static_cast<Row*>(p);r->title=QString::fromUtf8(v);r->owner->changed();};
+        l.app_id_changed=[](void *p,W*,const char *v){auto *r=static_cast<Row*>(p);r->appId=QString::fromUtf8(v);r->owner->changed();};
+        l.state_changed=[](void *p,W*,uint32_t v){auto *r=static_cast<Row*>(p);r->state=v;r->owner->changed();};
+        l.virtual_desktop_changed=[](void*,W*,int32_t){};
+        l.themed_icon_name_changed=[](void *p,W*,const char *v){auto *r=static_cast<Row*>(p);r->icon=QString::fromUtf8(v);r->owner->changed();};
+        l.unmapped=[](void *p,W*){
+            auto *r=static_cast<Row*>(p);
+            r->unmapped=true;
+            auto *self=r->owner;
+            const int key=r->key;
+            self->changed();
+            // Defer proxy destruction until the current dispatch has returned.
+            QTimer::singleShot(0,self,[self,key]{
+                auto it=self->rows.find(key);
+                if (it==self->rows.end()) return;
+                org_kde_plasma_window_destroy(it->second->proxy);
+                self->rows.erase(it);
+                self->flush();
+            });
+        };
+        l.initial_state=[](void *p,W*){auto *r=static_cast<Row*>(p);r->initial=true;r->owner->changed();};
+        l.parent_window=[](void *p,W*,W *parent){auto *r=static_cast<Row*>(p);r->transient=parent!=nullptr;r->owner->changed();};
+        l.geometry=[](void *p,W*,int32_t x,int32_t y,uint32_t w,uint32_t h){
+            auto *r=static_cast<Row*>(p);r->geometry=QRect(x,y,int(w),int(h));r->owner->changed();
+        };
+        l.icon_changed=[](void*,W*){};
+        l.pid_changed=[](void *p,W*,uint32_t v){auto *r=static_cast<Row*>(p);r->pid=v;r->owner->changed();};
+        l.virtual_desktop_entered=[](void*,W*,const char*){};
+        l.virtual_desktop_left=[](void*,W*,const char*){};
+        l.application_menu=[](void*,W*,const char*,const char*){};
+        return l;
+    }();
+    org_kde_plasma_window_add_listener(row->proxy,&listener,row.get());
+    const int key=row->key;
+    rows.emplace(key,std::move(row));
+}
+
+QVariantList WindowBackend::entries() const
+{
+    QVariantList result;
+    for (const auto &[key,r]:rows) {
+        if (!r->initial || r->unmapped || r->transient || (r->state&skipTaskbar) || r->geometry.isEmpty()) continue;
+        result.append(QVariantMap{
+            {"key",key},{"uuid",r->uuid},{"caption",r->title},{"appId",r->appId},
+            {"icon",r->icon.isEmpty()?QStringLiteral("application-x-executable"):r->icon},
+            {"geometry",r->geometry},{"pid",r->pid},{"pin",QString()},
+            {"active",bool(r->state&active)},{"minimized",bool(r->state&minimized)},
+            {"maximized",bool(r->state&maximized)},{"closable",bool(r->state&closeable)},
+            {"minimizable",bool(r->state&minimizable)},{"maximizable",bool(r->state&maximizable)}
+        });
+    }
+    return result;
+}
+bool WindowBackend::request(int key,const QString &action)
+{
+    const auto it=rows.find(key);
+    if (failed || it==rows.end()) return false;
+    const auto &r=*it->second;
+    if (!r.initial || r.unmapped || r.transient || (r.state&skipTaskbar)) return false;
+    if (action=="activate") {
+        org_kde_plasma_window_set_state(r.proxy,active,active);
+    } else if (action=="minimize" && (r.state&minimizable) && !(r.state&minimized)) {
+        org_kde_plasma_window_set_state(r.proxy,minimized,minimized);
+    } else if (action=="restore" && (r.state&maximizable) && (r.state&maximized)) {
+        org_kde_plasma_window_set_state(r.proxy,maximized|active,active);
+    } else if (action=="close" && (r.state&closeable)) {
+        org_kde_plasma_window_close(r.proxy);
+    } else return false;
+    flush();
+    return !failed;
+}

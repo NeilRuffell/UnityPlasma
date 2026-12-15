@@ -15,3 +15,5 @@ The detailed gates below are retained; the operator-approved implementation orde
 Standalone edge surface gate passed at 5e8c568. Run `bash qualify-standalone-reload.sh` for actual maximize and application-preserving standalone process restart, retaining independent geometry assertions. Then task/application models, independent desktop and service lifecycle, native login and rollback, physical tests and fidelity. See [standalone architecture](standalone-architecture.md). HUD last.
 
 Standalone restart and actual maximize gate passed at 07b575c; next live task model gate, standalone title/launcher state and minimize/reactivate. No physical deployment yet.
+
+Live task gate at 9e817e9 failed: libtaskmanager transitively loaded libPlasma and libPlasmaActivities, protocol activation warning. Direct KWin wire-protocol replacement candidate; strict no-Plasma guard retained. See standalone-architecture.md.

@@ -53,3 +53,5 @@ First standalone gate compiled; runtime readiness failed before captures. Retry 
 Independent edge surfaces passed at 5e8c568. Next `bash qualify-standalone-reload.sh` (nested only; no installation).
 
 Standalone restart passed at 07b575c. Next bash qualify-standalone-tasks.sh. No installed changes; task backend is KDE library, no applet host. See standalone-architecture.md.
+
+Task gate 9e817e9 stopped at dependency guard; libtaskmanager loads libPlasma/libPlasmaActivities. Replace with direct version-13 KWin window protocol, private authorization desktop entry, keep guard. Retry bash qualify-standalone-tasks.sh. No installed changes.

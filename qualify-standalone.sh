@@ -24,7 +24,7 @@ PY
     exit "$rc"
 }
 trap finish EXIT
-{ git rev-parse HEAD; git status --short; dpkg-query -W kwin-wayland qt6-declarative-dev; dpkg-query -W '*layershellqt*' || true; } > "$dir/environment.txt" 2>&1
+{ git rev-parse HEAD; git status --short; dpkg-query -W kwin-wayland qt6-declarative-dev; dpkg-query -W '*layershellqt*' plasma-wayland-protocols libwayland-dev libwayland-bin || true; } > "$dir/environment.txt" 2>&1
 cmake -S . -B build/standalone -DUNITY_STANDALONE_TEST=ON > "$dir/configure.log" 2>&1
 cmake --build build/standalone --target unityqt-shell-probe unityqt-window-fixture launcher-art -j2 > "$dir/build.log" 2>&1
 ldd build/standalone/unityqt-shell-probe > "$dir/linkage.txt"
@@ -50,5 +50,5 @@ mkdir -p "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_STATE_HOME"
 # Fractional scale is set by the nested compositor's --scale option.
 # Do not multiply compositor DPR again through Qt's global scale override.
 export QT_SCALE_FACTOR_ROUNDING_POLICY=PassThrough
-unset QT_SCALE_FACTOR QT_SCREEN_SCALE_FACTORS QT_DEVICE_PIXEL_RATIO SESSION_MANAGER LD_PRELOAD UNITYPLASMA_CONFIG_INIT
+unset QT_SCALE_FACTOR QT_SCREEN_SCALE_FACTORS QT_DEVICE_PIXEL_RATIO SESSION_MANAGER LD_PRELOAD UNITYPLASMA_CONFIG_INIT KWIN_WAYLAND_NO_PERMISSION_CHECKS
 dbus-run-session -- bash tools/standalone-session.sh > "$dir/session.log" 2>&1

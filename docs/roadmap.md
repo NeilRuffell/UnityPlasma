@@ -54,4 +54,4 @@ First standalone gate at 05ae444 compiled, ldd no Plasma libs, runtime readiness
 Standalone edge surfaces passed at 5e8c568; next bash qualify-standalone-reload.sh, actual maximized fixture persists across shell-free gap. No installed changes. See standalone-architecture.md.
 ## Next concrete task
 
-Standalone application-preserving restart passed at 07b575c. Run `bash qualify-standalone-tasks.sh` for standalone live window state and minimize/reactivate. Next application launch/Dash, desktop and native services, standalone login and rollback. HUD last. See [standalone architecture](standalone-architecture.md).
+Task gate failed at 9e817e9 due to transitive Plasma libraries; replace native taskmanager QML with direct authorized KWin protocol client. Retry `bash qualify-standalone-tasks.sh`. No permission bypass. Then application launch/Dash, desktop and native services, standalone login and rollback. HUD last.

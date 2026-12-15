@@ -48,7 +48,24 @@ endif()
 option(UNITY_STANDALONE_TEST "Build UnityQt independent Wayland surfaces" OFF)
 if(UNITY_STANDALONE_TEST)
     find_package(LayerShellQt REQUIRED)
-    add_executable(unityqt-shell-probe standalone/shell-probe.cpp)
+    enable_language(C)
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client)
+    find_package(PlasmaWaylandProtocols REQUIRED)
+    find_program(WAYLAND_SCANNER wayland-scanner REQUIRED)
+    set(protocol_xml "${PLASMA_WAYLAND_PROTOCOLS_DIR}/plasma-window-management.xml")
+    set(protocol_header "${CMAKE_CURRENT_BINARY_DIR}/unity-window-protocol.h")
+    set(protocol_code "${CMAKE_CURRENT_BINARY_DIR}/unity-window-protocol.c")
+    add_custom_command(OUTPUT "${protocol_header}" "${protocol_code}"
+        COMMAND "${WAYLAND_SCANNER}" client-header "${protocol_xml}" "${protocol_header}"
+        COMMAND "${WAYLAND_SCANNER}" private-code "${protocol_xml}" "${protocol_code}"
+        DEPENDS "${protocol_xml}" VERBATIM)
+    add_executable(unityqt-shell-probe standalone/shell-probe.cpp
+        standalone/window-backend.cpp standalone/window-backend.h
+        "${protocol_header}" "${protocol_code}")
+    set_target_properties(unityqt-shell-probe PROPERTIES AUTOMOC ON)
+    target_include_directories(unityqt-shell-probe PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+    target_link_libraries(unityqt-shell-probe PRIVATE PkgConfig::WAYLAND_CLIENT)
     target_link_libraries(unityqt-shell-probe PRIVATE Qt6::Quick Qt6::Widgets LayerShellQt::Interface)
     add_executable(unityqt-window-fixture standalone/window-fixture.cpp)
     target_link_libraries(unityqt-window-fixture PRIVATE Qt6::Widgets)
