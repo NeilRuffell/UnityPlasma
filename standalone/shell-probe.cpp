@@ -40,7 +40,8 @@
 #ifdef UNITYQT_RELEASE_RUNTIME
 #include <QSocketNotifier>
 #include <signal.h>
-#include <sys/signalfd.h>
+#include <fcntl.h>
+#include <cerrno>
 #include <unistd.h>
 #endif
 
@@ -58,16 +59,30 @@ static bool marker(const QString &file)
 }
 #endif
 
+#ifdef UNITYQT_RELEASE_RUNTIME
+namespace {
+volatile sig_atomic_t terminationWriter=-1;
+void terminateShell(int) {
+    const int saved=errno;
+    const char byte=1;
+    if (terminationWriter>=0) (void)::write(terminationWriter,&byte,1);
+    errno=saved;
+}
+}
+#endif
 int main(int argc, char **argv)
 {
 #ifdef UNITYQT_RELEASE_RUNTIME
-    sigset_t signalsToWatch;
-    sigemptyset(&signalsToWatch);
-    sigaddset(&signalsToWatch,SIGTERM);
-    sigaddset(&signalsToWatch,SIGINT);
-    if (sigprocmask(SIG_BLOCK,&signalsToWatch,nullptr)<0) return 2;
-    const int signalFd=signalfd(-1,&signalsToWatch,SFD_NONBLOCK|SFD_CLOEXEC);
-    if (signalFd<0) return 2;
+    // Self-pipe keeps asynchronous signal handling safe without changing
+    // the signal mask inherited by applications launched through KIO.
+    int terminationPipe[2];
+    if (pipe2(terminationPipe,O_NONBLOCK|O_CLOEXEC)<0) return 2;
+    const int signalFd=terminationPipe[0];
+    terminationWriter=terminationPipe[1];
+    struct sigaction sa{};
+    sa.sa_handler=terminateShell;
+    sigemptyset(&sa.sa_mask);
+    if (sigaction(SIGTERM,&sa,nullptr)<0 || sigaction(SIGINT,&sa,nullptr)<0) return 2;
 #endif
     QApplication app(argc, argv);
 #ifdef UNITYQT_RELEASE_RUNTIME
@@ -75,12 +90,14 @@ int main(int argc, char **argv)
     app.setDesktopFileName("org.unityqt.shell");
     QSocketNotifier termination(signalFd,QSocketNotifier::Read,&app);
     QObject::connect(&termination,&QSocketNotifier::activated,&app,[&]{
-        signalfd_siginfo info{};
-        if (::read(signalFd,&info,sizeof(info))==sizeof(info)) app.quit();
+        char byte;
+        if (::read(signalFd,&byte,1)==1) app.quit();
     });
     QObject::connect(&app,&QCoreApplication::aboutToQuit,&app,[&]{
         termination.setEnabled(false);
+        terminationWriter=-1;
         ::close(signalFd);
+        ::close(terminationPipe[1]);
     });
 #else
     app.setApplicationName("unityqt-shell-probe");

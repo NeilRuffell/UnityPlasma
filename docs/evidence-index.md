@@ -64,3 +64,5 @@
 [Native application controls full pass and native tray controls candidate](standalone-architecture.md).
 
 [Native tray qualification and window-art staging defect; native session menu candidate](standalone-architecture.md).
+
+[Session controls and original window-art full pass; separate release runtime candidate](standalone-architecture.md).
