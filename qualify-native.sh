@@ -211,6 +211,17 @@ if os.environ.get("UNITY_CONTROL_PROBE"):
 p.write_text(s)
 PY
 cp "$UNITY_STAGE/contents/ui/main.qml" "$dir/staged-main.qml"
+if [[ "${UNITY_LOGIN_SHELL_GATE:-}" == 1 ]]; then
+    [[ -n "${UNITY_OUTPUT_PROBE:-}" && -n "${UNITY_LAUNCHER_STAGE:-}" ]]
+    shell="$XDG_DATA_HOME/plasma/shells/org.unityplasma.desktop"
+    mkdir -p "$(dirname "$shell")"
+    cp -a "$root/session/shell" "$shell"
+    export PLASMA_DEFAULT_SHELL=org.unityplasma.desktop
+    # Test the environment selector used by the future login session. Do not
+    # set ShellPackage in plasmashellrc or override any system/user settings.
+    printf '%s\n' "$PLASMA_DEFAULT_SHELL" > "$dir/login-shell-selector.txt"
+    cp "$shell/metadata.json" "$dir/login-shell-metadata.json"
+fi
 unset SESSION_MANAGER
 # Fresh private session bus; host Wayland connection remains available to nested KWin.
 dbus-run-session -- bash tools/nested-session.sh > "$dir/nested-session.log" 2>&1 || result=1

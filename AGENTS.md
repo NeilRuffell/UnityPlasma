@@ -8,3 +8,6 @@ All nested staging must retain the safe log-only session action adapter, private
 
 ## Appearance ownership (operator direction)
 Recreate the Unity shell, not Ubuntu's distribution-specific appearance profile. Do not integrate or enforce historical application icon themes; use native theme/application icon resolution. Preserve original Unity-specific artwork and controls. Original wallpaper may be a customizable initial default, never enforced. Ubuntu fonts may be initial defaults if already installed; do not require installation, overwrite an existing preference or hard-code their family in runtime text. Cursor, application colors/styles, decoration choice, pins/default apps and display settings remain user/distro configurable. Historical assets may be used in isolated reference fixtures. See docs/appearance-policy.md.
+
+## Experimental session priority
+Follow docs/session-scope.md for the agreed order and native application-style menu presentation. Do not override the regular Plasma layout, replace the running shell, or register an unqualified session. Keep all nested power dispatch intercepted. First physical session test should use a dedicated test account until configuration isolation and logout are verified.

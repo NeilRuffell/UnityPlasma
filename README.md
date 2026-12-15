@@ -25,3 +25,7 @@ The original wallpaper is an optional customizable default. Ubuntu fonts may be 
 ## Development
 
 Read [AGENTS.md](AGENTS.md), [handoff](docs/handoff.md), [current status](docs/status.md), [roadmap](docs/roadmap.md), [development log](docs/development.md) and [evidence index](docs/evidence-index.md) before editing. Focused qualification scripts create a ZIP with revision, logs, independent assertions and PNG captures. Historical source-derived reference tests use pinned upstream artifacts, not claimed original desktop captures. The main branch is intentionally untouched; development is on `development/panel-baseline`. No stable deployment or merge without approval.
+
+## Experimental login-session development
+
+`bash qualify-login-shell.sh` tests a distinct native shell package in two disposable nested outputs without registration or host layout changes. See [agreed scope and qualification](docs/session-scope.md). Physical login and installation remain unqualified.

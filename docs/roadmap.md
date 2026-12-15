@@ -1,6 +1,6 @@
 # Remaining work and acceptance gates
 
-Order is proposed for continuation, not a new user-approved design specification. User requested Unity 7 fidelity and HUD last. Keep native stack; prefer small source-grounded, independently testable patches.
+The detailed gates below are retained; the operator-approved implementation order in [session scope](session-scope.md) takes precedence. User requested Unity 7 fidelity and HUD last. Keep native stack; prefer small source-grounded, independently testable patches.
 
 1. **Interactive preview / visual reference acquisition.** Obtain whole desktop screenshot at known logical resolution, scale, theme, wallpaper and window states. Confirm startup/exit and basic pointer interactions. Capture matched original Ubuntu 16.04 Unity 7.4.5 VM states; identify font package, theme, icon versions and settings. Preserve original image files, provenance and hashes. Compare matched crops, geometry, luminance/color and difference maps; do not invent fidelity targets or scores. Existing source-derived GTK strips are not VM captures.
 2. **Panel and launcher appearance.** Match typography, shadows, spacing, active/inactive title policy, hover, original button assets, indicators, wallpaper-derived launcher color, backlight composition, marker positions and original Unity-specific artwork (not application icon themes). Reuse shared rendering sources. Address panel effective DPR distinction. Compare five scales (1, 1.25, 1.5, 1.75, 2), actual nested and physical outputs. Validate original window decorations using native theme/decorations, not a KWin fork; do not overwrite other projects.
@@ -12,4 +12,4 @@ Order is proposed for continuation, not a new user-approved design specification
 
 ## Next concrete task
 
-See [appearance policy and font result](appearance-policy.md). Run `bash preview.sh --xenial-wallpaper` to qualify native font inheritance and installed-only preview defaults. Historical font staging is reference-only; no historical icon theme integration. Then rerun affected Dash checks and prioritize launcher tint/background and effective panel DPR, alongside matched Unity VM captures. HUD last.
+Run `bash qualify-login-shell.sh`. Verify the independent native shell package with two nested outputs, first-start layout creation and separate appletsrc before registering any experimental login session. Then physical display tests and application-styled indicator menus; see [session scope](session-scope.md). HUD last.

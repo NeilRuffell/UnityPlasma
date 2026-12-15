@@ -2,7 +2,9 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p evidence build
-dir="$(mktemp -d "$PWD/evidence/outputs-XXXXXXXX")"
+prefix=outputs
+if [[ "${UNITY_LOGIN_SHELL_GATE:-}" == 1 ]]; then prefix=login-shell; fi
+dir="$(mktemp -d "$PWD/evidence/$prefix-XXXXXXXX")"
 archive="$HOME/unityplasma-${dir##*/}.zip"
 finish() {
     status=$?

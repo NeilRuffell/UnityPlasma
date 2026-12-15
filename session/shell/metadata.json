@@ -1,0 +1,14 @@
+{
+    "KPackageStructure": "Plasma/Shell",
+    "KPlugin": {
+        "Id": "org.unityplasma.desktop",
+        "Name": "UnityPlasma",
+        "Description": "Unity shell using the native Plasma desktop infrastructure",
+        "Icon": "user-desktop",
+        "Version": "0.1.0",
+        "License": "GPL-2.0-or-later"
+    },
+    "X-KDE-ParentApp": "org.kde.plasmashell",
+    "X-Plasma-APIVersion": "2",
+    "X-Plasma-FallbackPackage": "org.kde.plasma.desktop"
+}

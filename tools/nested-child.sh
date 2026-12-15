@@ -65,6 +65,15 @@ if [[ -n "${UNITY_PREVIEW_WALLPAPER_SCRIPT:-}" ]]; then
         echo "Wallpaper configuration marker missing" >&2
     fi
 fi
+if [[ "${UNITY_LOGIN_SHELL_GATE:-}" == 1 ]]; then
+    # Do not remove or create panels via D-Bus in this gate. The default
+    # layout script of the selected shell must do the work.
+    [[ "$PLASMA_DEFAULT_SHELL" == org.unityplasma.desktop ]]
+    timeout 15 gdbus call --session --dest org.kde.plasmashell --object-path /PlasmaShell \
+        --method org.kde.PlasmaShell.evaluateScript "$(cat tests/login-layout-audit.js)" > "$UNITY_EVIDENCE/login-layout-audit.log" 2>&1
+    grep -q 'UNITY_LOGIN_LAYOUT_AUDIT' "$UNITY_EVIDENCE/login-layout-audit.log" "$UNITY_EVIDENCE/plasmashell.log"
+    grep -q 'UNITY_LOGIN_LAYOUT ' "$UNITY_EVIDENCE/plasmashell.log"
+else
 if [[ -n "${UNITY_LAUNCHER_STAGE:-}" ]]; then
     # This is a fresh private configuration/session bus, never the host.
     gdbus call --session --dest org.kde.plasmashell --object-path /PlasmaShell --method org.kde.PlasmaShell.evaluateScript '
@@ -141,6 +150,7 @@ print("UNITY_LAUNCHER " + p.id + " " + p.type + " " + p.height + " " + p.locatio
 ' > "$UNITY_EVIDENCE/launcher-layout.log" 2>&1
 fi
 fi # single-output layout
+fi # alternate shell gate; no panel replacement above
 for ((i=0;i<20;i++)); do
     if [[ -s "$UNITY_STAGE/contents/ui/native-panel.png" ]]; then
         sleep 1
@@ -404,6 +414,24 @@ PYSCRIPT
     done
     gdbus call --session --dest org.kde.KWin --object-path /Scripting --method org.kde.kwin.Scripting.unloadScript "unityplasma-output-geometry" > "$UNITY_EVIDENCE/kwin-script-unload.log" 2>&1 || true
     python3 tools/check-outputs.py "$UNITY_EVIDENCE" > "$UNITY_EVIDENCE/output-check.log" 2>&1
+fi
+if [[ "${UNITY_LOGIN_SHELL_GATE:-}" == 1 ]]; then
+    # Capture only disposable configuration. Require the independent shell
+    # file, no stock desktop layout, and successful output qualification.
+    config="$XDG_CONFIG_HOME/plasma-org.unityplasma.desktop-appletsrc"
+    for ((i=0;i<12;i++)); do
+        [[ ! -s "$config" ]] || break
+        sleep 1
+    done
+    [[ -s "$config" && ! -e "$XDG_CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc" ]]
+    cp "$config" "$UNITY_EVIDENCE/login-shell-appletsrc"
+    python3 - "$config" <<'PY'
+import pathlib,sys,re
+s=pathlib.Path(sys.argv[1]).read_text()
+for plugin in ("org.unityplasma.panel","org.unityplasma.launcher"):
+    assert len(re.findall(r"^plugin="+re.escape(plugin)+r"$",s,re.M))==2, plugin
+PY
+    printf '0\n' > "$UNITY_EVIDENCE/login-shell-config-exit-status.txt"
 fi
 # Save only the private test configuration, not the operator's host config.
 if [[ -f "$XDG_CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc" ]]; then
