@@ -7,9 +7,27 @@
 #include <QDebug>
 #include <QDBusConnection>
 #include <QAction>
+#include <QSystemTrayIcon>
+#include <QPixmap>
+#include <QPainter>
 int main(int argc,char **argv) {
     QApplication app(argc,argv);
     app.setDesktopFileName("org.unityplasma.menuprobe");
+    if (app.arguments().contains("--indicators")) {
+        app.setQuitOnLastWindowClosed(false);
+        QPixmap pix(48,48); pix.fill(Qt::transparent);
+        QPainter painter(&pix); painter.setRenderHint(QPainter::Antialiasing);
+        painter.setBrush(QColor("#e95420")); painter.setPen(Qt::NoPen);
+        painter.drawEllipse(3,3,42,42); painter.end();
+        QSystemTrayIcon tray{QIcon(pix)};
+        tray.setToolTip("UnityPlasma Indicator Fixture");
+        qInfo()<<"fixture tray available"<<QSystemTrayIcon::isSystemTrayAvailable();
+        tray.show();
+        qInfo()<<"fixture tray shown";
+        QTimer::singleShot(7000,&app,[&]{tray.hide();qInfo()<<"fixture tray hidden";});
+        QTimer::singleShot(11000,&app,[&]{app.quit();});
+        return app.exec();
+    }
     QMainWindow window;
     window.setWindowTitle("UnityPlasma Menu Fixture A");
     window.resize(480,320);

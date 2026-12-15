@@ -7,6 +7,23 @@ ContainmentItem {
     // A single explicitly configured stock global-menu child is supported.
     property var menuApplet: null
     property Item menuItem: null
+    property Item trayItem: null
+    function attachTray() {
+        var found=null
+        var widgets=Plasmoid.applets
+        for (var i=0;i<widgets.length;++i) {
+            if (widgets[i].pluginName==="org.kde.plasma.systemtray") { found=widgets[i]; break }
+        }
+        if (!found) { trayItem=null; return }
+        var item=panel.itemFor(found)
+        if (!item) return
+        if (item !== trayItem || item.parent !== surface.traySlot) {
+            trayItem=item
+            item.parent=surface.traySlot
+            item.anchors.fill=surface.traySlot
+            console.info("UNITY_TRAY_ATTACHED")
+        }
+    }
     property bool forceMenu: false
     readonly property bool menuAvailable: menuApplet !== null && menuItem !== null &&
         (menuApplet.status === PlasmaCore.Types.ActiveStatus ||
@@ -42,7 +59,7 @@ ContainmentItem {
         interval: 250
         running: true
         repeat: true
-        onTriggered: panel.attachMenu()
+        onTriggered: { panel.attachMenu(); panel.attachTray() }
     }
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
     ActiveWindowTracker { id: windowTracker }
@@ -50,6 +67,8 @@ ContainmentItem {
         id: surface
         anchors.fill: parent
         titleText: windowTracker.activeTitle
+        liveIndicators: true
+        trayAttached: panel.trayItem !== null
         externalHover: panelPointer.hovered || panel.menuEngaged
         menuVisible: panel.menuAvailable && windowTracker.hasActiveWindow &&
             (panelPointer.hovered || panel.forceMenu || panel.menuEngaged)
@@ -63,4 +82,5 @@ ContainmentItem {
     // Window qualification hook
     // Control qualification hook
     // Menu qualification hook
+    // Indicator qualification hook
 }

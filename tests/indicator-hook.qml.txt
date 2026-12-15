@@ -1,0 +1,21 @@
+    Timer {
+        interval: 1000
+        repeat: true
+        running: true
+        property int serial: 0
+        property bool pending: false
+        onTriggered: {
+            if (pending || !panel.trayItem || !surface.trayAttached || surface.width<100) return
+            var epoch=Math.floor(surface.clockNow.getTime()/1000)
+            var label=surface.clockText
+            var name="indicator-"+epoch+"-"+serial+++".png"
+            pending=true
+            var started=surface.grabToImage(function(result) {
+                var path=decodeURIComponent(Qt.resolvedUrl(name).toString().replace(/^file:\/\//,""))
+                var ok=result.saveToFile(path)
+                console.info("UNITY_INDICATOR_CAPTURE",epoch,label,name,ok)
+                pending=false
+            })
+            if(!started) pending=false
+        }
+    }

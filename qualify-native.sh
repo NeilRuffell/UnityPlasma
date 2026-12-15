@@ -134,6 +134,9 @@ if os.environ.get("UNITY_WINDOW_PROBE"):
         }
     }""")
     if "UNITY_WINDOW_STATE" not in s: raise SystemExit("Missing window capture hook")
+if os.environ.get("UNITY_INDICATOR_PROBE"):
+    s=s.replace("    // Indicator qualification hook",pathlib.Path("tests/indicator-hook.qml.txt").read_text())
+    if "UNITY_INDICATOR_CAPTURE" not in s: raise SystemExit("Missing indicator hook")
 if os.environ.get("UNITY_MENU_PROBE"):
     s=s.replace("property bool forceMenu: false","property bool forceMenu: true")
     s=s.replace("    // Menu qualification hook",pathlib.Path("tests/menu-hook.qml.txt").read_text())

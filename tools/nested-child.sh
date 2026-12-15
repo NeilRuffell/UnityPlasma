@@ -57,6 +57,16 @@ p.floating = false;
 if (p.type !== "org.unityplasma.panel") throw new Error("Unexpected panel type: " + p.type);
 print("UNITY_PANEL " + p.id + " " + p.type + " " + p.height + " " + p.location);
 ' > "$UNITY_EVIDENCE/layout.log" 2>&1
+if [[ -n "${UNITY_INDICATOR_PROBE:-}" ]]; then
+    gdbus call --session --dest org.kde.plasmashell --object-path /PlasmaShell --method org.kde.PlasmaShell.evaluateScript '
+var list=panels(); var p=null;
+for(var i=0;i<list.length;++i) if(list[i].type==="org.unityplasma.panel") p=list[i];
+if(!p) throw new Error("Unity panel missing");
+var tray=p.addWidget("org.kde.plasma.systemtray");
+if(!tray) throw new Error("Stock system tray unavailable");
+print("UNITY_TRAY_ADDED "+tray.id);
+' > "$UNITY_EVIDENCE/indicator-layout.log" 2>&1
+fi
 if [[ -n "${UNITY_MENU_PROBE:-}" ]]; then
     gdbus call --session --dest org.kde.plasmashell --object-path /PlasmaShell --method org.kde.PlasmaShell.evaluateScript '
 var panelsList = panels();
@@ -220,7 +230,7 @@ if [[ -n "${UNITY_MENU_PROBE:-}" ]]; then
     # Record registrar presence without contacting the host session bus.
     gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.NameHasOwner com.canonical.AppMenu.Registrar > "$UNITY_EVIDENCE/menu-registrar.log" 2>&1 || true
     # Trace only menu-update signals on the already verified private bus.
-    dbus-monitor --session "type='signal',interface='com.canonical.dbusmenu'" > "$UNITY_EVIDENCE/menu-dbus-signals.log" 2>&1 &
+    dbus-monitor --session "type='signal',interface='com.canonical.dbusmenu'" "type='method_call',interface='com.canonical.dbusmenu',member='GetLayout'" > "$UNITY_EVIDENCE/menu-dbus-signals.log" 2>&1 &
     monitor_pid=$!
     trap 'kill "$monitor_pid" "$shell_pid" 2>/dev/null || true; wait "$monitor_pid" "$shell_pid" 2>/dev/null || true' EXIT
     sleep 1
@@ -250,6 +260,23 @@ if [[ -n "${UNITY_MENU_PROBE:-}" ]]; then
     wait "$monitor_pid" 2>/dev/null || true
     grep -q 'menu fixture closed' "$UNITY_EVIDENCE/menu-probe.log" || failed=1
     [[ "$failed" == 0 ]]
+fi
+if [[ -n "${UNITY_INDICATOR_PROBE:-}" ]]; then
+    [[ -x "$UNITY_INDICATOR_PROBE" ]]
+    date +%s > "$UNITY_EVIDENCE/indicator-start.txt"
+    QT_QPA_PLATFORMTHEME=kde "$UNITY_INDICATOR_PROBE" --indicators > "$UNITY_EVIDENCE/indicator-probe.log" 2>&1 &
+    fixture_pid=$!
+    trap 'kill "$fixture_pid" "$shell_pid" 2>/dev/null || true; wait "$fixture_pid" "$shell_pid" 2>/dev/null || true' EXIT
+    # Poll the private watcher and resolve registrations to the known fixture PID.
+    python3 tools/indicator-probe.py "$UNITY_EVIDENCE" "$fixture_pid" > "$UNITY_EVIDENCE/indicator-check.log" 2>&1 || indicator_failed=1
+    wait "$fixture_pid" || indicator_failed=1
+    date +%s > "$UNITY_EVIDENCE/indicator-end.txt"
+    for p in "$UNITY_STAGE"/contents/ui/indicator-*.png; do
+        [[ -f "$p" ]] && cp "$p" "$UNITY_EVIDENCE/"
+    done
+    grep -q 'UNITY_TRAY_ATTACHED' "$UNITY_EVIDENCE/plasmashell.log" || indicator_failed=1
+    python3 tools/check-clock.py "$UNITY_EVIDENCE" > "$UNITY_EVIDENCE/clock-check.log" 2>&1 || indicator_failed=1
+    [[ "${indicator_failed:-0}" == 0 ]]
 fi
 # Save only the private test configuration, not the operator's host config.
 if [[ -f "$XDG_CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc" ]]; then

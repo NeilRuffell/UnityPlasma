@@ -20,6 +20,19 @@ Item {
     // Ubuntu Bold 11 is the matched typography trial; original settings pending.
     property string titleText: "Ubuntu Desktop"
     property bool titleActive: true
+    // Keep deterministic fixture text unless the native containment enables time.
+    property bool liveIndicators: false
+    property bool trayAttached: false
+    property date clockNow: new Date()
+    readonly property string clockText: liveIndicators ? Qt.formatTime(clockNow,"HH:mm") : "12:34"
+    property alias traySlot: trayHost
+    Timer {
+        interval: 1000
+        repeat: true
+        running: root.liveIndicators
+        triggeredOnStart: true
+        onTriggered: root.clockNow = new Date()
+    }
     property bool controlsAvailable: false
     property bool canClose: false
     property bool canMinimize: false
@@ -114,9 +127,17 @@ Item {
         anchors.right: parent.right
         anchors.rightMargin: 9
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 12
+        spacing: root.liveIndicators ? 3 : 12
+        // Stock tray, not a manually fabricated list of status icons.
+        Item {
+            id: trayHost
+            visible: root.liveIndicators && root.trayAttached
+            width: visible ? Math.min(224, Math.max(0, root.width * .30)) : 0
+            height: root.height
+            clip: true
+        }
         Repeater {
-            model: ["◉", "▰", "◖))", "12:34", "⏻"]
+            model: root.liveIndicators ? [] : ["◉", "▰", "◖))"]
             Text {
                 required property string modelData
                 text: modelData
@@ -124,6 +145,23 @@ Item {
                 font.family: "Ubuntu"
                 font.pixelSize: 13
             }
+        }
+        Text {
+            objectName: "unityClock"
+            anchors.verticalCenter: parent.verticalCenter
+            text: root.clockText
+            color: "#dfdbd2"
+            font.family: "Ubuntu"
+            font.pixelSize: 13
+        }
+        Text {
+            // The session indicator is not wired yet. Omit the fake power
+            // control in native mode; retain the original test fixture.
+            visible: !root.liveIndicators
+            text: "⏻"
+            color: "#dfdbd2"
+            font.family: "Ubuntu"
+            font.pixelSize: 13
         }
     }
 }
