@@ -28,10 +28,18 @@ pid=$!
 printf '%s\n' "$pid" > "$dir/shell-pid.txt"
 for ((i=0;i<20;i++)); do
     [[ ! -f "$dir/ready" ]] || break
-    kill -0 "$pid"
+    kill -0 "$pid" || break
     sleep 1
 done
-[[ -f "$dir/ready" ]]
+# Do not skip independent compositor evidence when client readiness fails.
+if [[ -f "$dir/ready" ]]; then
+    printf '0\n' > "$dir/readiness-status.txt"
+else
+    printf '1\n' > "$dir/readiness-status.txt"
+fi
+if [[ -r "/proc/$pid/maps" ]]; then
+    awk '$6 ~ /^\// && $6 ~ /(libQt6|[Pp]lasma|[Ll]ayer[Ss]hell|[Kk]irigami)/ {print $6}' "/proc/$pid/maps" | sort -u > "$dir/runtime-library-paths.txt"
+fi
 timeout 8 gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
     --method org.freedesktop.DBus.NameHasOwner org.kde.plasmashell > "$dir/plasma-owner.txt"
 [[ "$(cat "$dir/plasma-owner.txt")" == '(false,)' ]]
@@ -50,8 +58,13 @@ for ((i=0;i<5;i++)); do
     grep -q 'UNITYQT_GEOMETRY ' "$dir/kwin.log" && break
     sleep 1
 done
-python3 "$root/tools/check-standalone.py" "$dir" > "$dir/check.log" 2>&1
+check_rc=0
+python3 "$root/tools/check-standalone.py" "$dir" > "$dir/check.log" 2>&1 || check_rc=$?
+printf '%s\n' "$check_rc" > "$dir/check-status.txt"
+# Shut down gracefully even if readiness or geometry fails; preserve both results.
 touch "$dir/stop"
-wait "$pid"
+shutdown_rc=0
+wait "$pid" || shutdown_rc=$?
 pid=
-printf '0\n' > "$dir/shutdown-status.txt"
+printf '%s\n' "$shutdown_rc" > "$dir/shutdown-status.txt"
+[[ "$(cat "$dir/readiness-status.txt")" == 0 && "$check_rc" == 0 && "$shutdown_rc" == 0 ]]

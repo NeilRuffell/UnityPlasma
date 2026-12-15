@@ -42,7 +42,8 @@ host_socket="${WAYLAND_DISPLAY:?Run from your current Wayland desktop}"
 export UNITYQT_HOST_SOCKET="$(realpath "$host_socket")"
 export XDG_CONFIG_HOME="$stage/config" XDG_DATA_HOME="$stage/data" XDG_CACHE_HOME="$stage/cache" XDG_STATE_HOME="$stage/state"
 mkdir -p "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_STATE_HOME"
-# Keep the existing nested test's 150% scale; no host setting changes.
-export QT_SCALE_FACTOR=1.5 QT_SCALE_FACTOR_ROUNDING_POLICY=PassThrough
-unset QT_SCREEN_SCALE_FACTORS QT_DEVICE_PIXEL_RATIO SESSION_MANAGER LD_PRELOAD UNITYPLASMA_CONFIG_INIT
+# Fractional scale is set by the nested compositor's --scale option.
+# Do not multiply compositor DPR again through Qt's global scale override.
+export QT_SCALE_FACTOR_ROUNDING_POLICY=PassThrough
+unset QT_SCALE_FACTOR QT_SCREEN_SCALE_FACTORS QT_DEVICE_PIXEL_RATIO SESSION_MANAGER LD_PRELOAD UNITYPLASMA_CONFIG_INIT
 dbus-run-session -- bash tools/standalone-session.sh > "$dir/session.log" 2>&1

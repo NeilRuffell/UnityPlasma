@@ -47,3 +47,5 @@ Full nested namespace/reload gate passed at f76bba3. Same-account experimental i
 First same-account physical login and layout audit passed at 4b0c1ff. [Physical results and panel/widget architecture concern](docs/physical-login-results.md). Current alternate plasmashell remains a checkpoint, not a standalone shell.
 
 **Authoritative target:** [standalone architecture](docs/standalone-architecture.md). No plasmashell or stock widgets in final session. First independent surface gate: `bash qualify-standalone.sh` (no installation).
+
+First standalone gate compiled; runtime readiness failed before captures. Retry `bash qualify-standalone.sh` with corrected compositor scaling and diagnostics. No installation.

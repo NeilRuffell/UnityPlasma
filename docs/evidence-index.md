@@ -51,3 +51,5 @@ Unity source package 7.4.5+16.04.20190312-0ubuntu1, https://archive.ubuntu.com/u
 [First same-account physical login evidence and architecture concern](physical-login-results.md).
 
 [Standalone architecture and first independent surface gate](standalone-architecture.md) — pending host qualification.
+
+[First standalone build and readiness failure](standalone-architecture.md).

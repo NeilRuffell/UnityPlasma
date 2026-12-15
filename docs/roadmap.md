@@ -12,4 +12,4 @@ The detailed gates below are retained; the operator-approved implementation orde
 
 ## Next concrete task
 
-Operator confirmed standalone architecture. Run `bash qualify-standalone.sh` to qualify independent Qt layer surfaces and reserved workareas with no plasmashell. Subsequent phases in [standalone architecture](standalone-architecture.md) supersede containment-specific development above. Preserve existing live session; qualify independent shell restart and native session/service integration before migration. HUD last.
+Standalone probe built at 05ae444; readiness failed before captures. Retry `bash qualify-standalone.sh` with explicit nested KWin --scale 1.5 and client/geometry diagnostics. Keep strict assertions. Then independent process restart, actual maximize/workarea, native application/window integration and independent desktop/session. See [standalone architecture](standalone-architecture.md). HUD last.

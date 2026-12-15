@@ -41,3 +41,5 @@ All previous passes are scoped to their revision, fixture and test setup. There 
 [First same-account physical login and architecture concern](physical-login-results.md).
 
 **Architecture reset:** operator confirmed standalone Qt shell, no plasmashell, containments or stock applets. All previous physical/functional results are legacy implementation evidence only. New independent edge-surface candidate not yet built or qualified on host. See [standalone architecture](standalone-architecture.md).
+
+Standalone gate at 05ae444 built successfully with no Plasma libraries in ldd; initial readiness failed before captures or compositor audit. Correct scale source and add diagnostic evidence; retry pending. See standalone-architecture.md.

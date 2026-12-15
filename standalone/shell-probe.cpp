@@ -38,6 +38,11 @@ int main(int argc, char **argv)
     const QDir panel(args[1]), launcher(args[2]), evidence(args[3]);
     if (!evidence.exists()) return 2;
     const auto screens = app.screens();
+    qInfo() << "UNITYQT_START" << QGuiApplication::platformName()
+            << "screens" << screens.size() << "QT_SCALE_FACTOR" << qgetenv("QT_SCALE_FACTOR");
+    for (auto *s : screens)
+        qInfo() << "UNITYQT_SCREEN" << s->name() << s->geometry()
+                << "screen DPR" << s->devicePixelRatio();
     if (screens.size() != 2) return 3;
     std::vector<Surface> surfaces;
     using L = LayerShellQt::Window;
@@ -68,7 +73,11 @@ int main(int argc, char **argv)
                              : QSize(64,screen->geometry().height()-24));
             view->setSource(QUrl::fromLocalFile(top ? panel.filePath("PanelSurface.qml")
                                                    : launcher.filePath("LauncherSurface.qml")));
-            if (view->status() != QQuickView::Ready || !view->rootObject()) return 4;
+            if (view->status() != QQuickView::Ready || !view->rootObject()) {
+                qCritical() << "UNITYQT_QML_FAILED" << kind << screen->name()
+                            << view->status() << view->errors();
+                return 4;
+            }
             auto *item = view->rootObject();
             if (top) {
                 if (!item->setProperty("useSystemFonts",true)
@@ -91,12 +100,19 @@ int main(int argc, char **argv)
             return;
         }
         if (captured) return;
+        bool ready = true;
         for (const auto &s : surfaces) {
             const auto g=s.screen->geometry();
             const QSize expected=s.kind=="panel" ? QSize(g.width(),24) : QSize(64,g.height()-24);
-            if (!s.view->isExposed() || s.view->size()!=expected) return;
-            if (s.kind=="launcher" && !s.view->rootObject()->property("allTilesReady").toBool()) return;
+            const bool artwork=s.kind!="launcher" || s.view->rootObject()->property("allTilesReady").toBool();
+            const bool valid=s.view->isExposed() && s.view->size()==expected && artwork;
+            qInfo() << "UNITYQT_READINESS" << s.kind << s.screen->name()
+                    << "screen" << g << "expected" << expected << "actual" << s.view->size()
+                    << "exposed" << s.view->isExposed() << "artwork" << artwork
+                    << "window DPR" << s.view->devicePixelRatio() << "ready" << valid;
+            ready = ready && valid;
         }
+        if (!ready) return;
         for (size_t i=0;i<surfaces.size();++i) {
             const auto &s=surfaces[i];
             const auto g=s.screen->geometry();
@@ -105,7 +121,11 @@ int main(int argc, char **argv)
             const QString name=QStringLiteral("surface-%1.png").arg(int(i));
             if (img.isNull() || img.width()!=qRound(s.view->width()*dpr)
                 || img.height()!=qRound(s.view->height()*dpr)
-                || !img.save(evidence.filePath(name))) { app.exit(5); return; }
+                || !img.save(evidence.filePath(name))) {
+                qCritical() << "UNITYQT_CAPTURE_FAILED" << s.kind << s.screen->name()
+                            << "image" << img.size() << "window" << s.view->size() << "DPR" << dpr;
+                app.exit(5); return;
+            }
             QJsonObject row{{"kind",s.kind},{"screen",s.screen->name()},
                 {"sx",g.x()},{"sy",g.y()},{"sw",g.width()},{"sh",g.height()},
                 {"w",s.view->width()},{"h",s.view->height()},{"dpr",dpr},
@@ -116,6 +136,6 @@ int main(int argc, char **argv)
         if (!marker(evidence.filePath("ready"))) app.exit(6);
     });
     timer.start(500);
-    QTimer::singleShot(40000,&app,[&]{app.exit(8);});
+    QTimer::singleShot(60000,&app,[&]{qCritical()<<"UNITYQT_PROBE_TIMEOUT";app.exit(8);});
     return app.exec();
 }

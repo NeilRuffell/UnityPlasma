@@ -48,3 +48,5 @@ Full namespace/reload gate passed at f76bba3 with default GPU/threaded rendering
 First physical login/layout and stock config hash check pass at 4b0c1ff; operator questions dependence on Plasma panels/widgets. Read physical-login-results.md before changing runtime. Current alternative plasmashell is not standalone. Preserve checkpoint; investigate independent Qt surfaces/native KDE services and clarify plasmashell boundary. No live restart or logout; live updates still pending.
 
 Operator explicitly confirmed standalone UnityQt shell (no plasmashell, containments, stock applets). Read standalone-architecture.md first. First gate bash qualify-standalone.sh. Current physical login is legacy checkpoint; do not install or restart it for this test. Reuse rendering QML and assets; migrate hosting and service integration. Direct existing-account login and app-preserving updates remain required.
+
+First standalone gate at 05ae444 compiled, ldd no Plasma libs, runtime readiness failed. Retry bash qualify-standalone.sh with corrected compositor scale and per-surface diagnostics. No installed changes; preserve current legacy login. See standalone-architecture.md.
