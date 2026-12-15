@@ -37,6 +37,7 @@ if not p.exists():
     temp.replace(p)
 PY
 printf '%s\n' "$url"
+printf '%s  %s\n' '2da7394bdf41800004feb9d452d2a8370d98def7d279187188e12655e43f8887' "reference/cache/$pkg" | sha256sum -c -
 sha256sum "reference/cache/$pkg"
 dpkg-deb -f "reference/cache/$pkg" Package Version
 work="$(mktemp -d "$PWD/reference/cache/theme-XXXXXXXX")"
@@ -44,9 +45,21 @@ dpkg-deb -x "reference/cache/$pkg" "$work"
 theme="$work/usr/share/themes/Ambiance/gtk-3.0"
 [[ -f "$theme/gtk.css" ]]
 # Include historical theme CSS and images, not the operator's personal config.
-cp -a "$theme" "$dir/ambiance-gtk3"
+python3 tools/extract-panel-css.py "$theme" "$dir/panel-reference.css"
 cc -Wall -Wextra tests/gtk-panel-reference.c -o "$work/probe" $(pkg-config --cflags --libs gtk+-3.0)
 mkdir -p "$work/config" "$work/data" "$work/cache"
 env -u GTK_THEME -u GTK_PATH -u GTK_MODULES \
     XDG_CONFIG_HOME="$work/config" XDG_DATA_HOME="$work/data" XDG_CACHE_HOME="$work/cache" \
-    "$work/probe" "$theme/gtk.css" "$dir"
+    "$work/probe" "$dir/panel-reference.css" "$dir"
+bash build.sh > "$dir/build.log" 2>&1
+result=0
+for pair in 1:24 1.25:30 1.5:36 1.75:42 2:48; do
+    scale="${pair%:*}"
+    h="${pair#*:}"
+    env -u QT_SCREEN_SCALE_FACTORS -u QT_DEVICE_PIXEL_RATIO \
+        QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_SCALE_FACTOR="$scale" \
+        QT_SCALE_FACTOR_ROUNDING_POLICY=PassThrough \
+        timeout 20 ./build/panel-probe "$dir/panel-$scale.png" "$dir/gtk-strip-$h.png" "$dir/diff-$scale.png" \
+        > "$dir/panel-$scale.log" 2>&1 || result=1
+done
+exit "$result"

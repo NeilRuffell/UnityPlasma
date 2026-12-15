@@ -2,6 +2,7 @@
 #include <gtk/gtk.h>
 #include <cairo.h>
 #include <stdio.h>
+#include <string.h>
 
 static unsigned errors = 0;
 static void parse_error(GtkCssProvider *p, GtkCssSection *s, const GError *e, gpointer unused) {
@@ -27,7 +28,7 @@ int main(int argc, char **argv) {
     /* PanelStyle.cpp GetStyleContext(TITLE) */
     gtk_widget_path_append_type(path, GTK_TYPE_WIDGET);
     gtk_widget_path_append_type(path, GTK_TYPE_WIDGET);
-    gtk_widget_path_iter_set_name(path, -1, "UnityPanelWidget");
+    gtk_widget_path_iter_set_object_name(path, -1, "UnityPanelWidget");
     gtk_style_context_set_path(ctx, path);
     gtk_style_context_add_class(ctx, "background");
     gtk_style_context_add_class(ctx, "gnome-panel-menu-bar");
@@ -43,6 +44,17 @@ int main(int argc, char **argv) {
         gtk_render_background(ctx,cr,0,0,1,h);
         gtk_render_frame(ctx,cr,0,0,1,h);
         cairo_surface_flush(s);
+        const unsigned char *data = cairo_image_surface_get_data(s);
+        int stride = cairo_image_surface_get_stride(s);
+        guint32 top = 0, bottom = 0;
+        memcpy(&top, data, sizeof(top));
+        memcpy(&bottom, data + (h-1)*stride, sizeof(bottom));
+        printf("height %d top %08x bottom %08x\n", h, top, bottom);
+        /* Reject fallback/non-opaque renders independently of candidate. */
+        if ((top >> 24) != 255 || (bottom >> 24) != 255 ||
+            ((top >> 16) & 255) < 90 || ((top >> 16) & 255) > 105 ||
+            ((bottom >> 16) & 255) < 55 || ((bottom >> 16) & 255) > 70 ||
+            top == bottom) status=6;
         char *name = g_strdup_printf("%s/gtk-strip-%d.png",argv[2],h);
         if (cairo_surface_write_to_png(s,name) != CAIRO_STATUS_SUCCESS) status=4;
         cairo_surface_t *wide = cairo_image_surface_create(CAIRO_FORMAT_ARGB32,1366,h);

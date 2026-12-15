@@ -1,22 +1,24 @@
 import QtQuick
+import QtQuick.Window
 
 Item {
     id: root
     implicitWidth: 1366
     implicitHeight: 24
-    // Provisional fixture values until historical sources are measured.
+    // Xenial Ambiance apps/unity.css: shade(dark_bg_color, 1.5 / 1.04).
+    // RGB endpoints derived by GTK HSL shade; physical one-row frame is a fractional-DPR adaptation.
     Rectangle {
         anchors.fill: parent
         gradient: Gradient {
-            GradientStop { position: 0; color: "#4c4844" }
-            GradientStop { position: 1; color: "#302e2b" }
+            GradientStop { position: 0; color: Qt.rgba(91.875/255, 89.625/255, 80.625/255, 1) }
+            GradientStop { position: 1; color: Qt.rgba(62.504/255, 61.422/255, 57.096/255, 1) }
         }
     }
     Rectangle {
-        anchors.bottom: parent.bottom
+        anchors.top: parent.top
         width: parent.width
-        height: 1
-        color: "#23211f"
+        height: 1 / Math.max(1, root.Screen.devicePixelRatio)
+        color: "#626055"
     }
     Text {
         anchors.left: parent.left
@@ -27,7 +29,7 @@ Item {
         font.family: "Ubuntu"
         font.pixelSize: 13
         font.bold: true
-        color: "#dfdbd6"
+        color: "#dfdbd2"
     }
     Row {
         anchors.right: parent.right
@@ -39,7 +41,7 @@ Item {
             Text {
                 required property string modelData
                 text: modelData
-                color: "#dfdbd6"
+                color: "#dfdbd2"
                 font.family: "Ubuntu"
                 font.pixelSize: 13
             }

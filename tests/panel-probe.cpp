@@ -9,8 +9,8 @@
 int main(int argc, char **argv) {
     QGuiApplication app(argc, argv);
     const auto args = app.arguments();
-    if (args.size() != 2) {
-        qCritical() << "usage: panel-probe OUTPUT.png | --preview";
+    if (args.size() != 2 && args.size() != 4) {
+        qCritical() << "usage: panel-probe OUTPUT.png [REF_STRIP.png DIFF.png] | --preview";
         return 2;
     }
     QQuickView view;
@@ -33,7 +33,32 @@ int main(int argc, char **argv) {
         qInfo() << "logical" << view.size() << "pixels" << image.size()
                 << "DPR" << dpr << "geometry" << geometry << "paint" << paint << "saved" << saved;
         bool scale = qAbs(dpr - qEnvironmentVariable("QT_SCALE_FACTOR").toDouble()) < 0.01;
-        app.exit(geometry && paint && saved && scale ? 0 : 4);
+        bool comparison = true;
+        if (args.size() == 4) {
+            QImage ref(args.at(2));
+            comparison = geometry && !ref.isNull() && ref.width() == 1 && ref.height() == image.height();
+            if (comparison) {
+                const int x0 = image.width()/4, x1 = image.width()*3/4;
+                QImage diff(x1-x0, image.height(), QImage::Format_RGB32);
+                qint64 sum = 0, count = 0;
+                int maximum = 0;
+                for (int y=0; y<image.height(); ++y) {
+                    const QColor expected = ref.pixelColor(0,y);
+                    for (int x=x0; x<x1; ++x) {
+                        const QColor got = image.pixelColor(x,y);
+                        const int r=qAbs(got.red()-expected.red()), g=qAbs(got.green()-expected.green()), b=qAbs(got.blue()-expected.blue());
+                        maximum=qMax(maximum,qMax(r,qMax(g,b)));
+                        sum+=r+g+b; count+=3;
+                        diff.setPixelColor(x-x0,y,QColor(qMin(255,r*16),qMin(255,g*16),qMin(255,b*16)));
+                    }
+                }
+                const double mean=double(sum)/count;
+                const bool diffSaved=diff.save(args.at(3));
+                comparison=maximum<=3 && mean<=1.0 && diffSaved;
+                qInfo() << "background ROI" << x0 << x1 << "max channel error" << maximum << "mean channel error" << mean << "pass" << comparison;
+            }
+        }
+        app.exit(geometry && paint && saved && scale && comparison ? 0 : 4);
     });
     return app.exec();
 }
