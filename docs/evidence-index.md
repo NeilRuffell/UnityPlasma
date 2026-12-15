@@ -12,11 +12,13 @@ These are historical checkpoints, not current status assertions. They are retain
 | Indicators | [indicator-baseline](indicator-baseline.md), [indicator-results](indicator-results.md) |
 | Dash | [dash-baseline](dash-baseline.md), [dash-results](dash-results.md), [dash-geometry-results](dash-geometry-results.md) |
 | Session | [session-controls](session-controls.md), [session-import-results](session-import-results.md), [session-results](session-results.md) |
-| Outputs and preview | [output-baseline](output-baseline.md), [output-first-results](output-first-results.md), [output-results](output-results.md) |
+| Outputs and preview | [output-baseline](output-baseline.md), [output-first-results](output-first-results.md), [output-results](output-results.md), [preview results](preview-results.md) |
 
 ## Focused host commands
 
 From repository root after fast-forwarding the candidate branch: bash qualify-reference.sh (background/typography); bash qualify-launcher.sh (art); bash qualify-window.sh; bash qualify-controls.sh; bash qualify-tasks.sh; bash qualify-pins.sh; bash qualify-groups.sh; bash qualify-menu.sh (known strict failure); bash qualify-indicators.sh (separate indicator and menu statuses); bash qualify-dash.sh; bash qualify-session.sh; bash qualify-outputs.sh. Run the gate appropriate to changed behavior, not every test on every patch. Each qualification outputs a ZIP in the home directory. Inspect original archive, not just past summaries. Preview uses `bash preview.sh` and writes `~/unityplasma-preview-*.zip` on exit, including the nested desktop capture attempt, geometry, logs and provenance. See [preview evidence](preview-evidence.md).
+
+`bash qualify-xenial-reference.sh` collects authenticated historical package inventory into `~/unityplasma-xenial-reference-*.zip`; payloads remain in the disposable local sandbox. No installation.
 
 ## Reference provenance
 

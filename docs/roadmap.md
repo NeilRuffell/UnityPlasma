@@ -12,4 +12,4 @@ Order is proposed for continuation, not a new user-approved design specification
 
 ## Next concrete task
 
-Read handoff/status, resolve candidate HEAD, inspect preview evidence if provided. Otherwise ask for the already requested whole-desktop screenshot or offer the existing preview command, and proceed with source/reference inventory where possible. Do not repeat completed panel/launcher baseline work merely because a new chat started. Inspect relevant original source and exact installed KDE release before editing. Keep focused gates and record findings.
+Preview startup capture passed; see [preview results](preview-results.md). Run `bash qualify-xenial-reference.sh` to inventory authenticated Xenial appearance packages without installing them. Review exact versions, hashes, original settings and payload paths, then obtain matched Unity VM screenshots/settings before tuning. Do not repeat unchanged baseline tests. The inventory is not a VM capture or a runtime appearance patch.

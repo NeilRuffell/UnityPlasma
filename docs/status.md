@@ -1,6 +1,6 @@
 # Current status — functional baseline / handoff
 
-Documentation checkpoint: source implementation c56f614495b9876c5ebb373def7887cc6597c72f. Latest completed automated host evidence is revision ba6511c0f2e6e0475a4a7965d7c369bac608aded, archive unityplasma-outputs-zpNCVr0r.zip (367 entries, CRC clean, both exit 0). The later preview commit is not covered by that automated test. Operator said "ok nice" after preview instructions but did not provide a screenshot or explicit startup/exit test result; do not infer acceptance.
+Latest preview evidence: revision d1ef46534a8d0f22ce838fe0311be5bb3bda471d, archive unityplasma-preview-upMPO6ic.zip (54 entries, CRC clean, outer/native/capture/geometry exit 0). See [preview results](preview-results.md). Prior two-output qualification ba6511c0f2e6e0475a4a7965d7c369bac608aded remains scoped to that revision. Physical pointer acceptance remains unconfirmed.
 
 Environment observed: Kubuntu 26.10, Plasma/KWin 6.7.5, Qt 6.11.2 in earlier evidence; re-read package versions when needed. Local checkout ~/Projects/UnityPlasma/source. Candidate branch development/panel-baseline. Main remains 6ea46059081da923a55a63ecf69f55ab3408328a at this checkpoint. No production installation.
 
@@ -20,7 +20,7 @@ Environment observed: Kubuntu 26.10, Plasma/KWin 6.7.5, Qt 6.11.2 in earlier evi
 | Dash | Catalog 132 apps on test host, filter/empty/launch/close pass; all three frames 900x570 logical, 1350x855 physical at 1.5 | Popup placement, actual keyboard/pointer use, lenses/files/blur/animation/Super |
 | Session menu | Six available action routes and invalid rejection pass through intercepted adapter | Real native action execution deliberately not tested; popup styling |
 | Multi-output | Two 1366x768 logical outputs at 1.5, four compositor-verified docks; fixture filtering on either monitor in separate runs | Cross-output movement, mixed DPI, work-area/maximize, hotplug/rearrangement and physical displays |
-| Interactive preview | Evidence-capture candidate added, not independently host-qualified | Whole desktop screenshot and operator feedback |
+| Interactive preview | Startup capture and geometry pass | Physical interaction acceptance; matched original VM images |
 | Performance | Not measured | Matched stock Plasma comparison |
 | Production session | Not implemented | Dedicated login session, reversible install/uninstall, defaults and recovery |
 | HUD | Not started | Last phase |
