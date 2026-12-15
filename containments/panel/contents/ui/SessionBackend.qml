@@ -1,10 +1,11 @@
 import QtQuick
-import org.kde.kworkspace as KWorkspace
+// Plasma 6.7.5 stock lock_logout applet uses this module.
+import org.kde.plasma.private.sessions as Sessions
 
 QtObject {
     id: backend
-    readonly property KWorkspace.SessionManagement session: KWorkspace.SessionManagement {}
-    readonly property bool ready: session.state === KWorkspace.SessionManagement.Ready
+    readonly property Sessions.SessionManagement session: Sessions.SessionManagement {}
+    readonly property bool ready: session.state === Sessions.SessionManagement.Ready
     readonly property var actions: [
         {id:"lock", label:"Lock Screen", available:session.canLock},
         {id:"switch", label:"Switch User…", available:session.canSwitchUser && session.canLock},
@@ -21,10 +22,10 @@ QtObject {
         switch(action) {
         case "lock": session.lock(); break
         case "switch": session.switchUser(); break
-        case "logout": session.requestLogout(KWorkspace.SessionManagement.ForcePrompt); break
+        case "logout": session.requestLogout(Sessions.SessionManagement.ForcePrompt); break
         case "suspend": session.suspend(); break
-        case "restart": session.requestReboot(KWorkspace.SessionManagement.ForcePrompt); break
-        case "shutdown": session.requestShutdown(KWorkspace.SessionManagement.ForcePrompt); break
+        case "restart": session.requestReboot(Sessions.SessionManagement.ForcePrompt); break
+        case "shutdown": session.requestShutdown(Sessions.SessionManagement.ForcePrompt); break
         default: return false
         }
         return true

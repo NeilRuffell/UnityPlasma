@@ -103,6 +103,7 @@ s=s[:start]+"""    function dispatch(action) {
 """+s[end:]
 p.write_text(s)
 PYSESSION
+cp "$UNITY_STAGE/contents/ui/SessionBackend.qml" "$dir/staged-session-backend.qml"
 # Add the capture hook only to the disposable staged copy. Shared paint source is unchanged.
 python3 - "$UNITY_STAGE/contents/ui/main.qml" <<'PY'
 import pathlib,sys

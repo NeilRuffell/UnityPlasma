@@ -326,7 +326,7 @@ if [[ -f "$XDG_CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc" ]]; then
         keep && /^plugin=org.unityplasma.panel$/ { print section; print; }
     ' "$XDG_CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc" > "$UNITY_EVIDENCE/nested-panel-config.txt"
 fi
-if grep -E 'org\.unityplasma\.(panel|launcher)/.*(TypeError|ReferenceError|Binding loop)' "$UNITY_EVIDENCE/plasmashell.log"; then
+if grep -E 'org\.unityplasma\.(panel|launcher)/.*(TypeError|ReferenceError|Binding loop|module .* is not installed|Type .* unavailable)' "$UNITY_EVIDENCE/plasmashell.log"; then
     exit 1
 fi
 touch "$UNITY_EVIDENCE/nested-pass"
