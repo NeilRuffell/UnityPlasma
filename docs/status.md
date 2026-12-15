@@ -39,3 +39,5 @@ Wayland client mapToGlobal reports launcher y=0 while actual KWin dock y=24. Qt 
 All previous passes are scoped to their revision, fixture and test setup. There has not been a comprehensive regression after every later change. No claimed percentage of visual fidelity or lower RAM/CPU/GPU usage.
 
 [First same-account physical login and architecture concern](physical-login-results.md).
+
+**Architecture reset:** operator confirmed standalone Qt shell, no plasmashell, containments or stock applets. All previous physical/functional results are legacy implementation evidence only. New independent edge-surface candidate not yet built or qualified on host. See [standalone architecture](standalone-architecture.md).

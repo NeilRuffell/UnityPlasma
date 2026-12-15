@@ -50,3 +50,5 @@ Current milestone: ed99acd7 alternate shell gate passed. Experimental registrati
 Operator correction: same-account direct login and live shell-only update required; dedicated-account registration retired. See same-account-session.md; next nested reload gate.
 
 Namespace attempt at 3bbd093 failed bytewise stock comparison; recover disposable configuration before further changes. See same-account-session.md.
+
+Operator confirmed standalone architecture; docs/standalone-architecture.md supersedes previous hosting decisions. First independent edge surface gate, no installed changes.

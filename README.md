@@ -1,6 +1,6 @@
 # UnityPlasma
 
-Native Unity 7 shell layer for KDE Plasma 6 / KWin Wayland. Private development project; not a separate compositor or a new desktop stack. Historical target: Ubuntu 16.04 Unity 7.4.5, package `7.4.5+16.04.20190312-0ubuntu1`.
+UnityQt: standalone Unity 7 shell target using Qt 6 and unmodified KWin Wayland; previous Plasma-hosted implementation retained as legacy checkpoint. Private development project; not a separate compositor or a new desktop stack. Historical target: Ubuntu 16.04 Unity 7.4.5, package `7.4.5+16.04.20190312-0ubuntu1`.
 
 ## Current status
 
@@ -45,3 +45,5 @@ Recovered configuration and crash diagnostics: saved profiles unchanged; Mesa re
 Full nested namespace/reload gate passed at f76bba3. Same-account experimental installer: `bash install-session.sh`; first direct login and physical check still unqualified. See [same-account session](docs/same-account-session.md). No separate account or conversion script.
 
 First same-account physical login and layout audit passed at 4b0c1ff. [Physical results and panel/widget architecture concern](docs/physical-login-results.md). Current alternate plasmashell remains a checkpoint, not a standalone shell.
+
+**Authoritative target:** [standalone architecture](docs/standalone-architecture.md). No plasmashell or stock widgets in final session. First independent surface gate: `bash qualify-standalone.sh` (no installation).

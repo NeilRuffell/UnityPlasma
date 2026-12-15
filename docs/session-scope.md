@@ -15,3 +15,5 @@ Alternate shell gate passed at ed99acd7; see experimental-install.md for scoped 
 **Operator correction:** dedicated test account rejected. Direct login with existing user, in-session shell-only updates; see same-account-session.md. Supersedes earlier dedicated-account proposal.
 
 Operator raised no-Plasma-panels/widgets requirement after first physical login. Current containments and stock applets are a baseline, not evidence of an independent shell. See physical-login-results.md for recommended standalone Qt surface investigation and unresolved desktop-host boundary.
+
+**Confirmed architecture override:** standalone UnityQt, no plasmashell process, panel containments or stock widgets in final session. Native KWin/KDE services retained where appropriate. See standalone-architecture.md for migration gates. Prior alternate shell implementation is legacy evidence.

@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+root="$PWD"
+mkdir -p evidence sandbox
+dir="$(mktemp -d "$root/evidence/standalone-XXXXXXXX")"
+stage="$(mktemp -d "$root/sandbox/standalone-XXXXXXXX")"
+archive="$HOME/unityplasma-${dir##*/}.zip"
+finish() {
+    rc=$?
+    trap - EXIT
+    printf '%s\n' "$rc" > "$dir/exit-status.txt"
+    python3 - "$dir" "$archive" <<'PY'
+import pathlib,sys,zipfile
+p=pathlib.Path(sys.argv[1])
+with zipfile.ZipFile(sys.argv[2],"x",compression=zipfile.ZIP_DEFLATED) as z:
+    for f in sorted(p.rglob("*")):
+        if f.is_file() and not f.is_symlink(): z.write(f,f.relative_to(p))
+PY
+    printf 'Evidence: %s\n' "$archive"
+    exit "$rc"
+}
+trap finish EXIT
+{ git rev-parse HEAD; git status --short; dpkg-query -W kwin-wayland qt6-declarative-dev; dpkg-query -W '*layershellqt*' || true; } > "$dir/environment.txt" 2>&1
+cmake -S . -B build/standalone -DUNITY_STANDALONE_TEST=ON > "$dir/configure.log" 2>&1
+cmake --build build/standalone --target unityqt-shell-probe launcher-art -j2 > "$dir/build.log" 2>&1
+ldd build/standalone/unityqt-shell-probe > "$dir/linkage.txt"
+if grep -Ei 'lib(plasma|KF6Plasma)' "$dir/linkage.txt"; then exit 1; fi
+theme="$(kreadconfig6 --file kdeglobals --group Icons --key Theme --default breeze)"
+python3 tools/stage-panel.py "$stage/panel" > "$dir/panel-stage.log" 2>&1
+python3 tools/stage-launcher.py "$stage/reference" "$stage/launcher" > "$dir/launcher-stage.log" 2>&1
+env QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR=1 build/standalone/launcher-art \
+    "$stage/launcher/contents/ui/generated" "$theme" > "$dir/art.log" 2>&1
+# Only independent rendering files used by this first gate. No widget host,
+# task/session backend, or native power dispatch in the staged UI.
+rm "$stage/panel/contents/ui/SessionControls.qml" "$stage/panel/contents/ui/SessionBackend.qml"
+export UNITYQT_EVIDENCE="$dir" UNITYQT_STAGE="$stage"
+export UNITY_HOST_BUS="${DBUS_SESSION_BUS_ADDRESS:-}"
+host_socket="${WAYLAND_DISPLAY:?Run from your current Wayland desktop}"
+[[ "$host_socket" == /* ]] || host_socket="$XDG_RUNTIME_DIR/$host_socket"
+[[ -S "$host_socket" ]]
+export UNITYQT_HOST_SOCKET="$(realpath "$host_socket")"
+export XDG_CONFIG_HOME="$stage/config" XDG_DATA_HOME="$stage/data" XDG_CACHE_HOME="$stage/cache" XDG_STATE_HOME="$stage/state"
+mkdir -p "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_STATE_HOME"
+# Keep the existing nested test's 150% scale; no host setting changes.
+export QT_SCALE_FACTOR=1.5 QT_SCALE_FACTOR_ROUNDING_POLICY=PassThrough
+unset QT_SCREEN_SCALE_FACTORS QT_DEVICE_PIXEL_RATIO SESSION_MANAGER LD_PRELOAD UNITYPLASMA_CONFIG_INIT
+dbus-run-session -- bash tools/standalone-session.sh > "$dir/session.log" 2>&1

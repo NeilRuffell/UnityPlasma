@@ -12,4 +12,4 @@ The detailed gates below are retained; the operator-approved implementation orde
 
 ## Next concrete task
 
-First same-account physical login/layout audit passed at 4b0c1ff. Operator raised that Plasma panels/widgets were not intended. Align standalone Qt surface architecture before further containment-specific implementation; investigate LayerShellQt and native service integration. Preserve working baseline, no logout or live conversion. Live update and rollback must be qualified for selected architecture. See [physical results and architecture concern](physical-login-results.md). HUD last.
+Operator confirmed standalone architecture. Run `bash qualify-standalone.sh` to qualify independent Qt layer surfaces and reserved workareas with no plasmashell. Subsequent phases in [standalone architecture](standalone-architecture.md) supersede containment-specific development above. Preserve existing live session; qualify independent shell restart and native session/service integration before migration. HUD last.

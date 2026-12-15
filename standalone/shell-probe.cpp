@@ -1,0 +1,121 @@
+// Unity-owned Qt Quick windows; no Plasma containment or applet host.
+#include <QApplication>
+#include <QQuickView>
+#include <QQuickItem>
+#include <QScreen>
+#include <QTimer>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QImage>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QDebug>
+#include <LayerShellQt/Window>
+#include <memory>
+#include <vector>
+
+struct Surface {
+    QString kind;
+    QScreen *screen;
+    std::unique_ptr<QQuickView> view;
+};
+
+static bool marker(const QString &file)
+{
+    QFile f(file);
+    return f.open(QIODevice::WriteOnly | QIODevice::NewOnly) && f.write("ok\n") == 3;
+}
+
+int main(int argc, char **argv)
+{
+    QApplication app(argc, argv);
+    app.setApplicationName("unityqt-shell-probe");
+    app.setDesktopFileName("org.unityqt.shellprobe");
+    app.setQuitOnLastWindowClosed(false);
+    const auto args = app.arguments();
+    if (args.size() != 4 || !QGuiApplication::platformName().startsWith("wayland")) return 2;
+    const QDir panel(args[1]), launcher(args[2]), evidence(args[3]);
+    if (!evidence.exists()) return 2;
+    const auto screens = app.screens();
+    if (screens.size() != 2) return 3;
+    std::vector<Surface> surfaces;
+    using L = LayerShellQt::Window;
+    for (auto *screen : screens) {
+        for (const bool top : {true, false}) {
+            auto view = std::make_unique<QQuickView>();
+            const QString kind = top ? "panel" : "launcher";
+            view->setScreen(screen);
+            view->setFlags(Qt::FramelessWindowHint);
+            view->setTitle("UnityQt standalone " + kind + " " + screen->name());
+            view->setResizeMode(QQuickView::SizeRootObjectToView);
+            auto *layer = L::get(view.get());
+            if (!layer) return 3;
+            layer->setScope(QStringLiteral("dock"));
+            layer->setScreen(screen);
+            layer->setLayer(L::LayerTop);
+            layer->setAnchors(top ? L::Anchors(L::AnchorTop | L::AnchorLeft | L::AnchorRight)
+                                  : L::Anchors(L::AnchorLeft | L::AnchorTop | L::AnchorBottom));
+            layer->setExclusiveEdge(top ? L::AnchorTop : L::AnchorLeft);
+            layer->setExclusiveZone(top ? 24 : 64);
+            layer->setDesiredSize(top ? QSize(0,24) : QSize(64,0));
+            layer->setKeyboardInteractivity(L::KeyboardInteractivityNone);
+            layer->setActivateOnShow(false);
+            layer->setMargins(QMargins());
+            // KWin 6.7.5 processes horizontally anchored exclusive surfaces
+            // first within a layer; launcher uses the remaining work area.
+            view->resize(top ? QSize(screen->geometry().width(),24)
+                             : QSize(64,screen->geometry().height()-24));
+            view->setSource(QUrl::fromLocalFile(top ? panel.filePath("PanelSurface.qml")
+                                                   : launcher.filePath("LauncherSurface.qml")));
+            if (view->status() != QQuickView::Ready || !view->rootObject()) return 4;
+            auto *item = view->rootObject();
+            if (top) {
+                if (!item->setProperty("useSystemFonts",true)
+                    || !item->setProperty("titleText","Ubuntu Desktop")
+                    || !item->setProperty("liveIndicators",true)
+                    || !item->setProperty("sessionEnabled",false)) return 4;
+            } else if (!item->setProperty("liveMode",false)) return 4;
+            view->show();
+            surfaces.push_back({kind, screen, std::move(view)});
+        }
+    }
+    // First gate tests fixed initial topology only. Never touch a stale QScreen.
+    QObject::connect(&app,&QGuiApplication::screenRemoved,&app,[&](QScreen*){app.exit(7);});
+    QObject::connect(&app,&QGuiApplication::screenAdded,&app,[&](QScreen*){app.exit(7);});
+    bool captured = false;
+    QTimer timer;
+    QObject::connect(&timer,&QTimer::timeout,&app,[&]{
+        if (QFileInfo::exists(evidence.filePath("stop"))) {
+            app.quit();
+            return;
+        }
+        if (captured) return;
+        for (const auto &s : surfaces) {
+            const auto g=s.screen->geometry();
+            const QSize expected=s.kind=="panel" ? QSize(g.width(),24) : QSize(64,g.height()-24);
+            if (!s.view->isExposed() || s.view->size()!=expected) return;
+            if (s.kind=="launcher" && !s.view->rootObject()->property("allTilesReady").toBool()) return;
+        }
+        for (size_t i=0;i<surfaces.size();++i) {
+            const auto &s=surfaces[i];
+            const auto g=s.screen->geometry();
+            const auto img=s.view->grabWindow();
+            const auto dpr=s.view->devicePixelRatio();
+            const QString name=QStringLiteral("surface-%1.png").arg(int(i));
+            if (img.isNull() || img.width()!=qRound(s.view->width()*dpr)
+                || img.height()!=qRound(s.view->height()*dpr)
+                || !img.save(evidence.filePath(name))) { app.exit(5); return; }
+            QJsonObject row{{"kind",s.kind},{"screen",s.screen->name()},
+                {"sx",g.x()},{"sy",g.y()},{"sw",g.width()},{"sh",g.height()},
+                {"w",s.view->width()},{"h",s.view->height()},{"dpr",dpr},
+                {"file",name}};
+            qInfo().noquote()<<"UNITYQT_SURFACE"<<QJsonDocument(row).toJson(QJsonDocument::Compact);
+        }
+        captured=true;
+        if (!marker(evidence.filePath("ready"))) app.exit(6);
+    });
+    timer.start(500);
+    QTimer::singleShot(40000,&app,[&]{app.exit(8);});
+    return app.exec();
+}

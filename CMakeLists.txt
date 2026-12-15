@@ -43,3 +43,11 @@ if(UNITY_CONFIG_NAMESPACE_TEST)
     add_library(unity-config-init SHARED session/config-init.cpp)
     target_link_libraries(unity-config-init PRIVATE KF6::ConfigCore Qt6::Core)
 endif()
+
+# Standalone shell qualification; existing legacy targets remain reproducible.
+option(UNITY_STANDALONE_TEST "Build UnityQt independent Wayland surfaces" OFF)
+if(UNITY_STANDALONE_TEST)
+    find_package(LayerShellQt REQUIRED)
+    add_executable(unityqt-shell-probe standalone/shell-probe.cpp)
+    target_link_libraries(unityqt-shell-probe PRIVATE Qt6::Quick Qt6::Widgets LayerShellQt::Interface)
+endif()
