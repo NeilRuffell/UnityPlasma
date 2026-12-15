@@ -12,4 +12,4 @@ The detailed gates below are retained; the operator-approved implementation orde
 
 ## Next concrete task
 
-Migrated-profile first-exit isolation and reload passed at 55a767a; restarted shell crashed on final shutdown. Recover final disposable config and scoped crash stack with `python3 tools/recover-config-namespace.py config-namespace-WSZ2sUdc` (no nested run). Diagnose before enabling same-account registration. See [same-account evidence](same-account-session.md). Then native login routing/live update rollback, physical displays and native-styled indicators. HUD last.
+Recovered second-shutdown diagnostics confirm byte-identical saved configurations and locate the fault in Mesa Gallium. Run `bash qualify-config-namespace.sh` with new graphics logging, normal render-loop selection and strict clean shutdown. Optional basic render-loop comparison is diagnostic only if the crash recurs. See [same-account evidence](same-account-session.md). Then native login routing/live update rollback, physical displays and native-styled indicators. HUD last.

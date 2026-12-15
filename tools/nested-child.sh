@@ -44,8 +44,16 @@ fi
 shell_command=(plasmashell)
 if [[ "${UNITY_NAMESPACE_GATE:-}" == 1 ]]; then
     kbuildsycoca6 --noincremental > "$UNITY_EVIDENCE/namespace/sycoca.log" 2>&1
-    shell_command=(env "LD_PRELOAD=$UNITY_CONFIG_INIT_LIB" UNITYPLASMA_CONFIG_INIT=1 \
-        /usr/bin/plasmashell --no-respawn --shell-plugin org.unityplasma.desktop)
+    # Diagnostics are scoped to the disposable shell processes only.
+    render_loop="${UNITY_NAMESPACE_RENDER_LOOP:-default}"
+    printf '%s\n' "$render_loop" > "$UNITY_EVIDENCE/namespace/requested-render-loop.txt"
+    shell_command=(env QSG_INFO=1 "LD_PRELOAD=$UNITY_CONFIG_INIT_LIB" UNITYPLASMA_CONFIG_INIT=1)
+    case "$render_loop" in
+        default) ;;
+        basic) shell_command+=(QSG_RENDER_LOOP=basic) ;;
+        *) echo "Invalid diagnostic render loop" >&2; exit 2 ;;
+    esac
+    shell_command+=(/usr/bin/plasmashell --no-respawn --shell-plugin org.unityplasma.desktop)
 fi
 "${shell_command[@]}" > "$UNITY_EVIDENCE/plasmashell.log" 2>&1 &
 shell_pid=$!
@@ -450,6 +458,10 @@ if [[ "${UNITY_NAMESPACE_GATE:-}" == 1 ]]; then
     shutdown_rc=0
     wait "$shell_pid" || shutdown_rc=$?
     printf '%s\n' "$shutdown_rc" > "$UNITY_EVIDENCE/namespace/shutdown-exit-status.txt"
+    # Preserve graphics initialization details regardless of shutdown result.
+    grep -Ei 'qt\.scenegraph\.general|qt\.rhi|GL_VENDOR|GL_RENDERER|GL_VERSION|render loop' \
+        "$UNITY_EVIDENCE/plasmashell.log" "$UNITY_EVIDENCE/reload/restarted-plasmashell.log" \
+        > "$UNITY_EVIDENCE/namespace/rendering.log" || true
     # Capture/check the final configuration independently of process exit.
     # A crash must remain a gate failure even when all settings survived.
     config_rc=0

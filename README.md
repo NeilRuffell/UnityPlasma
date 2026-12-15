@@ -39,3 +39,5 @@ First namespace gate failed; diagnostic recovery (no new nested windows): `pytho
 Diagnostic recovered; retry `bash qualify-config-namespace.sh` with a migrated stock profile containing explicit opposing floating values. See same-account-session.md.
 
 Latest namespace gate: first-exit isolation/reload pass, second shutdown crash. Recover diagnostics with `python3 tools/recover-config-namespace.py config-namespace-WSZ2sUdc`; no new nested windows.
+
+Recovered configuration and crash diagnostics: saved profiles unchanged; Mesa rendering fault during termination. Retry `bash qualify-config-namespace.sh` with graphics logging; see same-account-session.md.

@@ -40,3 +40,5 @@ First namespace gate failed at 3bbd093; recover disposable files with python3 to
 Recovered config diagnostic: stock floating=0 additions match native KDE migration source; separate Unity config contains correct panel values. Retry bash qualify-config-namespace.sh with explicit migrated stock floating=1. Exact byte comparisons retained. See same-account-session.md; no installer yet.
 
 55a767a first-exit migrated-profile isolation and reload passed; second shell final shutdown crashed 139, final config gate not reached. Next recover with python3 tools/recover-config-namespace.py config-namespace-WSZ2sUdc. See same-account-session.md. No installation yet.
+
+Recovered 23a3qiq_ diagnostics: both configs byte-identical after crash; fault in Mesa Gallium worker thread during termination. Root cause unknown. Next bash qualify-config-namespace.sh with graphics diagnostics, normal render loop; optional --basic-render-loop for comparison only. No installer yet.
