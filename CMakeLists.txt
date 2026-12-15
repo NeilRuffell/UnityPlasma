@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.21)
+project(UnityPlasma LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+find_package(Qt6 REQUIRED COMPONENTS Quick Gui Qml)
+add_executable(panel-probe tests/panel-probe.cpp)
+target_link_libraries(panel-probe PRIVATE Qt6::Quick Qt6::Gui Qt6::Qml)
+target_compile_definitions(panel-probe PRIVATE PANEL_QML="${CMAKE_CURRENT_SOURCE_DIR}/containments/panel/contents/ui/PanelSurface.qml")
