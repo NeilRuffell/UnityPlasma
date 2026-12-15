@@ -227,7 +227,10 @@ if [[ -n "${UNITY_MENU_PROBE:-}" ]]; then
     QT_QPA_PLATFORMTHEME=kde "$UNITY_MENU_PROBE" > "$UNITY_EVIDENCE/menu-probe.log" 2>&1 &
     fixture_pid=$!
     trap 'kill "$monitor_pid" "$fixture_pid" "$shell_pid" 2>/dev/null || true; wait "$monitor_pid" "$fixture_pid" "$shell_pid" 2>/dev/null || true' EXIT
-    for ((i=0;i<28;i++)); do
+    python3 tools/menu-export-probe.py "$UNITY_EVIDENCE" > "$UNITY_EVIDENCE/menu-export-probe.log" 2>&1 &
+    export_pid=$!
+    trap 'kill "$export_pid" "$monitor_pid" "$fixture_pid" "$shell_pid" 2>/dev/null || true; wait "$export_pid" "$monitor_pid" "$fixture_pid" "$shell_pid" 2>/dev/null || true' EXIT
+    for ((i=0;i<34;i++)); do
         [[ ! -s "$UNITY_STAGE/contents/ui/menu-closed.png" ]] || break
         kill -0 "$shell_pid"
         sleep 1
@@ -241,6 +244,7 @@ if [[ -n "${UNITY_MENU_PROBE:-}" ]]; then
             failed=1
         fi
     done
+    wait "$export_pid" || failed=1
     wait "$fixture_pid" || failed=1
     kill "$monitor_pid" 2>/dev/null || true
     wait "$monitor_pid" 2>/dev/null || true

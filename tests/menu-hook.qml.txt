@@ -5,6 +5,7 @@
         property var captured: ({})
         property bool pending: false
         property bool sawFixture: false
+        property int desktopTicks: 0
         property string lastObservation: ""
         function labels(item, result, includeHidden) {
             if (!item || (!includeHidden && !item.visible)) return
@@ -18,6 +19,8 @@
             if (surface.width<100) return
             var title=windowTracker.activeTitle
             if (title.startsWith("UnityPlasma Menu Fixture ")) sawFixture=true
+            desktopTicks = sawFixture && !windowTracker.hasActiveWindow && !surface.menuVisible
+                ? desktopTicks+1 : 0
             var text=[], allText=[]
             labels(panel.menuItem,text,false)
             labels(panel.menuItem,allText,true)
@@ -39,7 +42,7 @@
             if (title==="UnityPlasma Menu Fixture C" && surface.menuVisible
                 && text.indexOf("ProbeFile")>=0 && text.indexOf("ProbeTools")>=0
                 && text.indexOf("ProbeEdit")<0 && text.indexOf("ProbeView")<0) name="menu-c"
-            if (sawFixture && !windowTracker.hasActiveWindow && !surface.menuVisible
+            if (desktopTicks>=5 && !windowTracker.hasActiveWindow && !surface.menuVisible
                 && text.indexOf("ProbeFile")<0 && text.indexOf("ProbeTools")<0) name="menu-closed"
             if (!name || captured[name]) return
             pending=true
