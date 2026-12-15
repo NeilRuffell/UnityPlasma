@@ -95,9 +95,11 @@ int main(int argc, char **argv)
     }
     const bool trayGate=qEnvironmentVariable("UNITYQT_TRAY_GATE")=="1";
     std::unique_ptr<TrayBackend> tray;
+    std::unique_ptr<TrayModel> trayModel;
     if (trayGate) {
         tray=std::make_unique<TrayBackend>();
         if (!tray->start()) {qCritical()<<"UNITYQT_TRAY_WATCHER_FAILED";return 15;}
+        trayModel=std::make_unique<TrayModel>(tray.get());
     }
     std::vector<std::unique_ptr<QQuickView>> dashes;
     std::vector<Surface> surfaces;
@@ -196,7 +198,7 @@ int main(int argc, char **argv)
             if (live) view->rootContext()->setContextProperty("unityWindowBackend",backend.get());
             view->rootContext()->setContextProperty("unityDashWindow",dashWindow);
             view->rootContext()->setContextProperty("unityMenuBackend",menus.get());
-            view->rootContext()->setContextProperty("unityTrayBackend",tray.get());
+            view->rootContext()->setContextProperty("unityTrayModel",trayModel.get());
             view->rootContext()->setContextProperty("unityTrayPrimary",screen==app.primaryScreen());
             view->setSource(QUrl::fromLocalFile(top ? panel.filePath(live ? "StandalonePanel.qml" : "PanelSurface.qml")
                                                    : launcher.filePath(live ? "StandaloneLauncher.qml" : "LauncherSurface.qml")));

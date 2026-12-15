@@ -6,6 +6,9 @@ shell=int((p/"after/shell-pid.txt").read_text())
 owner=re.fullmatch(r"\s*\((?:uint32\s+)?(\d+),\)\s*", (p/"tray-watcher-pid.txt").read_text())
 assert owner and int(owner.group(1))==shell,owner
 def read(phase):return json.loads((p/"after"/f"tray-{phase}.json").read_text())
+shell_log=(p/"after/shell.log").read_text()
+assert "UNITYQT_TRAY_REGISTER_AUTHORIZED" in shell_log,shell_log[-4000:]
+assert not any("StandalonePanel.qml:" in line and "TypeError" in line for line in shell_log.splitlines()),"Panel binding error"
 r=read("registered")
 assert len(r["registered"])==1 and len(r["panels"])==2,r
 primary=[s for s in r["panels"] if s["primary"]]

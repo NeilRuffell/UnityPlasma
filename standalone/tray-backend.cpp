@@ -116,20 +116,41 @@ void TrayBackend::RegisterStatusNotifierHost(const QString &service)
 }
 void TrayBackend::RegisterStatusNotifierItem(const QString &serviceOrPath)
 {
-    if (!calledFromDBus() || m_items.size()>=128) return;
+    if (!calledFromDBus() || m_items.size()>=128) {
+        qWarning()<<"UNITYQT_TRAY_REGISTER_REJECTED"<<"invalid context or item limit";
+        return;
+    }
     const auto sender=message().service();
+    qInfo()<<"UNITYQT_TRAY_REGISTER_REQUEST"<<sender<<serviceOrPath;
     const bool pathForm=serviceOrPath.startsWith('/');
     const QString service=pathForm ? sender : serviceOrPath;
     const QString path=pathForm ? serviceOrPath : QStringLiteral("/StatusNotifierItem");
     static const QRegularExpression pathPattern(QStringLiteral("^/(?:[A-Za-z0-9_]+(?:/[A-Za-z0-9_]+)*)?$"));
-    if (!pathPattern.match(path).hasMatch() || service.isEmpty() || service.size()>255) return;
+    if (!pathPattern.match(path).hasMatch() || service.isEmpty() || service.size()>255) {
+        qWarning()<<"UNITYQT_TRAY_REGISTER_REJECTED"<<"invalid service or path";
+        return;
+    }
     auto *iface=QDBusConnection::sessionBus().interface();
     if (!iface) return;
     const QDBusReply<QString> owner=iface->serviceOwner(service);
-    // Only accept registration of the caller's own service.
-    if (!owner.isValid() || owner.value()!=sender) return;
+    if (!owner.isValid() || owner.value().isEmpty()) {
+        qWarning()<<"UNITYQT_TRAY_REGISTER_REJECTED"<<"service owner unavailable"<<service;
+        return;
+    }
+    // KStatusNotifierItem 6.29 exports through a dedicated connection,
+    // but registers through the application's normal session connection.
+    // Resolve both through the bus daemon; reject unrelated processes.
     const QDBusReply<uint> pid=iface->servicePid(owner.value());
-    if (!pid.isValid() || !pid.value()) return;
+    const QDBusReply<uint> callerPid=iface->servicePid(sender);
+    const QDBusReply<uint> ownerUid=iface->serviceUid(owner.value());
+    const QDBusReply<uint> callerUid=iface->serviceUid(sender);
+    if (!pid.isValid() || !pid.value() || !callerPid.isValid() ||
+        pid.value()!=callerPid.value() || !ownerUid.isValid() ||
+        !callerUid.isValid() || ownerUid.value()!=callerUid.value()) {
+        qWarning()<<"UNITYQT_TRAY_REGISTER_REJECTED"<<"different or unverifiable process"<<sender<<owner.value();
+        return;
+    }
+    qInfo()<<"UNITYQT_TRAY_REGISTER_AUTHORIZED"<<sender<<owner.value()<<pid.value();
     const QString key=service+path;
     if (m_items.contains(key)) return;
     Item r;
@@ -181,6 +202,7 @@ void TrayBackend::fetch(const QString &key)
         const auto props=qdbus_cast<QVariantMap>(reply.arguments().first());
         const QString status=props.value("Status").toString();
         if (status!="Active" && status!="Passive" && status!="NeedsAttention") {
+            qWarning()<<"UNITYQT_TRAY_INVALID_STATUS"<<key<<status<<props.keys();
             if (!it->registered) remove(key);
             return;
         }
@@ -199,7 +221,9 @@ void TrayBackend::fetch(const QString &key)
         it->registered=true;it->model=model;
         if (initial) {
             emit StatusNotifierItemRegistered(key);
-            qInfo()<<"UNITYQT_TRAY_REGISTERED"<<key<<it->pid<<image.size();
+            qInfo()<<"UNITYQT_TRAY_REGISTERED"<<key<<it->pid<<image.size()
+                   <<"status"<<status<<"iconName"<<props.value("IconName")
+                   <<"pixmap type"<<props.value("IconPixmap").typeName();
         }
         if (initial || different) emit itemsChanged();
     });

@@ -71,3 +71,5 @@ Independent desktop backgrounds passed at e7209fe. Next `bash qualify-standalone
 Standalone menu gate compiled but native exporter was disabled at 89c5a2e; retry `bash qualify-standalone-menu.sh` with guarded registrar discovery ownership.
 
 Direct menu import passed at 843af6e. Next `bash qualify-standalone-tray.sh` (nested only).
+
+Standalone tray registration/model gate failed at 12e7ebf; retry `bash qualify-standalone-tray.sh` with corrected registration and QML model.

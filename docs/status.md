@@ -29,3 +29,5 @@ Independent desktop background gate passed at e7209fe; full-output geometry, sta
 Global menu gate 89c5a2e compiled and passed prior regressions, but Qt fixture reported native false and KWin menu address empty. Add guarded Wayland registrar discovery ownership; retry pending. No popup/input or X11 registrar qualification.
 
 Direct standalone menu import passed at 843af6e including strict property rename and real callback. Popup and efficient refresh remain pending. Independent StatusNotifier tray candidate next; no installed changes.
+
+Standalone tray gate 12e7ebf failed registration and QML model access; preceding regressions and both shutdowns pass. Correct separate same-process D-Bus connections and QML model visibility; retry pending.

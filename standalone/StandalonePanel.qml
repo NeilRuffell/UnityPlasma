@@ -7,9 +7,9 @@ PanelSurface {
     useSystemFonts: true
     liveIndicators: true
     sessionEnabled: false
-    readonly property var nativeTray: unityTrayBackend && unityTrayPrimary ? unityTrayBackend.items : []
+    readonly property var nativeTray: unityTrayModel && unityTrayPrimary ? unityTrayModel.items : []
     trayAttached: nativeTray.length>0
-    Binding { target: surface.traySlot; property: "width"; value: Math.min(224,surface.nativeTray.length*24); when: !!unityTrayBackend }
+    Binding { target: surface.traySlot; property: "width"; value: Math.min(224,surface.nativeTray.length*24); when: !!unityTrayModel }
     Row {
         parent: surface.traySlot
         height: parent.height

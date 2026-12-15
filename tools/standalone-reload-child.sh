@@ -228,7 +228,8 @@ fi
 if [[ "${UNITYQT_TRAY_GATE:-}" == 1 ]]; then
     timeout 8 gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
         --method org.freedesktop.DBus.GetConnectionUnixProcessID org.kde.StatusNotifierWatcher > "$dir/tray-watcher-pid.txt"
-    env QT_QPA_PLATFORMTHEME=kde "$root/build/standalone/menu-probe" --indicators > "$dir/indicator-probe.log" 2>&1 &
+    timeout 8 gdbus introspect --session --dest org.kde.StatusNotifierWatcher --object-path /StatusNotifierWatcher > "$dir/tray-watcher-introspection.txt"
+    env QT_QPA_PLATFORMTHEME=kde QT_LOGGING_RULES='kf.statusnotifieritem.debug=true' "$root/build/standalone/menu-probe" --indicators > "$dir/indicator-probe.log" 2>&1 &
     menu_pid=$!
     printf '%s\n' "$menu_pid" > "$dir/after/tray-fixture-pid.tmp"
     mv "$dir/after/tray-fixture-pid.tmp" "$dir/after/tray-fixture-pid.txt"
@@ -251,17 +252,17 @@ if [[ "${UNITYQT_TRAY_GATE:-}" == 1 ]]; then
         --method org.freedesktop.DBus.NameHasOwner org.kde.StatusNotifierWatcher > "$dir/tray-watcher-after-stop.txt"
     [[ "$(cat "$dir/tray-watcher-after-stop.txt")" == '(false,)' ]] || tray_rc=1
     printf '%s\n' "$tray_rc" > "$dir/tray-status.txt"
-    [[ "$tray_rc" == 0 ]]
 fi
 if [[ "${UNITYQT_MENU_GATE:-}" == 1 ]]; then
     timeout 8 gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
         --method org.freedesktop.DBus.NameHasOwner com.canonical.AppMenu.Registrar > "$dir/menu-registrar-after-stop.txt"
     [[ "$(cat "$dir/menu-registrar-after-stop.txt")" == '(false,)' ]]
     printf '%s\n' "$menu_rc" > "$dir/menu-status.txt"
-    [[ "$menu_rc" == 0 ]]
 fi
 kill -0 "$fixture"
 touch "$dir/fixture-stop"
 wait "$fixture"
 fixture=
 printf '0\n' > "$dir/reload-status.txt"
+# Preserve clean shutdown and both protocol checks even when a gate fails.
+[[ "${tray_rc:-0}" == 0 && "${menu_rc:-0}" == 0 ]]

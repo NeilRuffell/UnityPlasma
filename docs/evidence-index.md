@@ -36,3 +36,5 @@
 [Standalone menu export failure and registrar discovery correction](standalone-architecture.md).
 
 [Direct global menu pass and standalone tray candidate](standalone-architecture.md).
+
+[Tray registration failure and corrective candidate](standalone-architecture.md).

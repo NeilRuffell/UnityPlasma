@@ -54,4 +54,4 @@ First standalone gate at 05ae444 compiled, ldd no Plasma libs, runtime readiness
 Standalone edge surfaces passed at 5e8c568; next bash qualify-standalone-reload.sh, actual maximized fixture persists across shell-free gap. No installed changes. See standalone-architecture.md.
 ## Next concrete task
 
-Direct global-menu import passed at 843af6e. Run `bash qualify-standalone-tray.sh` for independent StatusNotifier watcher, real pixmap rendering and removal. Then menus/indicator interaction and native session/service integration, standalone direct login and live-update rollback. HUD last.
+Tray gate 12e7ebf failed registration and QML model access. Retry `bash qualify-standalone-tray.sh` with same-process PID/UID validation, separate QML model and diagnostics. Preserve strict checks. Then interactive menus/indicators, standalone native service/login and update rollback. HUD last.

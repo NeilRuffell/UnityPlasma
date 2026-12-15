@@ -67,3 +67,5 @@ Independent desktop background gate passed at e7209fe. Next bash qualify-standal
 Menu gate 89c5a2e: all earlier regressions pass, native menu export false, KWin address empty. Correct missing registrar discovery name in private Wayland gate only. Retry bash qualify-standalone-menu.sh. No full X11 registrar or installed changes.
 
 Direct menu gate passed at 843af6e, including old rename defect and native callback. Next bash qualify-standalone-tray.sh; primary-output tray watcher and pixmap candidate only. No installed changes.
+
+Tray gate 12e7ebf failed before pixmap rendering: same-process multiple D-Bus connections rejected by old guard, QML SCRIPTABLE false model. Corrective patch pending host qualification. Retry bash qualify-standalone-tray.sh. No installation.

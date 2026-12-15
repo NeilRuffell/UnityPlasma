@@ -13,7 +13,6 @@ class TrayBackend final : public QObject, protected QDBusContext {
     Q_PROPERTY(QStringList RegisteredStatusNotifierItems READ registeredItems)
     Q_PROPERTY(bool IsStatusNotifierHostRegistered READ hostRegistered)
     Q_PROPERTY(int ProtocolVersion READ protocolVersion)
-    Q_PROPERTY(QVariantList items READ items NOTIFY itemsChanged SCRIPTABLE false)
 public:
     explicit TrayBackend(QObject *parent=nullptr);
     ~TrayBackend() override;
@@ -47,4 +46,21 @@ private:
     QTimer m_timer;
     bool m_owned=false;
     int m_generation=0;
+};
+
+ // Separate QML-facing object: no exported D-Bus slots or private watcher
+ // properties are exposed to the panel. QML can read this scriptable property.
+class TrayModel final : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QVariantList items READ items NOTIFY itemsChanged)
+public:
+    explicit TrayModel(TrayBackend *backend,QObject *parent=nullptr)
+        :QObject(parent),m_backend(backend) {
+        connect(m_backend,&TrayBackend::itemsChanged,this,&TrayModel::itemsChanged);
+    }
+    QVariantList items() const {return m_backend->items();}
+signals:
+    void itemsChanged();
+private:
+    TrayBackend *m_backend;
 };
