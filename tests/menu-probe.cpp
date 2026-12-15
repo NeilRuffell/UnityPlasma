@@ -21,11 +21,21 @@ int main(int argc,char **argv) {
     window.show();
     window.activateWindow();
     qInfo()<<"menu fixture shown; native"<<bar->isNativeMenuBar();
-    QTimer::singleShot(6000,&app,[&]{
+    QTimer::singleShot(5000,&app,[&]{
         window.setWindowTitle("UnityPlasma Menu Fixture B");
         edit->setTitle("ProbeView");
-        qInfo()<<"menu fixture updated";
+        qInfo()<<"menu fixture renamed"<<edit->title()<<edit->menuAction()->text();
     });
-    QTimer::singleShot(13000,&app,[&]{window.close();qInfo()<<"menu fixture closed";app.quit();});
+    QTimer::singleShot(10000,&app,[&]{
+        // Separate structural change from property-only update.
+        bar->removeAction(edit->menuAction());
+        auto *tools=bar->addMenu("ProbeTools");
+        tools->addAction("ProbeBuild", [&]{qInfo()<<"probe build invoked";});
+        window.setWindowTitle("UnityPlasma Menu Fixture C");
+        QStringList labels;
+        for (auto *action : bar->actions()) labels.append(action->text());
+        qInfo()<<"menu fixture rebuilt"<<labels;
+    });
+    QTimer::singleShot(17000,&app,[&]{window.close();qInfo()<<"menu fixture closed";app.quit();});
     return app.exec();
 }

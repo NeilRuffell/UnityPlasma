@@ -2,35 +2,53 @@
         interval: 200
         repeat: true
         running: true
-        property int phase: 0
+        property var captured: ({})
         property bool pending: false
-        function labels(item, result) {
-            if (!item || !item.visible) return
+        property bool sawFixture: false
+        property string lastObservation: ""
+        function labels(item, result, includeHidden) {
+            if (!item || (!includeHidden && !item.visible)) return
             if (typeof item.text === "string" && item.text.length)
                 result.push(item.text.replace(/&/g,""))
             var children=item.children
             if (children)
-                for (var i=0;i<children.length;++i) labels(children[i],result)
+                for (var i=0;i<children.length;++i) labels(children[i],result,includeHidden)
         }
         onTriggered: {
-            if (pending || phase>=3 || !panel.menuItem || surface.width<100) return
-            var text=[]
-            labels(panel.menuItem,text)
+            if (surface.width<100) return
+            var title=windowTracker.activeTitle
+            if (title.startsWith("UnityPlasma Menu Fixture ")) sawFixture=true
+            var text=[], allText=[]
+            labels(panel.menuItem,text,false)
+            labels(panel.menuItem,allText,true)
+            var observation=JSON.stringify({
+                title:title, active:windowTracker.hasActiveWindow, available:panel.menuAvailable,
+                visible:surface.menuVisible, status:panel.menuApplet ? panel.menuApplet.status : -1,
+                labels:text, retainedLabels:allText
+            })
+            if (observation!==lastObservation) {
+                console.info("UNITY_MENU_OBSERVATION",observation)
+                lastObservation=observation
+            }
+            if (pending) return
             var name=""
-            if (phase===0 && windowTracker.activeTitle==="UnityPlasma Menu Fixture A"
-                && surface.menuVisible && text.indexOf("ProbeFile")>=0 && text.indexOf("ProbeEdit")>=0) name="menu-a"
-            if (phase===1 && windowTracker.activeTitle==="UnityPlasma Menu Fixture B"
-                && surface.menuVisible && text.indexOf("ProbeView")>=0 && text.indexOf("ProbeEdit")<0) name="menu-b"
-            if (phase===2 && !windowTracker.hasActiveWindow && !surface.menuVisible
-                && text.indexOf("ProbeFile")<0) name="menu-closed"
-            if (!name) return
+            if (title==="UnityPlasma Menu Fixture A" && surface.menuVisible
+                && text.indexOf("ProbeFile")>=0 && text.indexOf("ProbeEdit")>=0) name="menu-a"
+            if (title==="UnityPlasma Menu Fixture B" && surface.menuVisible
+                && text.indexOf("ProbeView")>=0 && text.indexOf("ProbeEdit")<0) name="menu-b"
+            if (title==="UnityPlasma Menu Fixture C" && surface.menuVisible
+                && text.indexOf("ProbeFile")>=0 && text.indexOf("ProbeTools")>=0
+                && text.indexOf("ProbeEdit")<0 && text.indexOf("ProbeView")<0) name="menu-c"
+            if (sawFixture && !windowTracker.hasActiveWindow && !surface.menuVisible
+                && text.indexOf("ProbeFile")<0 && text.indexOf("ProbeTools")<0) name="menu-closed"
+            if (!name || captured[name]) return
             pending=true
             console.info("UNITY_MENU_LABELS",name,JSON.stringify(text))
             var started=surface.grabToImage(function(result) {
                 var path=decodeURIComponent(Qt.resolvedUrl(name+".png").toString().replace(/^file:\/\//,""))
                 var ok=result.saveToFile(path)
                 console.info("UNITY_MENU_STATE",name,ok)
-                if(ok) phase++
+                if(ok) captured[name]=true
                 pending=false
             })
             if (!started) pending=false
