@@ -24,4 +24,5 @@ trap finish EXIT
 { git rev-parse HEAD; git status --short; date -Is; dpkg-query -W ubuntu-keyring gpgv dpkg; } > "$dir/environment.txt" 2>&1
 printf '%s\n' "$cache" > "$dir/cache-location.txt"
 printf 'Acquiring signed Xenial package metadata and original appearance packages. No installation.\n'
+python3 tools/test-xenial-signature.py > "$dir/signature-policy-tests.log" 2>&1
 python3 -u tools/inventory-xenial.py "$dir" "$cache" > "$dir/inventory.log" 2>&1

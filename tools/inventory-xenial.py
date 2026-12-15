@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import urllib.request
+from xenial_signature import verified_signers
 
 OUT, CACHE = (pathlib.Path(arg).resolve() for arg in sys.argv[1:])
 KEYRING = pathlib.Path("/usr/share/keyrings/ubuntu-archive-keyring.gpg")
@@ -67,8 +68,13 @@ def release(suite):
             signed = get(mirror + "/dists/" + suite + "/InRelease", attempt / "InRelease")
             plain = attempt / "Release"
             with (attempt / "gpgv.log").open("w") as log:
-                subprocess.run(["gpgv", "--keyring", str(KEYRING), "--output", str(plain),
-                                str(signed)], stdout=log, stderr=subprocess.STDOUT, check=True)
+                result = subprocess.run(["gpgv", "--status-fd", "1", "--keyring",
+                                         str(KEYRING), "--output", str(plain), str(signed)],
+                                        stdout=subprocess.PIPE, stderr=log, text=True)
+            (attempt / "gpgv-status.txt").write_text(result.stdout)
+            (attempt / "gpgv-exit-status.txt").write_text(str(result.returncode) + "\n")
+            signers = verified_signers(result.returncode, result.stdout)
+            (attempt / "verified-signers.json").write_text(json.dumps(signers, indent=2) + "\n")
             meta = fields(plain.read_text())
             if meta.get("Origin") != "Ubuntu" or meta.get("Codename") != "xenial" or meta.get("Suite") != suite:
                 raise ValueError("Wrong signed distribution")

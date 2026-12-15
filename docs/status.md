@@ -21,6 +21,7 @@ Environment observed: Kubuntu 26.10, Plasma/KWin 6.7.5, Qt 6.11.2 in earlier evi
 | Session menu | Six available action routes and invalid rejection pass through intercepted adapter | Real native action execution deliberately not tested; popup styling |
 | Multi-output | Two 1366x768 logical outputs at 1.5, four compositor-verified docks; fixture filtering on either monitor in separate runs | Cross-output movement, mixed DPI, work-area/maximize, hotplug/rearrangement and physical displays |
 | Interactive preview | Startup capture and geometry pass | Physical interaction acceptance; matched original VM images |
+| Historical appearance inventory | First attempt blocked by missing legacy DSA co-signature key; RSA good | Retry strict machine-status verifier; original VM matching pending |
 | Performance | Not measured | Matched stock Plasma comparison |
 | Production session | Not implemented | Dedicated login session, reversible install/uninstall, defaults and recovery |
 | HUD | Not started | Last phase |
