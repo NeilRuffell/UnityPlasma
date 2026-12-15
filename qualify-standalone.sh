@@ -13,9 +13,7 @@ if [[ "${UNITYQT_TRAY_GATE:-}" == 1 ]]; then prefix=standalone-tray; fi
 if [[ "${UNITYQT_TRAY_ACTION_GATE:-}" == 1 ]]; then prefix=standalone-tray-actions; fi
 if [[ "${UNITYQT_TRAY_SIGNAL_GATE:-}" == 1 ]]; then prefix=standalone-tray-signals; fi
 if [[ "${UNITYQT_MENU_SIGNAL_GATE:-}" == 1 ]]; then prefix=standalone-menu-signals; fi
-if [[ "${UNITYQT_MENU_POPUP_GATE:-}" == 1 ]]; then prefix=standalone-menu-popup; fi
-if [[ "${UNITYQT_MENU_INTERACTION_GATE:-}" == 1 ]]; then prefix=standalone-menu-interaction; fi
-if [[ "${UNITYQT_MENU_CASCADE_GATE:-}" == 1 ]]; then prefix=standalone-menu-cascade; fi
+if [[ "${UNITYQT_NATIVE_MENU_GATE:-}" == 1 ]]; then prefix=standalone-native-controls; fi
 dir="$(mktemp -d "$root/evidence/$prefix-XXXXXXXX")"
 stage="$(mktemp -d "$root/sandbox/standalone-XXXXXXXX")"
 archive="$HOME/unityplasma-${dir##*/}.zip"
@@ -47,7 +45,7 @@ env QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR=1 build/standalone/launcher-art \
 # Only independent rendering files used by this first gate. No widget host,
 # task/session backend, or native power dispatch in the staged UI.
 rm "$stage/panel/contents/ui/SessionControls.qml" "$stage/panel/contents/ui/SessionBackend.qml"
-cp standalone/StandalonePanel.qml standalone/StandaloneMenuPopup.qml "$stage/panel/contents/ui/"
+cp standalone/StandalonePanel.qml "$stage/panel/contents/ui/"
 cp standalone/StandaloneLauncher.qml standalone/StandaloneDash.qml "$stage/launcher/contents/ui/"
 export UNITYQT_EVIDENCE="$dir" UNITYQT_STAGE="$stage"
 export UNITY_HOST_BUS="${DBUS_SESSION_BUS_ADDRESS:-}"

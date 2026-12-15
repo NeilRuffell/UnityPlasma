@@ -19,12 +19,11 @@ public:
     int windowKey() const { return m_key; }
     QVariantMap evidence() const;
     bool fixtureClick(uint pid);
-    Q_INVOKABLE bool prepareMenu(int windowKey,int menuId);
-    Q_INVOKABLE bool clickItem(int windowKey,int menuId,int itemId);
-    Q_INVOKABLE void closeMenu(int windowKey,int menuId);
-    Q_INVOKABLE bool prepareSubmenu(int windowKey,int menuId,int submenuId);
-    Q_INVOKABLE bool clickSubItem(int windowKey,int menuId,int submenuId,int itemId);
-    Q_INVOKABLE void closeSubmenu(int windowKey,int menuId,int submenuId);
+    int generation() const {return m_generation;}
+    QVariantMap node(int key,int generation,const QList<int> &path) const;
+    bool preparePath(int key,int generation,const QList<int> &path);
+    bool clickPath(int key,int generation,const QList<int> &path);
+    void closePath(int key,int generation,const QList<int> &path);
 signals:
     void changed();
 private slots:
@@ -36,10 +35,7 @@ private:
     void unsubscribe();
     bool subscribe();
     bool hasEndpoint() const;
-    QVariantMap topMenu(int windowKey,int menuId) const;
-    QVariantMap subMenu(int windowKey,int menuId,int submenuId) const;
     bool prepareNode(int id);
-    bool clickLeaf(const QVariantMap &parent,int windowKey,int menuId,int itemId);
     bool sendEvent(int id,const QString &event);
     WindowBackend *m_windows;
     QTimer m_debounce,m_fallback;
@@ -52,15 +48,3 @@ private:
     bool m_pending=false,m_clicked=false,m_dirty=false,m_subscribed=false;
 };
 
-// Native, non-exclusive popup layer; never consumes application work area.
-class QQuickView;
-class MenuPopupPositioner final : public QObject {
-    Q_OBJECT
-public:
-    explicit MenuPopupPositioner(QQuickView *view);
-    Q_INVOKABLE bool showAt(int x,int height);
-    Q_INVOKABLE bool showColumnsAt(int x,int height,int columns);
-    Q_INVOKABLE void dismiss();
-private:
-    QQuickView *m_view;
-};

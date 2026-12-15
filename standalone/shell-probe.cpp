@@ -20,6 +20,12 @@
 #include "window-backend.h"
 #include "application-catalog.h"
 #include "menu-backend.h"
+#include "native-menu.h"
+#include "../tests/nested-input.h"
+#include <QMenu>
+#include <QAction>
+#include <QStyle>
+#include <QHash>
 #include "tray-backend.h"
 #include <QSet>
 #include <QDBusConnection>
@@ -102,7 +108,13 @@ int main(int argc, char **argv)
         trayModel=std::make_unique<TrayModel>(tray.get());
     }
     std::vector<std::unique_ptr<QQuickView>> dashes;
-    std::vector<std::unique_ptr<QQuickView>> menuPopups;
+    QHash<QQuickView*,NativeMenu*> nativeMenus;
+    const bool nativeMenuGate=qEnvironmentVariable("UNITYQT_NATIVE_MENU_GATE")=="1";
+    NestedInput input;
+    const bool interactionRun=nativeMenuGate && evidence.dirName()=="after";
+    if (interactionRun && !input.start()) {
+        qCritical()<<"UNITYQT_NESTED_INPUT_UNAVAILABLE";return 14;
+    }
     std::vector<Surface> surfaces;
     std::vector<Surface> desktops;
     const bool desktopGate=qEnvironmentVariable("UNITYQT_DESKTOP_GATE")=="1";
@@ -172,34 +184,6 @@ int main(int argc, char **argv)
             dashWindow=dash.get();
             dashes.push_back(std::move(dash));
         }
-        QQuickItem *popupRoot=nullptr;
-        if (menuGate) {
-            auto popup=std::make_unique<QQuickView>();
-            popup->setScreen(screen);
-            popup->setFlags(Qt::FramelessWindowHint);
-            popup->setTitle("UnityQt menu dropdown "+screen->name());
-            popup->setColor(Qt::transparent);
-            popup->setResizeMode(QQuickView::SizeRootObjectToView);
-            auto *layer=L::get(popup.get());
-            layer->setScreen(screen);
-            layer->setScope(QStringLiteral("dialog"));
-            layer->setLayer(L::LayerOverlay);
-            layer->setAnchors(L::Anchors(L::AnchorTop|L::AnchorLeft));
-            layer->setExclusiveZone(-1);
-            layer->setKeyboardInteractivity(L::KeyboardInteractivityNone);
-            layer->setActivateOnShow(false);
-            popup->resize(240,28);
-            auto *positioner=new MenuPopupPositioner(popup.get());
-            popup->rootContext()->setContextProperty("unityMenuBackend",menus.get());
-            popup->rootContext()->setContextProperty("unityPopupPositioner",positioner);
-            popup->rootContext()->setContextProperty("unityPopupWindow",popup.get());
-            popup->setSource(QUrl::fromLocalFile(panel.filePath("StandaloneMenuPopup.qml")));
-            if (popup->status()!=QQuickView::Ready || !popup->rootObject()) {
-                qCritical()<<"UNITYQT_MENU_POPUP_QML_FAILED"<<popup->errors();return 14;
-            }
-            popupRoot=popup->rootObject();
-            menuPopups.push_back(std::move(popup));
-        }
         for (const bool top : {true, false}) {
             auto view = std::make_unique<QQuickView>();
             const QString kind = top ? "panel" : "launcher";
@@ -227,7 +211,12 @@ int main(int argc, char **argv)
             if (live) view->rootContext()->setContextProperty("unityWindowBackend",backend.get());
             view->rootContext()->setContextProperty("unityDashWindow",dashWindow);
             view->rootContext()->setContextProperty("unityMenuBackend",menus.get());
-            view->rootContext()->setContextProperty("unityMenuPopup",popupRoot);
+            NativeMenu *native=nullptr;
+            if (top && menuGate) {
+                native=new NativeMenu(menus.get(),view.get());
+                nativeMenus.insert(view.get(),native);
+            }
+            view->rootContext()->setContextProperty("unityMenuPopup",native);
             view->rootContext()->setContextProperty("unityTrayModel",trayModel.get());
             view->rootContext()->setContextProperty("unityTrayPrimary",screen==app.primaryScreen());
             view->setSource(QUrl::fromLocalFile(top ? panel.filePath(live ? "StandalonePanel.qml" : "PanelSurface.qml")
@@ -259,15 +248,36 @@ int main(int argc, char **argv)
     int commandNumber=0;
     QSet<QString> capturedMenus;
     const bool menuSignalGate=qEnvironmentVariable("UNITYQT_MENU_SIGNAL_GATE")=="1";
-    const bool menuPopupGate=qEnvironmentVariable("UNITYQT_MENU_POPUP_GATE")=="1";
-    bool popupRequested=false;
-    const bool menuInteractionGate=qEnvironmentVariable("UNITYQT_MENU_INTERACTION_GATE")=="1";
-    int interactionStep=0;
-    const bool cascadeGate=qEnvironmentVariable("UNITYQT_MENU_CASCADE_GATE")=="1";
-    int cascadeStep=0,cascadeKey=-1,cascadeMenu=-1,cascadeSub=-1,cascadeLeaf=-1;
-    QJsonObject cascadeProof;
-    QJsonObject interactionBefore,interactionAfter;
-    bool toggleRequested=false,toggleDismissed=false,toggleReopened=false;
+    int menuStep=0,oldMenuKey=-1,oldMenuGeneration=-1;
+    QList<int> oldNestedPath;
+    QJsonObject checkBefore,checkAfter,proofSaved;
+    auto actionNamed=[](QMenu *menu,const QString &label)->QAction* {
+        if (!menu) return nullptr;
+        for (auto *a:menu->actions()) if (a->text()==label) return a;
+        return nullptr;
+    };
+    auto readyMenu=[](QMenu *menu){
+        return menu && menu->isVisible() && menu->windowHandle() && menu->windowHandle()->isExposed();
+    };
+    auto captureNative=[&](QMenu *menu,const QString &name)->QJsonObject {
+        if (!readyMenu(menu)) return {};
+        QJsonArray rows;
+        for (auto *action:menu->actions()) {
+            if (!action->isVisible()) continue;
+            const QRect g=menu->actionGeometry(action);
+            rows.append(QJsonObject{{"id",action->data().toInt()},{"label",action->text()},
+                {"enabled",action->isEnabled()},{"separator",action->isSeparator()},
+                {"submenu",action->menu()!=nullptr},{"checkable",action->isCheckable()},
+                {"checked",action->isChecked()},{"x",g.x()},{"y",g.y()},{"w",g.width()},{"h",g.height()}});
+        }
+        auto pix=menu->grab();
+        if (pix.isNull() || !pix.save(evidence.filePath(name+".png"))) return {};
+        return QJsonObject{{"class",QString::fromLatin1(menu->metaObject()->className())},
+            {"style",menu->style()->objectName()},{"applicationStyle",app.style()->objectName()},
+            {"paletteMatches",menu->palette()==app.palette(menu)},{"screen",menu->screen()->name()},
+            {"width",menu->width()},{"height",menu->height()},{"dpr",pix.devicePixelRatio()},
+            {"exposed",menu->windowHandle()->isExposed()},{"rows",rows}};
+    };
     bool traySeen=false,trayRemoved=false;
     const bool trayActionGate=qEnvironmentVariable("UNITYQT_TRAY_ACTION_GATE")=="1";
     const bool traySignalGate=qEnvironmentVariable("UNITYQT_TRAY_SIGNAL_GATE")=="1";
@@ -376,176 +386,156 @@ int main(int argc, char **argv)
                     const auto img=target->grabWindow();
                     if (img.isNull() || !img.save(evidence.filePath("menu-"+phase+".png"))) {app.exit(14);return;}
                 }
-                if (phase=="A" && menuPopupGate) {
-                    QQuickView *popup=nullptr;
-                    for (const auto &p:menuPopups)
-                        if (target && p->screen()==target->screen()) popup=p.get();
-                    if (!popup || !target) {app.exit(14);return;}
-                    if (!popupRequested) {
-                        QVariant accepted;
-                        if (!QMetaObject::invokeMethod(target->rootObject(),"fixtureOpenMenu",
-                            Q_RETURN_ARG(QVariant,accepted),Q_ARG(QVariant,QVariant(fixturePid)))
-                            || !accepted.toBool()) {app.exit(14);return;}
-                        popupRequested=true;
-                        return;
+                if (interactionRun && (phase=="A" || phase=="Bsilent" || phase=="C")) {
+                    auto *native=nativeMenus.value(target);
+                    if (!native || !target) {app.exit(14);return;}
+                    auto open=[&](const QString &label) {
+                        QVariant result;
+                        if (!QMetaObject::invokeMethod(target->rootObject(),"fixtureMenuPoint",
+                            Q_RETURN_ARG(QVariant,result),Q_ARG(QVariant,QVariant(fixturePid)),
+                            Q_ARG(QVariant,QVariant(label)))) return false;
+                        const auto point=QJsonDocument::fromJson(result.toString().toUtf8()).object();
+                        if (!point.contains("x") || !point.contains("y")) return false;
+                        const QPoint pos(point.value("x").toInt(),point.value("y").toInt());
+                        if (!QRect(QPoint(),target->size()).contains(pos)) return false;
+                        return input.click(target->screen()->geometry().topLeft()+pos);
+                    };
+                    auto clickAction=[&](QMenu *menu,QAction *action) {
+                        if (!readyMenu(menu) || !action || !action->isEnabled()) return false;
+                        const QRect g=menu->actionGeometry(action);
+                        if (!g.isValid() || !menu->rect().contains(g)) return false;
+                        return input.click(menu->mapToGlobal(g.center()));
+                    };
+                    QMenu *root=native->root();
+                    if (phase=="A") {
+                        if (menuStep==0) {if (!open("ProbeFile")) {app.exit(14);return;} menuStep=1;return;}
+                        if (menuStep==1) {
+                            if (!readyMenu(root)) return;
+                            auto proof=captureNative(root,"menu-dropdown");
+                            auto *leaf=actionNamed(root,"ProbeOpen");
+                            auto *disabled=actionNamed(root,"ProbeDisabled");
+                            if (proof.isEmpty() || !leaf || !disabled) {app.exit(14);return;}
+                            const int top=model.value("menus").toList().first().toMap().value("id").toInt();
+                            proof.insert("disabledRejected",!disabled->isEnabled() &&
+                                !menus->clickPath(native->key(),native->generation(),{top,disabled->data().toInt()}));
+                            proofSaved=proof;
+                            if (!clickAction(root,leaf)) {app.exit(14);return;}
+                            menuStep=2;return;
+                        }
+                        if (root && root->isVisible()) return;
+                        proofSaved.insert("dismissed",true);
+                        record.insert("popup",proofSaved);
+                        record.insert("dispatched",true);
+                        menuStep=0;
+                    } else if (phase=="Bsilent") {
+                        if (menuStep==0) {if (!open("ProbeNavigate")) {app.exit(14);return;} menuStep=1;return;}
+                        if (menuStep==5) {
+                            if (root && root->isVisible()) return;
+                            proofSaved.insert("keyboardDispatched",true);
+                            proofSaved.insert("dismissed",true);
+                            record.insert("cascade",proofSaved);
+                            menuStep=0;
+                        } else {
+                            if (!readyMenu(root)) return;
+                            auto *more=actionNamed(root,"ProbeMore");
+                            if (!more || !more->menu()) {app.exit(14);return;}
+                            auto *sub=more->menu();
+                            if (menuStep==1) {
+                                if (!clickAction(root,more)) {app.exit(14);return;}
+                                menuStep=2;return;
+                            }
+                            if (menuStep==2) {
+                                if (!readyMenu(sub)) return;
+                                auto *deep=actionNamed(sub,"ProbeDeeper");
+                                auto *disabled=actionNamed(sub,"ProbeNestedDisabled");
+                                if (!deep || !deep->menu() || !disabled) {app.exit(14);return;}
+                                auto proof=captureNative(sub,"menu-cascade");
+                                auto parent=captureNative(root,"menu-cascade-parent");
+                                if (proof.isEmpty() || parent.isEmpty()) {app.exit(14);return;}
+                                const int top=model.value("menus").toList().at(1).toMap().value("id").toInt();
+                                proof.insert("disabledRejected",!disabled->isEnabled() &&
+                                    !menus->clickPath(native->key(),native->generation(),{top,more->data().toInt(),disabled->data().toInt()}));
+                                proof.insert("parent",parent);
+                                proofSaved=proof;
+                                if (!clickAction(sub,deep)) {app.exit(14);return;}
+                                menuStep=3;return;
+                            }
+                            auto *deep=actionNamed(sub,"ProbeDeeper");
+                            auto *third=deep?deep->menu():nullptr;
+                            if (!readyMenu(third)) return;
+                            auto *leaf=actionNamed(third,"ProbeDeepAction");
+                            if (!leaf) {app.exit(14);return;}
+                            if (menuStep==3) {
+                                auto proof=captureNative(third,"menu-deep");
+                                if (proof.isEmpty()) {app.exit(14);return;}
+                                const int top=model.value("menus").toList().at(1).toMap().value("id").toInt();
+                                oldMenuKey=native->key();oldMenuGeneration=native->generation();
+                                oldNestedPath={top,more->data().toInt(),deep->data().toInt(),leaf->data().toInt()};
+                                proofSaved.insert("wrongParentRejected",!menus->clickPath(oldMenuKey,oldMenuGeneration,{top,leaf->data().toInt()}));
+                                proofSaved.insert("deep",proof);
+                                if (!input.key(KEY_DOWN)) {app.exit(14);return;}
+                                menuStep=4;return;
+                            }
+                            if (third->activeAction()!=leaf) return;
+                            if (!input.key(KEY_ENTER)) {app.exit(14);return;}
+                            menuStep=5;return;
+                        }
+                    } else {
+                        if (menuStep==0) {if (!open("ProbeTools")) {app.exit(14);return;} menuStep=1;return;}
+                        if (menuStep==1) {
+                            if (!readyMenu(root)) return;
+                            auto *toggle=actionNamed(root,"ProbeToggle");
+                            if (!toggle || !toggle->isChecked()) return;
+                            checkBefore=captureNative(root,"menu-checked");
+                            if (checkBefore.isEmpty() || !clickAction(root,toggle)) {app.exit(14);return;}
+                            menuStep=2;return;
+                        }
+                        if (menuStep==2) {
+                            if (root && root->isVisible()) return;
+                            const auto rows=model.value("menus").toList().at(1).toMap().value("children").toList();
+                            bool updated=false;
+                            for (const auto &v:rows) if (v.toMap().value("label")=="ProbeToggle" &&
+                                v.toMap().value("toggleState").toInt()==0) updated=true;
+                            if (!updated) return;
+                            if (!open("ProbeTools")) {app.exit(14);return;}
+                            menuStep=3;return;
+                        }
+                        if (menuStep==3) {
+                            if (!readyMenu(root)) return;
+                            auto *toggle=actionNamed(root,"ProbeToggle");
+                            if (!toggle || toggle->isChecked()) return;
+                            checkAfter=captureNative(root,"menu-unchecked");
+                            if (checkAfter.isEmpty() || !input.key(KEY_ESC)) {app.exit(14);return;}
+                            menuStep=4;return;
+                        }
+                        if (menuStep==4) {
+                            if (root && root->isVisible()) return;
+                            if (!open("ProbeTools")) {app.exit(14);return;}
+                            menuStep=5;return;
+                        }
+                        if (menuStep==5) {
+                            if (!readyMenu(root)) return;
+                            const auto screen=target->screen()->geometry();
+                            if (!input.click(QPoint(screen.x()+screen.width()-20,screen.y()+screen.height()-20))) {app.exit(14);return;}
+                            menuStep=6;return;
+                        }
+                        if (menuStep==6) {
+                            if (root && root->isVisible()) return;
+                            if (!open("ProbeTools")) {app.exit(14);return;}
+                            menuStep=7;return;
+                        }
+                        if (!readyMenu(root)) return;
+                        record.insert("interaction",QJsonObject{{"checked",checkBefore},{"unchecked",checkAfter},
+                            {"escapeDismissed",true},{"outsideDismissed",true},{"reopened",true}});
+                        menuStep=0;
                     }
-                    if (!popup->isVisible() || !popup->isExposed()) return;
-                    QVariant value;
-                    if (!QMetaObject::invokeMethod(popup->rootObject(),"evidence",Q_RETURN_ARG(QVariant,value))) {app.exit(14);return;}
-                    auto proof=QJsonDocument::fromJson(value.toString().toUtf8()).object();
-                    proof.insert("screen",popup->screen()->name());
-                    proof.insert("dpr",popup->devicePixelRatio());
-                    // Require independent actual window geometry and all rows.
-                    if (proof.value("height").toInt()!=proof.value("desiredHeight").toInt() ||
-                        proof.value("height").toInt()!=proof.value("contentHeight").toInt()+2 ||
-                        popup->height()!=proof.value("height").toInt() ||
-                        popup->width()!=proof.value("width").toInt()) return;
-                    auto img=popup->grabWindow();
-                    if (img.isNull() || !img.save(evidence.filePath("menu-dropdown.png"))) {app.exit(14);return;}
-                    QVariant disabled,accepted;
-                    const bool disabledInvoked=QMetaObject::invokeMethod(popup->rootObject(),"fixtureSelect",
-                        Q_RETURN_ARG(QVariant,disabled),Q_ARG(QVariant,QVariant(QStringLiteral("ProbeDisabled"))));
-                    const bool clicked=QMetaObject::invokeMethod(popup->rootObject(),"fixtureSelect",
-                        Q_RETURN_ARG(QVariant,accepted),Q_ARG(QVariant,QVariant(QStringLiteral("ProbeOpen"))))
-                        && accepted.toBool();
-                    proof.insert("disabledRejected",disabledInvoked && !disabled.toBool());
-                    proof.insert("dismissed",!popup->isVisible());
-                    record.insert("popup",proof);
-                    record.insert("dispatched",clicked);
                 } else if (phase=="A") record.insert("dispatched",menus->fixtureClick(fixturePid));
-                if (cascadeGate && phase=="Bsilent") {
-                    QQuickView *popup=nullptr;
-                    for (const auto &p:menuPopups)
-                        if (target && p->screen()==target->screen()) popup=p.get();
-                    if (!popup || !target) {app.exit(14);return;}
-                    auto select=[&](const char *method,const QString &label){
-                        QVariant accepted;
-                        return QMetaObject::invokeMethod(popup->rootObject(),method,Q_RETURN_ARG(QVariant,accepted),
-                            Q_ARG(QVariant,QVariant(label))) && accepted.toBool();
-                    };
-                    if (cascadeStep==0) {
-                        QVariant accepted;
-                        if (!QMetaObject::invokeMethod(target->rootObject(),"fixtureOpenNamedMenu",
-                            Q_RETURN_ARG(QVariant,accepted),Q_ARG(QVariant,QVariant(fixturePid)),
-                            Q_ARG(QVariant,QVariant(QStringLiteral("ProbeNavigate")))) ||
-                            !accepted.toBool()) {app.exit(14);return;}
-                        cascadeStep=1;return;
-                    }
-                    if (!popup->isVisible() || !popup->isExposed()) return;
-                    if (cascadeStep==1 || cascadeStep==3) {
-                        if (popup->width()!=240) return;
-                        if (!select("fixtureSelect",QStringLiteral("ProbeMore"))) {app.exit(14);return;}
-                        ++cascadeStep;return;
-                    }
-                    QVariant value;
-                    if (!QMetaObject::invokeMethod(popup->rootObject(),"submenuEvidence",
-                        Q_RETURN_ARG(QVariant,value))) {app.exit(14);return;}
-                    auto proof=QJsonDocument::fromJson(value.toString().toUtf8()).object();
-                    proof.insert("screen",popup->screen()->name());
-                    proof.insert("dpr",popup->devicePixelRatio());
-                    if (!proof.value("visible").toBool() || popup->width()!=480 ||
-                        popup->height()!=proof.value("height").toInt() ||
-                        proof.value("subWidth").toInt()!=240 ||
-                        proof.value("contentHeight").toInt()!=proof.value("viewportHeight").toInt()) return;
-                    if (cascadeStep==2) {
-                        if (!select("fixtureSelect",QStringLiteral("ProbeMore"))) {app.exit(14);return;}
-                        cascadeStep=3;return;
-                    }
-                    if (cascadeStep==4) {
-                        const auto rows=proof.value("rows").toArray();
-                        if (rows.size()!=2) return;
-                        cascadeKey=proof.value("key").toInt();
-                        cascadeMenu=proof.value("menu").toInt();
-                        cascadeSub=proof.value("sub").toInt();
-                        cascadeLeaf=rows.at(0).toObject().value("id").toInt();
-                        const int disabled=rows.at(1).toObject().value("id").toInt();
-                        if (rows.at(0).toObject().value("label").toString()!="ProbeNested" ||
-                            rows.at(1).toObject().value("label").toString()!="ProbeNestedDisabled") {app.exit(14);return;}
-                        auto img=popup->grabWindow();
-                        if (img.isNull() || !img.save(evidence.filePath("menu-cascade.png"))) {app.exit(14);return;}
-                        proof.insert("disabledRejected",!select("fixtureSelectSub",QStringLiteral("ProbeNestedDisabled"))
-                            && !menus->clickSubItem(cascadeKey,cascadeMenu,cascadeSub,disabled));
-                        proof.insert("wrongParentRejected",!menus->clickItem(cascadeKey,cascadeMenu,cascadeLeaf));
-                        proof.insert("reopened",true);
-                        proof.insert("dispatched",select("fixtureSelectSub",QStringLiteral("ProbeNested")));
-                        proof.insert("dismissed",!popup->isVisible());
-                        cascadeProof=proof;
-                        record.insert("cascade",cascadeProof);
-                    }
-                }
-                if (menuInteractionGate && phase=="C") {
-                    QQuickView *popup=nullptr;
-                    for (const auto &p:menuPopups)
-                        if (target && p->screen()==target->screen()) popup=p.get();
-                    if (!popup || !target) {app.exit(14);return;}
-                    auto open=[&]{
-                        QVariant accepted;
-                        return QMetaObject::invokeMethod(target->rootObject(),"fixtureOpenNamedMenu",
-                            Q_RETURN_ARG(QVariant,accepted),Q_ARG(QVariant,QVariant(fixturePid)),
-                            Q_ARG(QVariant,QVariant(QStringLiteral("ProbeTools")))) && accepted.toBool();
-                    };
-                    if (interactionStep==0) {
-                        if (!open()) {app.exit(14);return;}
-                        interactionStep=1;return;
-                    }
-                    if (interactionStep==2 || interactionStep==4) {
-                        if (!open()) {app.exit(14);return;}
-                        if (interactionStep==2) {interactionStep=3;return;}
-                        interactionStep=5;return;
-                    }
-                    if (!popup->isVisible() || !popup->isExposed()) return;
-                    QVariant value;
-                    if (!QMetaObject::invokeMethod(popup->rootObject(),"evidence",Q_RETURN_ARG(QVariant,value))) {app.exit(14);return;}
-                    auto proof=QJsonDocument::fromJson(value.toString().toUtf8()).object();
-                    proof.insert("screen",popup->screen()->name());
-                    proof.insert("dpr",popup->devicePixelRatio());
-                    if (proof.value("height").toInt()!=proof.value("desiredHeight").toInt() ||
-                        proof.value("height").toInt()!=proof.value("contentHeight").toInt()+2 ||
-                        popup->height()!=proof.value("height").toInt() ||
-                        popup->width()!=proof.value("width").toInt()) return;
-                    int state=-99;
-                    for (const auto &v:proof.value("rows").toArray()) {
-                        const auto row=v.toObject();
-                        if (row.value("label").toString()=="ProbeToggle" &&
-                            row.value("toggleType").toString()=="checkmark") state=row.value("toggleState").toInt();
-                    }
-                    if (interactionStep==1) {
-                        if (state!=1) return;
-                        auto img=popup->grabWindow();
-                        if (img.isNull() || !img.save(evidence.filePath("menu-checked.png"))) {app.exit(14);return;}
-                        interactionBefore=proof;
-                        QVariant accepted;
-                        toggleRequested=QMetaObject::invokeMethod(popup->rootObject(),"fixtureSelect",
-                            Q_RETURN_ARG(QVariant,accepted),Q_ARG(QVariant,QVariant(QStringLiteral("ProbeToggle"))))
-                            && accepted.toBool();
-                        toggleDismissed=!popup->isVisible();
-                        if (!toggleRequested || !toggleDismissed) {app.exit(14);return;}
-                        // Reopen on next tick, after the layer has been unmapped.
-                        interactionStep=2;return;
-                    }
-                    if (interactionStep==3) {
-                        if (state!=0) return;
-                        auto img=popup->grabWindow();
-                        if (img.isNull() || !img.save(evidence.filePath("menu-unchecked.png"))) {app.exit(14);return;}
-                        interactionAfter=proof;
-                        // Toggle the same top label to dismiss, then reopen for
-                        // the fixture-close test on a later tick.
-                        if (!open() || popup->isVisible()) {app.exit(14);return;}
-                        interactionStep=4;return;
-                    }
-                    if (interactionStep==5) {
-                        toggleReopened=popup->isVisible() && state==0;
-                        record.insert("interaction",QJsonObject{{"checked",interactionBefore},
-                            {"unchecked",interactionAfter},{"toggleRequested",toggleRequested},
-                            {"toggleDismissed",toggleDismissed},{"reopenedAfterLabelDismiss",toggleReopened}});
-                    }
-                }
-                if (menuInteractionGate && phase=="closed") {
+                if (interactionRun && phase=="closed") {
                     bool hidden=true;
-                    for (const auto &p:menuPopups) if (p->isVisible()) hidden=false;
+                    for (auto *native:nativeMenus) if (native->root() && native->root()->isVisible()) hidden=false;
                     record.insert("popupsHidden",hidden);
-                    if (cascadeGate) record.insert("staleNestedRejected",cascadeKey>=0 &&
-                        !menus->clickSubItem(cascadeKey,cascadeMenu,cascadeSub,cascadeLeaf));
+                    record.insert("staleNestedRejected",!oldNestedPath.isEmpty() &&
+                        !menus->clickPath(oldMenuKey,oldMenuGeneration,oldNestedPath));
                 }
                 QSaveFile out(evidence.filePath("menu-"+phase+".json"));
                 if (!out.open(QIODevice::WriteOnly) || out.write(QJsonDocument(record).toJson())<0 || !out.commit()) {app.exit(14);return;}
@@ -690,6 +680,6 @@ int main(int argc, char **argv)
         if (!marker(evidence.filePath("ready"))) app.exit(6);
     });
     timer.start(500);
-    QTimer::singleShot(trayGate ? 190000 : menuGate ? 150000 : appGate ? 100000 : 60000,&app,[&]{qCritical()<<"UNITYQT_PROBE_TIMEOUT";app.exit(8);});
+    QTimer::singleShot(nativeMenuGate ? 240000 : trayGate ? 190000 : menuGate ? 150000 : appGate ? 100000 : 60000,&app,[&]{qCritical()<<"UNITYQT_PROBE_TIMEOUT";app.exit(8);});
     return app.exec();
 }

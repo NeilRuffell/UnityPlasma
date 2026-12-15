@@ -17,7 +17,8 @@ p.write_text("[Desktop Entry]\nType=Application\nName=UnityQt qualification shel
              f"Exec={exe}\nNoDisplay=true\n"
              # KService reads this extension as a KConfig comma-separated list,
              # not a standard desktop-entry semicolon-separated list.
-             "X-KDE-Wayland-Interfaces=org_kde_plasma_window_management\n")
+             "X-KDE-Wayland-Interfaces=org_kde_plasma_window_management"
+             + (",org_kde_kwin_fake_input" if os.environ.get("UNITYQT_NATIVE_MENU_GATE")=="1" else "") + "\n")
 PY
     cp "$XDG_DATA_HOME/applications/org.unityqt.shellprobe.desktop" "$UNITYQT_EVIDENCE/window-protocol.desktop"
     kbuildsycoca6 --noincremental > "$UNITYQT_EVIDENCE/window-protocol-sycoca.log" 2>&1
@@ -31,6 +32,7 @@ if [[ "${UNITYQT_RELOAD_GATE:-}" == 1 ]]; then
 fi
 if [[ "${UNITYQT_MENU_GATE:-}" == 1 ]]; then limit=180; fi
 if [[ "${UNITYQT_TRAY_GATE:-}" == 1 ]]; then limit=230; fi
+if [[ "${UNITYQT_NATIVE_MENU_GATE:-}" == 1 ]]; then limit=280; fi
 kwin_wayland --width 1366 --height 768 --scale 1.5 --output-count 2 \
     "$child" > "$UNITYQT_EVIDENCE/kwin.log" 2>&1 &
 pid=$!

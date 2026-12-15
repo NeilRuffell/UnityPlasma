@@ -54,20 +54,23 @@ int main(int argc,char **argv) {
     auto *file=bar->addMenu("ProbeFile");
     auto *open=file->addAction("ProbeOpen", [&]{qInfo()<<"probe action invoked";});
     QObject::connect(file,&QMenu::aboutToShow,[]{qInfo()<<"fixture file aboutToShow";});
-    if (qEnvironmentVariable("UNITYQT_MENU_POPUP_GATE")=="1") {
+    if (qEnvironmentVariable("UNITYQT_NATIVE_MENU_GATE")=="1") {
         file->addSeparator();
         auto *disabled=file->addAction("ProbeDisabled",[]{qInfo()<<"UNEXPECTED disabled callback";});
         disabled->setEnabled(false);
     }
     auto *edit=bar->addMenu("ProbeEdit");
     edit->addAction("ProbeCopy", [&]{qInfo()<<"probe copy invoked";});
-    const bool cascadeGate=qEnvironmentVariable("UNITYQT_MENU_CASCADE_GATE")=="1";
+    const bool cascadeGate=qEnvironmentVariable("UNITYQT_NATIVE_MENU_GATE")=="1";
     if (cascadeGate) {
         auto *more=edit->addMenu("ProbeMore");
         QObject::connect(more,&QMenu::aboutToShow,[]{qInfo()<<"fixture nested aboutToShow";});
         more->addAction("ProbeNested",[]{qInfo()<<"fixture nested invoked";});
         auto *disabled=more->addAction("ProbeNestedDisabled",[]{qInfo()<<"UNEXPECTED nested disabled callback";});
         disabled->setEnabled(false);
+        auto *deep=more->addMenu("ProbeDeeper");
+        QObject::connect(deep,&QMenu::aboutToShow,[]{qInfo()<<"fixture deep aboutToShow";});
+        deep->addAction("ProbeDeepAction",[]{qInfo()<<"fixture deep invoked";});
     }
     window.show();
     window.activateWindow();
@@ -78,25 +81,25 @@ int main(int argc,char **argv) {
         static_cast<QLabel *>(window.centralWidget())->setText("Test the global menu, window controls and launcher.\nClose this window when finished.");
         return app.exec();
     }
-    QTimer::singleShot(5000,&app,[&]{
+    QTimer::singleShot(cascadeGate ? 8000 : 5000,&app,[&]{
         window.setWindowTitle("UnityPlasma Menu Fixture B");
         edit->setTitle("ProbeView");
         open->setText("ProbeOpenUpdated");
         qInfo()<<"menu fixture renamed"<<edit->title()<<edit->menuAction()->text();
     });
     if (qEnvironmentVariable("UNITYQT_MENU_SIGNAL_GATE")=="1") {
-        QTimer::singleShot(8500,&app,[&]{
+        QTimer::singleShot(cascadeGate ? 12000 : 8500,&app,[&]{
             // Same active window and unchanged title; only top-level label.
             edit->setTitle("ProbeNavigate");
             qInfo()<<"menu fixture same-title rename"<<edit->title()<<window.windowTitle();
         });
     }
-    QTimer::singleShot(cascadeGate ? 18000 : 13000,&app,[&]{
+    QTimer::singleShot(cascadeGate ? 25000 : 13000,&app,[&]{
         // Separate structural change from property-only update.
         bar->removeAction(edit->menuAction());
         auto *tools=bar->addMenu("ProbeTools");
         tools->addAction("ProbeBuild", [&]{qInfo()<<"probe build invoked";});
-        if (qEnvironmentVariable("UNITYQT_MENU_INTERACTION_GATE")=="1") {
+        if (cascadeGate) {
             auto *toggle=tools->addAction("ProbeToggle");
             toggle->setCheckable(true);
             toggle->setChecked(true);
@@ -109,6 +112,6 @@ int main(int argc,char **argv) {
         for (auto *action : bar->actions()) labels.append(action->text());
         qInfo()<<"menu fixture rebuilt"<<labels;
     });
-    QTimer::singleShot(cascadeGate ? 29000 : 22000,&app,[&]{window.close();qInfo()<<"menu fixture closed";app.quit();});
+    QTimer::singleShot(cascadeGate ? 43000 : 22000,&app,[&]{window.close();qInfo()<<"menu fixture closed";app.quit();});
     return app.exec();
 }

@@ -121,14 +121,16 @@ PanelSurface {
             }
         }
     }
-    function fixtureOpenMenu(pid) { return fixtureOpenNamedMenu(pid,"ProbeFile") }
-    function fixtureOpenNamedMenu(pid,label) {
-        if (!activeRow || activeRow.pid!==pid || pid<=0) return false
+    function fixtureMenuPoint(pid,label) {
+        if (!activeRow || activeRow.pid!==pid || pid<=0) return ""
         for (let i=0;i<menuLabels.count;i++) {
             const d=menuLabels.itemAt(i)
-            if (d && d.text===label) return d.openDropdown()
+            if (d && d.text===label) {
+                const p=d.mapToItem(surface,d.width/2,d.height/2)
+                return JSON.stringify({x:Math.round(p.x),y:Math.round(p.y)})
+            }
         }
-        return false
+        return ""
     }
     function menuEvidence() {
         const labels=[]

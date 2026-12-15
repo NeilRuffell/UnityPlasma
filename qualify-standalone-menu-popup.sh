@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
-export UNITYQT_MENU_POPUP_GATE=1
-bash qualify-standalone-menu-signals.sh
+exec bash qualify-standalone-native-controls.sh

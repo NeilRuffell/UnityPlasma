@@ -6,9 +6,7 @@
 #include <QDBusPendingCallWatcher>
 #include <QDBusVariant>
 #include <QDebug>
-#include <QQuickView>
-#include <QScreen>
-#include <LayerShellQt/Window>
+#include <QList>
 
 namespace {
 QVariantMap decode(const QDBusArgument &arg,int depth,int &budget)
@@ -37,6 +35,7 @@ QVariantMap decode(const QDBusArgument &arg,int depth,int &budget)
             {"separator",props.value("type").toString()==QStringLiteral("separator")},
             {"toggleType",props.value("toggle-type").toString()},
             {"toggleState",props.value("toggle-state",0).toInt()},
+            {"iconName",props.value("icon-name").toString()},
             {"submenu",props.value("children-display").toString()==QStringLiteral("submenu") || !children.isEmpty()},
             {"children",children}};
 }
@@ -150,7 +149,7 @@ void MenuBackend::refresh()
 {
     if (m_pending || !m_dirty || !hasEndpoint()) return;
     auto msg=QDBusMessage::createMethodCall(m_service,m_path,menuInterface,"GetLayout");
-    msg << 0 << -1 << QStringList{"label","visible","enabled","type","children-display","toggle-type","toggle-state"};
+    msg << 0 << -1 << QStringList{"label","visible","enabled","type","children-display","toggle-type","toggle-state","icon-name"};
     const int generation=m_generation;
     m_pending=true;m_dirty=false;
     qInfo()<<"UNITYQT_MENU_FETCH"<<m_reason<<m_service<<m_path;
@@ -191,34 +190,31 @@ bool MenuBackend::fixtureClick(uint pid)
     return m_clicked;
 }
 
-QVariantMap MenuBackend::topMenu(int windowKey,int menuId) const
+QVariantMap MenuBackend::node(int key,int generation,const QList<int> &path) const
 {
-    if (windowKey!=m_key || !hasEndpoint()) return {};
-    for (const auto &v:m_menus) {
-        const auto row=v.toMap();
-        if (row.value("id").toInt()==menuId && row.value("visible").toBool()
-            && row.value("enabled").toBool() && row.value("submenu").toBool()) return row;
+    if (key!=m_key || generation!=m_generation || !hasEndpoint() ||
+        path.isEmpty() || path.size()>8) return {};
+    QVariantList rows=m_menus;
+    QVariantMap found;
+    for (qsizetype i=0;i<path.size();++i) {
+        found.clear();
+        for (const auto &v:rows) {
+            const auto row=v.toMap();
+            if (row.value("id").toInt()==path[i] && row.value("visible").toBool() &&
+                row.value("enabled").toBool() && !row.value("separator").toBool()) {
+                found=row;break;
+            }
+        }
+        if (found.isEmpty()) return {};
+        if (i+1<path.size() && !found.value("submenu").toBool()) return {};
+        rows=found.value("children").toList();
     }
-    return {};
+    return found;
 }
-bool MenuBackend::prepareMenu(int windowKey,int menuId)
+bool MenuBackend::preparePath(int key,int generation,const QList<int> &path)
 {
-    if (topMenu(windowKey,menuId).isEmpty()) return false;
-    return prepareNode(menuId);
-}
-QVariantMap MenuBackend::subMenu(int windowKey,int menuId,int submenuId) const
-{
-    const auto top=topMenu(windowKey,menuId);
-    for (const auto &v:top.value("children").toList()) {
-        const auto row=v.toMap();
-        if (row.value("id").toInt()==submenuId && row.value("visible").toBool()
-            && row.value("enabled").toBool() && row.value("submenu").toBool()) return row;
-    }
-    return {};
-}
-bool MenuBackend::prepareSubmenu(int windowKey,int menuId,int submenuId)
-{
-    return !subMenu(windowKey,menuId,submenuId).isEmpty() && prepareNode(submenuId);
+    const auto row=node(key,generation,path);
+    return !row.isEmpty() && row.value("submenu").toBool() && prepareNode(path.last());
 }
 bool MenuBackend::prepareNode(int menuId)
 {
@@ -244,58 +240,16 @@ bool MenuBackend::sendEvent(int id,const QString &event)
     msg<<id<<event<<QVariant::fromValue(QDBusVariant(0))<<uint(0);
     return QDBusConnection::sessionBus().send(msg);
 }
-bool MenuBackend::clickItem(int windowKey,int menuId,int itemId)
+bool MenuBackend::clickPath(int key,int generation,const QList<int> &path)
 {
-    return clickLeaf(topMenu(windowKey,menuId),windowKey,menuId,itemId);
+    const auto row=node(key,generation,path);
+    if (path.size()<2 || row.isEmpty() || row.value("submenu").toBool()) return false;
+    const bool sent=sendEvent(path.last(),QStringLiteral("clicked"));
+    if (sent) qInfo()<<"UNITYQT_NATIVE_MENU_CLICK"<<key<<path;
+    return sent;
 }
-bool MenuBackend::clickSubItem(int windowKey,int menuId,int submenuId,int itemId)
+void MenuBackend::closePath(int key,int generation,const QList<int> &path)
 {
-    return clickLeaf(subMenu(windowKey,menuId,submenuId),windowKey,submenuId,itemId);
-}
-bool MenuBackend::clickLeaf(const QVariantMap &parent,int windowKey,int menuId,int itemId)
-{
-    for (const auto &v:parent.value("children").toList()) {
-        const auto row=v.toMap();
-        if (row.value("id").toInt()!=itemId) continue;
-        if (!row.value("visible").toBool() || !row.value("enabled").toBool()
-            || row.value("separator").toBool() || row.value("submenu").toBool()) return false;
-        const bool sent=sendEvent(itemId,QStringLiteral("clicked"));
-        if (sent) qInfo()<<"UNITYQT_MENU_POPUP_CLICK"<<windowKey<<menuId<<itemId;
-        return sent;
-    }
-    return false;
-}
-void MenuBackend::closeMenu(int windowKey,int menuId)
-{
-    if (!topMenu(windowKey,menuId).isEmpty()) sendEvent(menuId,QStringLiteral("closed"));
-}
-void MenuBackend::closeSubmenu(int windowKey,int menuId,int submenuId)
-{
-    if (!subMenu(windowKey,menuId,submenuId).isEmpty()) sendEvent(submenuId,QStringLiteral("closed"));
-}
-MenuPopupPositioner::MenuPopupPositioner(QQuickView *view):QObject(view),m_view(view) {}
-bool MenuPopupPositioner::showAt(int x,int height)
-{
-    return showColumnsAt(x,height,1);
-}
-bool MenuPopupPositioner::showColumnsAt(int x,int height,int columns)
-{
-    const auto *screen=m_view->screen();
-    if (!screen || height<3 || screen->geometry().height()<=24) return false;
-    height=qMin(height,screen->geometry().height()-24);
-    if (columns<1 || columns>2) return false;
-    if (columns==2 && screen->geometry().width()<480) return false;
-    const int width=qMin(240*columns,screen->geometry().width());
-    if (width<1) return false;
-    auto *layer=LayerShellQt::Window::get(m_view);
-    if (!layer) return false;
-    layer->setMargins(QMargins(qBound(0,x,screen->geometry().width()-width),24,0,0));
-    layer->setDesiredSize(QSize(width,height));
-    m_view->resize(width,height);
-    m_view->show();
-    return true;
-}
-void MenuPopupPositioner::dismiss()
-{
-    m_view->hide();
+    const auto row=node(key,generation,path);
+    if (!row.isEmpty() && row.value("submenu").toBool()) sendEvent(path.last(),QStringLiteral("closed"));
 }

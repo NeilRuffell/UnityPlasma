@@ -62,7 +62,16 @@ if(UNITY_STANDALONE_TEST)
         COMMAND "${WAYLAND_SCANNER}" client-header "${protocol_xml}" "${protocol_header}"
         COMMAND "${WAYLAND_SCANNER}" private-code "${protocol_xml}" "${protocol_code}"
         DEPENDS "${protocol_xml}" VERBATIM)
+    set(fake_input_xml "${PLASMA_WAYLAND_PROTOCOLS_DIR}/fake-input.xml")
+    set(fake_input_header "${CMAKE_CURRENT_BINARY_DIR}/unity-fake-input.h")
+    set(fake_input_code "${CMAKE_CURRENT_BINARY_DIR}/unity-fake-input.c")
+    add_custom_command(OUTPUT "${fake_input_header}" "${fake_input_code}"
+        COMMAND "${WAYLAND_SCANNER}" client-header "${fake_input_xml}" "${fake_input_header}"
+        COMMAND "${WAYLAND_SCANNER}" private-code "${fake_input_xml}" "${fake_input_code}"
+        DEPENDS "${fake_input_xml}" VERBATIM)
     add_executable(unityqt-shell-probe standalone/shell-probe.cpp
+        standalone/native-menu.cpp standalone/native-menu.h
+        "${fake_input_header}" "${fake_input_code}"
         standalone/window-backend.cpp standalone/window-backend.h
         standalone/application-catalog.cpp standalone/application-catalog.h
         standalone/menu-backend.cpp standalone/menu-backend.h

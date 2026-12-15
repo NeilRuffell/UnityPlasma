@@ -59,27 +59,14 @@ Item {
             anchors.fill: parent
             anchors.margins: 20
             spacing: 14
-            Rectangle {
+            RowLayout {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 48
-                color: "#282326"
-                border.color: "#a5a09a"
-                radius: 5
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 12
-                    anchors.rightMargin: 8
-                    spacing: 8
+                spacing: 8
                     Kirigami.Icon { source: "edit-find"; Layout.preferredWidth: 24; Layout.preferredHeight: 24 }
                     Controls.TextField {
                         id: search
                         Layout.fillWidth: true
-                        Layout.fillHeight: true
                         placeholderText: "Search applications"
-                        placeholderTextColor: "#b9b4af"
-                        color: "#ffffff"
-                        font: dash.roleFont(19/13, false)
-                        background: Item {}
                         onAccepted: {
                             if (dash.results.length>0) {
                                 var index=Math.max(0,Math.min(grid.currentIndex,dash.results.length-1))
@@ -88,11 +75,10 @@ Item {
                         }
                     }
                     Controls.ToolButton {
-                        text: "×"
+                        icon.name: "window-close"
                         onClicked: dash.close()
                         Accessible.name: "Close Dash"
                     }
-                }
             }
             Text {
                 Layout.fillWidth: true

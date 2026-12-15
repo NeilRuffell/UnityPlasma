@@ -56,7 +56,7 @@ PY
 start_shell() {
     local dest="$1"
     mkdir "$dest"
-    "$root/build/standalone/unityqt-shell-probe" \
+    env QT_QPA_PLATFORMTHEME=kde "$root/build/standalone/unityqt-shell-probe" \
         "$UNITYQT_STAGE/panel/contents/ui" "$UNITYQT_STAGE/launcher/contents/ui" "$dest" > "$dest/shell.log" 2>&1 &
     pid=$!
     printf '%s\n' "$pid" > "$dest/shell-pid.txt"

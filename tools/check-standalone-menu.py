@@ -43,67 +43,52 @@ if os.environ.get("UNITYQT_MENU_SIGNAL_GATE")=="1":
     assert data[:8]==b"\x89PNG\r\n\x1a\n" and struct.unpack(">II",data[16:24])==(2049,36)
     assert "menu fixture same-title rename" in log
     print("PASS: native layout signal and compatibility refresh of same-window, same-title rename")
-    if os.environ.get("UNITYQT_MENU_CASCADE_GATE")=="1":
-        proof=r["cascade"]
-        assert all(proof[k] for k in ("visible","disabledRejected","wrongParentRejected","reopened","dispatched","dismissed")),proof
-        assert proof["screen"]==next(s["screen"] for s in r["panels"] if s["visible"]),proof
-        rows=proof["rows"]
-        assert [x["label"] for x in rows]==["ProbeNested","ProbeNestedDisabled"],rows
-        assert rows[0]["enabled"] and not rows[1]["enabled"],rows
-        assert proof["width"]==480 and proof["mainWidth"]==proof["subWidth"]==proof["subX"]==240,proof
-        assert proof["subHeight"]==sum(x["height"] for x in rows)+2,proof
-        assert proof["subHeight"]==proof["contentHeight"]+2==proof["viewportHeight"]+2,proof
-        assert proof["height"]>=proof["subY"]+proof["subHeight"] and proof["height"]>=proof["mainHeight"],proof
-        assert rows[0]["y"]==1 and rows[1]["y"]==1+rows[0]["height"],rows
-        data=(p/"after/menu-cascade.png").read_bytes()
+if os.environ.get("UNITYQT_NATIVE_MENU_GATE")=="1":
+    def native(proof,name):
+        assert proof["class"]=="QMenu" and proof["style"] and proof["style"]==proof["applicationStyle"],proof
+        assert proof["paletteMatches"] and proof["exposed"],proof
+        assert proof["width"]>0 and proof["height"]>0 and abs(proof["dpr"]-1.5)<.01,proof
+        bottom=0
+        for row in proof["rows"]:
+            assert row["w"]>0 and row["h"]>0 and row["x"]>=0 and row["y"]>=bottom,row
+            assert row["x"]+row["w"]<=proof["width"] and row["y"]+row["h"]<=proof["height"],row
+            bottom=row["y"]+row["h"]
+        data=(p/"after"/(name+".png")).read_bytes()
         assert data[:8]==b"\x89PNG\r\n\x1a\n"
-        assert struct.unpack(">II",data[16:24])==(round(proof["width"]*proof["dpr"]),round(proof["height"]*proof["dpr"])),proof
-        assert log.count("fixture nested aboutToShow")>=2 and log.count("fixture nested invoked")==1,log
-        assert "UNEXPECTED nested disabled callback" not in log,log
-        assert read("closed")["staleNestedRejected"] is True
-        print("PASS: two-column cascade, submenu reopen, native nested callback, disabled/wrong-parent/stale rejection")
-if os.environ.get("UNITYQT_MENU_POPUP_GATE")=="1":
-    proof=read("A")["popup"]
-    assert proof["disabledRejected"] and proof["dismissed"],proof
-    assert proof["screen"]==next(s["screen"] for s in read("A")["panels"] if s["visible"]),proof
-    rows=proof["rows"]
-    assert len(rows)==3,rows
-    assert rows[0]["label"]=="ProbeOpen" and rows[0]["enabled"] and not rows[0]["separator"],rows
-    assert rows[1]["separator"],rows
-    assert rows[2]["label"]=="ProbeDisabled" and not rows[2]["enabled"],rows
-    def geometry(proof,png):
-        rows=proof["rows"]
-        assert proof["height"]==proof["desiredHeight"]==sum(r["height"] for r in rows)+2,proof
-        assert proof["contentHeight"]==proof["viewportHeight"]==proof["height"]-2,proof
-        y=1
-        for row in rows:
-            assert row["height"]>=8 and row["y"]==y,row
-            y+=row["height"]
-        data=png.read_bytes()
-        assert data[:8]==b"\x89PNG\r\n\x1a\n"
-        assert struct.unpack(">II",data[16:24])==(round(proof["width"]*proof["dpr"]),round(proof["height"]*proof["dpr"])),proof
+        w,h=struct.unpack(">II",data[16:24])
+        assert abs(w-proof["width"]*proof["dpr"])<=1 and abs(h-proof["height"]*proof["dpr"])<=1,proof
         return data
-    geometry(proof,p/"after/menu-dropdown.png")
-    assert "fixture file aboutToShow" in log and log.count("probe action invoked")==1,log
-    assert "UNEXPECTED disabled callback" not in log,log
-    data=(p/"after/menu-dropdown.png").read_bytes()
-    assert data[:8]==b"\x89PNG\r\n\x1a\n"
-    assert struct.unpack(">II",data[16:24])==(round(proof["width"]*proof["dpr"]),round(proof["height"]*proof["dpr"])),proof
-    assert "UNITYQT_MENU_POPUP_CLICK" in (p/"after/shell.log").read_text()
-    print("PASS: independent full-height dropdown, AboutToShow, enabled action, disabled rejection and dismissal")
-    if os.environ.get("UNITYQT_MENU_INTERACTION_GATE")=="1":
-        interaction=read("C")["interaction"]
-        assert all(interaction[k] for k in ("toggleRequested","toggleDismissed","reopenedAfterLabelDismiss")),interaction
-        checked,unchecked=interaction["checked"],interaction["unchecked"]
-        for proof,state,name in ((checked,1,"checked"),(unchecked,0,"unchecked")):
-            rows=proof["rows"]
-            assert [r["label"] for r in rows]==["ProbeBuild","ProbeToggle"],rows
-            assert rows[1]["toggleType"]=="checkmark" and rows[1]["toggleState"]==state,rows
-            geometry(proof,p/"after"/f"menu-{name}.png")
-        assert (p/"after/menu-checked.png").read_bytes()!=(p/"after/menu-unchecked.png").read_bytes()
-        assert log.count("fixture toggle triggered false")==1 and "fixture toggle triggered true" not in log,log
-        assert read("closed")["popupsHidden"] is True
-        print("PASS: native checkable action, updated state, label dismissal/reopen and exporter-close dismissal")
+    a=read("A")["popup"]
+    native(a,"menu-dropdown")
+    assert a["disabledRejected"] and a["dismissed"],a
+    assert a["screen"]==next(s["screen"] for s in read("A")["panels"] if s["visible"]),a
+    rows=a["rows"]
+    assert len(rows)==3 and rows[0]["label"]=="ProbeOpen" and rows[0]["enabled"] and rows[1]["separator"],rows
+    assert rows[2]["label"]=="ProbeDisabled" and not rows[2]["enabled"],rows
+    cascade=read("Bsilent")["cascade"]
+    native(cascade,"menu-cascade")
+    native(cascade["parent"],"menu-cascade-parent")
+    native(cascade["deep"],"menu-deep")
+    assert cascade["disabledRejected"] and cascade["wrongParentRejected"] and cascade["keyboardDispatched"] and cascade["dismissed"],cascade
+    assert [r["label"] for r in cascade["rows"]]==["ProbeNested","ProbeNestedDisabled","ProbeDeeper"],cascade
+    assert cascade["rows"][2]["submenu"] and not cascade["rows"][1]["enabled"],cascade
+    assert [r["label"] for r in cascade["deep"]["rows"]]==["ProbeDeepAction"],cascade
+    assert log.count("fixture deep invoked")==1 and "fixture deep aboutToShow" in log and "fixture nested aboutToShow" in log,log
+    assert "UNEXPECTED" not in log,log
+    interaction=read("C")["interaction"]
+    assert all(interaction[k] for k in ("escapeDismissed","outsideDismissed","reopened")),interaction
+    checked,unchecked=interaction["checked"],interaction["unchecked"]
+    assert native(checked,"menu-checked")!=native(unchecked,"menu-unchecked")
+    for proof,state in ((checked,True),(unchecked,False)):
+        rows=proof["rows"]
+        assert [r["label"] for r in rows]==["ProbeBuild","ProbeToggle"],rows
+        assert rows[1]["checkable"] and rows[1]["checked"] is state,rows
+    assert log.count("fixture toggle triggered false")==1 and log.count("probe action invoked")==1,log
+    assert "fixture file aboutToShow" in log
+    assert read("closed")["popupsHidden"] and read("closed")["staleNestedRejected"]
+    shell_log=(p/"after/shell.log").read_text()
+    assert "UNITYQT_NESTED_INPUT_BOUND" in shell_log and shell_log.count("UNITYQT_NATIVE_MENU_CLICK")==3,shell_log[-6000:]
+    print("PASS: native QMenu/QStyle, geometry, check state, recursive submenus, nested compositor pointer/keyboard, dismissal, guarded dispatch")
 assert read("A")["dispatched"] and "probe action invoked" in log,log
 assert "menu fixture closed" in log
 r=read("closed")
