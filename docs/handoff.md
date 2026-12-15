@@ -50,3 +50,5 @@ First physical login/layout and stock config hash check pass at 4b0c1ff; operato
 Operator explicitly confirmed standalone UnityQt shell (no plasmashell, containments, stock applets). Read standalone-architecture.md first. First gate bash qualify-standalone.sh. Current physical login is legacy checkpoint; do not install or restart it for this test. Reuse rendering QML and assets; migrate hosting and service integration. Direct existing-account login and app-preserving updates remain required.
 
 First standalone gate at 05ae444 compiled, ldd no Plasma libs, runtime readiness failed. Retry bash qualify-standalone.sh with corrected compositor scale and per-surface diagnostics. No installed changes; preserve current legacy login. See standalone-architecture.md.
+
+Standalone edge surfaces passed at 5e8c568; next bash qualify-standalone-reload.sh, actual maximized fixture persists across shell-free gap. No installed changes. See standalone-architecture.md.

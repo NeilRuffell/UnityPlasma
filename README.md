@@ -49,3 +49,5 @@ First same-account physical login and layout audit passed at 4b0c1ff. [Physical 
 **Authoritative target:** [standalone architecture](docs/standalone-architecture.md). No plasmashell or stock widgets in final session. First independent surface gate: `bash qualify-standalone.sh` (no installation).
 
 First standalone gate compiled; runtime readiness failed before captures. Retry `bash qualify-standalone.sh` with corrected compositor scaling and diagnostics. No installation.
+
+Independent edge surfaces passed at 5e8c568. Next `bash qualify-standalone-reload.sh` (nested only; no installation).

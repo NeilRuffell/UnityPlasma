@@ -53,3 +53,5 @@ Unity source package 7.4.5+16.04.20190312-0ubuntu1, https://archive.ubuntu.com/u
 [Standalone architecture and first independent surface gate](standalone-architecture.md) — pending host qualification.
 
 [First standalone build and readiness failure](standalone-architecture.md).
+
+[First independent surface pass and restart candidate](standalone-architecture.md).

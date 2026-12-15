@@ -3,7 +3,9 @@ set -euo pipefail
 cd "$(dirname "$0")"
 root="$PWD"
 mkdir -p evidence sandbox
-dir="$(mktemp -d "$root/evidence/standalone-XXXXXXXX")"
+prefix=standalone
+if [[ "${UNITYQT_RELOAD_GATE:-}" == 1 ]]; then prefix=standalone-reload; fi
+dir="$(mktemp -d "$root/evidence/$prefix-XXXXXXXX")"
 stage="$(mktemp -d "$root/sandbox/standalone-XXXXXXXX")"
 archive="$HOME/unityplasma-${dir##*/}.zip"
 finish() {
@@ -23,7 +25,7 @@ PY
 trap finish EXIT
 { git rev-parse HEAD; git status --short; dpkg-query -W kwin-wayland qt6-declarative-dev; dpkg-query -W '*layershellqt*' || true; } > "$dir/environment.txt" 2>&1
 cmake -S . -B build/standalone -DUNITY_STANDALONE_TEST=ON > "$dir/configure.log" 2>&1
-cmake --build build/standalone --target unityqt-shell-probe launcher-art -j2 > "$dir/build.log" 2>&1
+cmake --build build/standalone --target unityqt-shell-probe unityqt-window-fixture launcher-art -j2 > "$dir/build.log" 2>&1
 ldd build/standalone/unityqt-shell-probe > "$dir/linkage.txt"
 if grep -Ei 'lib(plasma|KF6Plasma)' "$dir/linkage.txt"; then exit 1; fi
 theme="$(kreadconfig6 --file kdeglobals --group Icons --key Theme --default breeze)"

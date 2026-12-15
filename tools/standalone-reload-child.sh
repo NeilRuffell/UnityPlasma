@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+set -euo pipefail
+: "${UNITYQT_EVIDENCE:?}" "${UNITYQT_STAGE:?}" "${UNITYQT_HOST_SOCKET:?}" "${UNITY_HOST_BUS+x}"
+[[ -n "${DBUS_SESSION_BUS_ADDRESS:-}" && "$DBUS_SESSION_BUS_ADDRESS" != "$UNITY_HOST_BUS" ]]
+[[ -n "${WAYLAND_DISPLAY:-}" ]]
+socket="$WAYLAND_DISPLAY"
+[[ "$socket" == /* ]] || socket="$XDG_RUNTIME_DIR/$socket"
+[[ -S "$socket" && "$(realpath "$socket")" != "$UNITYQT_HOST_SOCKET" ]]
+export QT_QPA_PLATFORM=wayland
+dir="$UNITYQT_EVIDENCE"
+root="$(cd "$(dirname "$0")/.." && pwd)"
+pid= fixture=
+finish() {
+    rc=$?
+    trap - EXIT
+    for p in "$pid" "$fixture"; do
+        [[ -z "$p" ]] || { kill "$p" 2>/dev/null || true; wait "$p" 2>/dev/null || true; }
+    done
+    printf '%s\n' "$rc" > "$dir/child-status.tmp"
+    mv "$dir/child-status.tmp" "$dir/child-status.txt"
+    exit "$rc"
+}
+trap finish EXIT
+owner() {
+    timeout 8 gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+        --method org.freedesktop.DBus.GetNameOwner org.kde.KWin
+}
+snapshot() {
+    local dest="$1" phase="$2" offset script_id
+    mkdir -p "$dest"
+    owner > "$dest/kwin-owner.txt"
+    timeout 8 gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+        --method org.freedesktop.DBus.NameHasOwner org.kde.plasmashell > "$dest/plasma-owner.txt"
+    [[ "$(cat "$dest/plasma-owner.txt")" == '(false,)' ]]
+    offset="$(wc -l < "$dir/kwin.log")"
+    timeout 8 gdbus call --session --dest org.kde.KWin --object-path /Scripting \
+        --method org.kde.kwin.Scripting.loadScript "$root/tests/standalone-geometry.js" "unityqt-reload-$phase" > "$dest/script-load.log"
+    script_id="$(python3 - "$dest/script-load.log" <<'PY'
+import pathlib,re,sys
+m=re.fullmatch(r"\s*\((?:int32\s+)?(\d+),\)\s*",pathlib.Path(sys.argv[1]).read_text())
+if not m: raise SystemExit("Invalid script ID")
+print(m.group(1))
+PY
+)"
+    timeout 8 gdbus call --session --dest org.kde.KWin --object-path "/Scripting/Script$script_id" \
+        --method org.kde.kwin.Script.run > "$dest/script-run.log"
+    for ((i=0;i<6;i++)); do
+        tail -n "+$((offset+1))" "$dir/kwin.log" > "$dest/kwin.log"
+        if grep -q 'UNITYQT_GEOMETRY ' "$dest/kwin.log"; then break; fi
+        sleep 1
+    done
+    timeout 8 gdbus call --session --dest org.kde.KWin --object-path /Scripting \
+        --method org.kde.kwin.Scripting.unloadScript "unityqt-reload-$phase" > "$dest/script-unload.log"
+    grep -q 'UNITYQT_GEOMETRY ' "$dest/kwin.log"
+}
+start_shell() {
+    local dest="$1"
+    mkdir "$dest"
+    "$root/build/standalone/unityqt-shell-probe" \
+        "$UNITYQT_STAGE/panel/contents/ui" "$UNITYQT_STAGE/launcher/contents/ui" "$dest" > "$dest/shell.log" 2>&1 &
+    pid=$!
+    printf '%s\n' "$pid" > "$dest/shell-pid.txt"
+    for ((i=0;i<20;i++)); do
+        [[ ! -f "$dest/ready" ]] || break
+        kill -0 "$pid" || break
+        sleep 1
+    done
+    [[ -f "$dest/ready" ]]
+    awk '$6 ~ /^\/usr\/.*\.so/ {print $6}' "/proc/$pid/maps" | sort -u > "$dest/runtime-library-paths.txt"
+    ! grep -Ei '/lib(plasma|KF6Plasma)' "$dest/runtime-library-paths.txt"
+}
+stop_shell() {
+    local dest="$1" rc=0
+    touch "$dest/stop"
+    wait "$pid" || rc=$?
+    pid=
+    printf '%s\n' "$rc" > "$dest/shutdown-status.txt"
+    [[ "$rc" == 0 ]]
+}
+heartbeat() {
+    grep 'UNITYQT_FIXTURE_HEARTBEAT' "$dir/fixture.log" | tail -1 | awk '{print $NF}'
+}
+# First shell is ready before we ask the independent app to maximize.
+start_shell "$dir/before"
+"$root/build/standalone/unityqt-window-fixture" "$dir" > "$dir/fixture.log" 2>&1 &
+fixture=$!
+printf '%s\n' "$fixture" > "$dir/fixture-pid.txt"
+for ((i=0;i<15;i++)); do
+    grep -q 'UNITYQT_FIXTURE_HEARTBEAT' "$dir/fixture.log" && break
+    kill -0 "$fixture"
+    sleep 1
+done
+grep -q 'UNITYQT_FIXTURE_HEARTBEAT' "$dir/fixture.log"
+sleep 2
+snapshot "$dir/before" before
+python3 "$root/tools/check-standalone.py" "$dir/before" > "$dir/before/check.log" 2>&1
+heartbeat > "$dir/before/heartbeat.txt"
+stop_shell "$dir/before"
+kill -0 "$fixture"
+sleep 2
+snapshot "$dir/gap" gap
+heartbeat > "$dir/gap/heartbeat.txt"
+start_shell "$dir/after"
+kill -0 "$fixture"
+sleep 2
+snapshot "$dir/after" after
+python3 "$root/tools/check-standalone.py" "$dir/after" > "$dir/after/check.log" 2>&1
+heartbeat > "$dir/after/heartbeat.txt"
+python3 "$root/tools/check-standalone-reload.py" "$dir" > "$dir/reload-check.log" 2>&1
+stop_shell "$dir/after"
+kill -0 "$fixture"
+touch "$dir/fixture-stop"
+wait "$fixture"
+fixture=
+printf '0\n' > "$dir/reload-status.txt"

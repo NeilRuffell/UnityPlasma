@@ -1,7 +1,7 @@
 // Read-only independent KWin evidence for actual standalone layer surfaces.
 (function () {
     function rect(r) { return {x:r.x,y:r.y,w:r.width,h:r.height}; }
-    var screens=[], docks=[];
+    var screens=[], docks=[], fixtures=[];
     for (var s of workspace.screens) {
         var g=rect(s.geometry);
         g.name=s.name;
@@ -10,9 +10,13 @@
         screens.push(g);
     }
     for (var w of workspace.windowList()) {
+        if (w.caption === "UnityQt Reload Fixture")
+            fixtures.push({pid:w.pid,id:String(w.internalId),caption:w.caption,
+                name:w.output ? w.output.name : "",x:w.x,y:w.y,w:w.width,h:w.height,
+                normal:w.normalWindow,maximizeMode:Number(w.maximizeMode)});
         if (!w.dock) continue;
         docks.push({name:w.output ? w.output.name : "",pid:w.pid,
                     x:w.x,y:w.y,w:w.width,h:w.height});
     }
-    console.log("UNITYQT_GEOMETRY "+JSON.stringify({screens:screens,docks:docks}));
+    console.log("UNITYQT_GEOMETRY "+JSON.stringify({screens:screens,docks:docks,fixtures:fixtures}));
 })();

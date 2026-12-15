@@ -12,4 +12,4 @@ The detailed gates below are retained; the operator-approved implementation orde
 
 ## Next concrete task
 
-Standalone probe built at 05ae444; readiness failed before captures. Retry `bash qualify-standalone.sh` with explicit nested KWin --scale 1.5 and client/geometry diagnostics. Keep strict assertions. Then independent process restart, actual maximize/workarea, native application/window integration and independent desktop/session. See [standalone architecture](standalone-architecture.md). HUD last.
+Standalone edge surface gate passed at 5e8c568. Run `bash qualify-standalone-reload.sh` for actual maximize and application-preserving standalone process restart, retaining independent geometry assertions. Then task/application models, independent desktop and service lifecycle, native login and rollback, physical tests and fidelity. See [standalone architecture](standalone-architecture.md). HUD last.
