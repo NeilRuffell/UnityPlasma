@@ -24,6 +24,8 @@ exec > "$dir/run.log" 2>&1
 git rev-parse HEAD
 git status --short
 pkg-config --modversion gtk+-3.0
+fc-match -f "%{family} | %{style} | %{file}\\n" "Ubuntu:style=Bold"
+fc-match -f "%{file}\\n" "Ubuntu:style=Bold" | head -n1 | xargs -r -d "\\n" sha256sum
 pkg=light-themes_14.04+16.04.20160415-0ubuntu1_all.deb
 url="https://archive.ubuntu.com/ubuntu/pool/main/u/ubuntu-themes/$pkg"
 python3 - "$url" "$PWD/reference/cache/$pkg" <<'PY'
@@ -60,7 +62,7 @@ for pair in 1:24 1.25:30 1.5:36 1.75:42 2:48; do
     env -u QT_SCREEN_SCALE_FACTORS -u QT_DEVICE_PIXEL_RATIO \
         QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_SCALE_FACTOR="$scale" \
         QT_SCALE_FACTOR_ROUNDING_POLICY=PassThrough \
-        timeout 20 ./build/panel-probe "$dir/panel-$scale.png" "$dir/gtk-strip-$h.png" "$dir/diff-$scale.png" \
+        timeout 20 ./build/panel-probe "$dir/panel-$scale.png" "$dir/gtk-strip-$h.png" "$dir/diff-$scale.png" "$dir/gtk-title-$h.png" "$dir/title-diff-$scale.png" \
         > "$dir/panel-$scale.log" 2>&1 || result=1
 done
 exit "$result"

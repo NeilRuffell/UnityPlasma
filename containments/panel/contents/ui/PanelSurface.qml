@@ -16,16 +16,34 @@ Item {
         mipmap: false
         asynchronous: false
     }
+    // Unity title uses the configured window-title font, at 96 logical DPI.
+    // Ubuntu Bold 11 is the matched typography trial; original settings pending.
+    property string titleText: "Ubuntu Desktop"
+    property bool titleActive: true
+    Repeater {
+        model: [{dx:1,dy:0},{dx:-1,dy:0},{dx:0,dy:1},{dx:0,dy:-1}]
+        Text {
+            required property var modelData
+            x: titleLabel.x + modelData.dx
+            y: titleLabel.y + modelData.dy
+            text: titleLabel.text
+            font: titleLabel.font
+            renderType: Text.NativeRendering
+            color: "#333333"
+        }
+    }
     Text {
+        id: titleLabel
+        objectName: "titleLabel"
         anchors.left: parent.left
-        // Unity 7 PanelMenuView: MAIN_LEFT_PADDING + TITLE_PADDING.
         anchors.leftMargin: 6
         anchors.verticalCenter: parent.verticalCenter
-        text: "Ubuntu Desktop"
+        text: root.titleText
         font.family: "Ubuntu"
-        font.pixelSize: 13
+        font.pointSize: 11
         font.bold: true
-        color: "#dfdbd2"
+        renderType: Text.NativeRendering
+        color: root.titleActive ? "#dfdbd2" : "#807d78"
     }
     Row {
         anchors.right: parent.right

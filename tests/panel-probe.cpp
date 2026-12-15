@@ -5,12 +5,14 @@
 #include <QTimer>
 #include <QDebug>
 #include <QtMath>
+#include <QFontInfo>
+#include <QRect>
 
 int main(int argc, char **argv) {
     QGuiApplication app(argc, argv);
     const auto args = app.arguments();
-    if (args.size() != 2 && args.size() != 4) {
-        qCritical() << "usage: panel-probe OUTPUT.png [REF_STRIP.png DIFF.png] | --preview";
+    if (args.size() != 2 && args.size() != 4 && args.size() != 6) {
+        qCritical() << "usage: panel-probe OUTPUT.png [REF_STRIP.png DIFF.png [REF_TITLE.png TITLE_DIFF.png]] | --preview";
         return 2;
     }
     QQuickView view;
@@ -34,7 +36,7 @@ int main(int argc, char **argv) {
                 << "DPR" << dpr << "geometry" << geometry << "paint" << paint << "saved" << saved;
         bool scale = qAbs(dpr - qEnvironmentVariable("QT_SCALE_FACTOR").toDouble()) < 0.01;
         bool comparison = true;
-        if (args.size() == 4) {
+        if (args.size() >= 4) {
             QImage ref(args.at(2));
             comparison = geometry && !ref.isNull() && ref.width() == 1 && ref.height() == image.height();
             if (comparison) {
@@ -58,7 +60,42 @@ int main(int argc, char **argv) {
                 qInfo() << "background ROI" << x0 << x1 << "max channel error" << maximum << "mean channel error" << mean << "pass" << comparison;
             }
         }
-        app.exit(geometry && paint && saved && scale && comparison ? 0 : 4);
+        bool titleEvidence = true;
+        if (args.size() == 6) {
+            const QImage expected(args.at(4));
+            auto *label = view.rootObject()->findChild<QQuickItem*>("titleLabel");
+            titleEvidence = geometry && label && !expected.isNull()
+                && expected.width() == qRound(240*dpr) && expected.height() == image.height()
+                && expected.width() <= image.width();
+            if (titleEvidence) {
+                const QFontInfo font(label->property("font").value<QFont>());
+                const QImage crop=image.copy(0,0,expected.width(),expected.height());
+                QImage diff(crop.size(), QImage::Format_RGB32);
+                QRect a,b;
+                qint64 sum=0, count=0;
+                int maxError=0;
+                for(int y=0;y<crop.height();++y) {
+                    for(int x=0;x<crop.width();++x) {
+                        const QColor got=crop.pixelColor(x,y), ref=expected.pixelColor(x,y);
+                        // A bright glyph mask ignores dark shadows and the <100 background.
+                        if(got.red()>120) a=a.united(QRect(x,y,1,1));
+                        if(ref.red()>120) b=b.united(QRect(x,y,1,1));
+                        const int r=qAbs(got.red()-ref.red()),g=qAbs(got.green()-ref.green()),bl=qAbs(got.blue()-ref.blue());
+                        sum+=r+g+bl; count+=3; maxError=qMax(maxError,qMax(r,qMax(g,bl)));
+                        diff.setPixelColor(x,y,QColor(qMin(255,r*4),qMin(255,g*4),qMin(255,bl*4)));
+                    }
+                }
+                const bool fontMatch=font.family().compare("Ubuntu",Qt::CaseInsensitive)==0 && font.bold();
+                const bool written=diff.save(args.at(5));
+                titleEvidence=fontMatch && !a.isEmpty() && !b.isEmpty() && written;
+                qInfo()<<"title font"<<font.family()<<font.pointSizeF()<<font.pixelSize()<<"bold"<<font.bold()
+                       <<"geometry"<<label->position()<<label->size();
+                qInfo()<<"title glyph bounds Qt"<<a<<"GTK"<<b<<"ROI mean error"<<double(sum)/count
+                       <<"max"<<maxError<<"evidence valid"<<titleEvidence;
+                // First typography baseline: record differences, no invented acceptance threshold.
+            }
+        }
+        app.exit(geometry && paint && saved && scale && comparison && titleEvidence ? 0 : 4);
     });
     return app.exec();
 }
