@@ -20,11 +20,13 @@ public:
     bool start() {
         const auto bus=qgetenv("DBUS_SESSION_BUS_ADDRESS");
         const auto host=qEnvironmentVariable("UNITYQT_HOST_SOCKET");
+        const auto expected=qEnvironmentVariable("UNITYQT_TEST_SOCKET");
         QString socket=qEnvironmentVariable("WAYLAND_DISPLAY");
         if (!QDir::isAbsolutePath(socket)) socket=QDir(qEnvironmentVariable("XDG_RUNTIME_DIR")).filePath(socket);
         const auto canonical=QFileInfo(socket).canonicalFilePath();
         if (!qEnvironmentVariableIsSet("UNITY_HOST_BUS") || bus.isEmpty() || bus==qgetenv("UNITY_HOST_BUS") ||
-            host.isEmpty() || canonical.isEmpty() || canonical==host) return false;
+            host.isEmpty() || expected.isEmpty() || canonical!=expected ||
+            canonical.isEmpty() || canonical==host || qEnvironmentVariableIsSet("WAYLAND_SOCKET")) return false;
         display=wl_display_connect(canonical.toUtf8().constData());
         if (!display) return false;
         registry=wl_display_get_registry(display);

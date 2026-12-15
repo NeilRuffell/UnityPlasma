@@ -54,3 +54,5 @@
 [Cascade gate blocked by nested output drift, diagnostic retry](standalone-architecture.md).
 
 [Operator-directed native controls correction](standalone-architecture.md).
+
+[Native controls build pass, blocked startup and fixed virtual-output retry](standalone-architecture.md).

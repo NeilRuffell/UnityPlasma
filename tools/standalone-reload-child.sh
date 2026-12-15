@@ -6,6 +6,10 @@ set -euo pipefail
 socket="$WAYLAND_DISPLAY"
 [[ "$socket" == /* ]] || socket="$XDG_RUNTIME_DIR/$socket"
 [[ -S "$socket" && "$(realpath "$socket")" != "$UNITYQT_HOST_SOCKET" ]]
+if [[ "${UNITYQT_NATIVE_MENU_GATE:-}" == 1 ]]; then
+    [[ -n "${UNITYQT_TEST_SOCKET:-}" && "$(realpath "$socket")" == "$UNITYQT_TEST_SOCKET" ]]
+fi
+unset WAYLAND_SOCKET
 export QT_QPA_PLATFORM=wayland
 dir="$UNITYQT_EVIDENCE"
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -21,6 +25,8 @@ finish() {
     exit "$rc"
 }
 trap finish EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 owner() {
     timeout 8 gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
         --method org.freedesktop.DBus.GetNameOwner org.kde.KWin
