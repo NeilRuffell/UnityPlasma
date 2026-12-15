@@ -20,9 +20,9 @@ Item {
     // Ubuntu Bold 11 is the matched typography trial; original settings pending.
     property string titleText: "Ubuntu Desktop"
     property bool titleActive: true
-    // Diagnostic alternatives are selected only by the standalone probe.
-    // Keep the last measured rendering as default until a candidate qualifies.
-    property string typographyMode: "baseline"
+    // Fractional width is the selected development candidate; retain baseline
+    // and experimental alternatives for controlled fixture comparisons.
+    property string typographyMode: "fractional-x"
     readonly property bool alignedTitle: typographyMode !== "baseline"
     readonly property bool largeFontTrial: typographyMode === "fractional-44"
     readonly property real titleDpr: Math.max(1, root.Screen.devicePixelRatio)

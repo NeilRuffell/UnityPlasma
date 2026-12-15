@@ -14,7 +14,8 @@ static void parse_error(GtkCssProvider *p, GtkCssSection *s, const GError *e, gp
 /* Matched untruncated title trial: Unity DecorationStyle::DrawTitle uses
  * a 96-DPI Pango context; PanelMenuView centers its natural logical extent.
  * Host Pango/font and GTK are not a substitute for a Xenial VM. */
-static int capture_title(GtkStyleContext *ctx, cairo_surface_t *strip, int h, const char *dir) {
+static int capture_title(GtkStyleContext *ctx, cairo_surface_t *strip, int h, const char *dir,
+                         const char *id, const char *title, gboolean active) {
     const double dpr = h / 24.0;
     cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, (int)(240*dpr), h);
     cairo_t *bg = cairo_create(s);
@@ -34,20 +35,25 @@ static int capture_title(GtkStyleContext *ctx, cairo_surface_t *strip, int h, co
     int ok = actual && g_ascii_strcasecmp(pango_font_description_get_family(actual),"Ubuntu")==0;
     PangoLayout *layout = pango_layout_new(pc);
     pango_layout_set_height(layout,-1);
-    pango_layout_set_text(layout,"Ubuntu Desktop",-1);
+    pango_layout_set_text(layout,title,-1);
     int w=0,lh=0;
     pango_layout_get_pixel_size(layout,&w,&lh);
     int px = (int)(6*dpr+0.5);
     int py = (int)((h-lh*dpr)/2);
     gtk_style_context_save(ctx);
     gtk_style_context_add_class(ctx,"panel-title");
+    gtk_style_context_set_state(ctx,active ? GTK_STATE_FLAG_NORMAL : GTK_STATE_FLAG_BACKDROP);
+    GdkRGBA fg;
+    gtk_style_context_get_color(ctx,gtk_style_context_get_state(ctx),&fg);
+    const double expected_red=active ? 223.0/255.0 : 128.0/255.0;
+    if (fg.red < expected_red-0.004 || fg.red > expected_red+0.004) ok=0;
     cairo_translate(cr,px/dpr,py/dpr);
     gtk_render_layout(ctx,cr,0,0,layout);
     gtk_style_context_restore(ctx);
-    char *name=g_strdup_printf("%s/gtk-title-%d.png",dir,h);
+    char *name=g_strdup_printf("%s/gtk-title-%s-%d.png",dir,id,h);
     if(cairo_surface_write_to_png(s,name)!=CAIRO_STATUS_SUCCESS) ok=0;
-    printf("title %d DPR %.2f logical layout %dx%d origin %d,%d family %s match %d\n",
-        h,dpr,w,lh,px,py,actual ? pango_font_description_get_family(actual) : "unavailable",ok);
+    printf("title %s %d DPR %.2f logical layout %dx%d origin %d,%d family %s active %d foreground %.6f %.6f %.6f match %d\n",
+        id,h,dpr,w,lh,px,py,actual ? pango_font_description_get_family(actual) : "unavailable",active,fg.red,fg.green,fg.blue,ok);
     g_free(name);
     if(actual) pango_font_description_free(actual);
     if(font) g_object_unref(font);
@@ -113,7 +119,10 @@ int main(int argc, char **argv) {
         if(cairo_surface_write_to_png(wide,name)!=CAIRO_STATUS_SUCCESS) status=4;
         g_free(name);
         cairo_destroy(wc); cairo_surface_destroy(wide);
-        if(capture_title(ctx,s,h,argv[2])!=0) status=7;
+        if(capture_title(ctx,s,h,argv[2],"desktop","Ubuntu Desktop",TRUE)!=0) status=7;
+        if(capture_title(ctx,s,h,argv[2],"files","Files",TRUE)!=0) status=7;
+        if(capture_title(ctx,s,h,argv[2],"settings","System Settings",TRUE)!=0) status=7;
+        if(capture_title(ctx,s,h,argv[2],"inactive","Ubuntu Desktop",FALSE)!=0) status=7;
         cairo_destroy(cr); cairo_surface_destroy(s);
     }
     gtk_style_context_add_class(ctx, "panel-title");

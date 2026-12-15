@@ -20,12 +20,16 @@ int main(int argc, char **argv) {
     view.setResizeMode(QQuickView::SizeRootObjectToView);
     view.setSource(QUrl::fromLocalFile(QStringLiteral(PANEL_QML)));
     if (view.status() != QQuickView::Ready || !view.rootObject()) return 3;
-    const QString mode=qEnvironmentVariable("UNITY_TYPOGRAPHY_MODE", "baseline");
+    const QString mode=qEnvironmentVariable("UNITY_TYPOGRAPHY_MODE", "fractional-x");
     if (mode!="baseline" && mode!="aligned" && mode!="fractional-x" && mode!="fractional-qt" && mode!="fractional-44") {
         qCritical()<<"Unknown typography mode"<<mode; return 2;
     }
     if (!view.rootObject()->setProperty("typographyMode",mode)) return 3;
-    qInfo()<<"typography mode"<<mode;
+    const QString title=qEnvironmentVariable("UNITY_TEST_TITLE","Ubuntu Desktop");
+    const bool active=qEnvironmentVariable("UNITY_TEST_ACTIVE","1")=="1";
+    if (!view.rootObject()->setProperty("titleText",title)
+        || !view.rootObject()->setProperty("titleActive",active)) return 3;
+    qInfo()<<"typography mode"<<mode<<"title"<<title<<"active"<<active;
     view.resize(1366, 24);
     view.setTitle(QStringLiteral("UnityPlasma panel fixture (unqualified)"));
     view.show();
@@ -84,8 +88,10 @@ int main(int argc, char **argv) {
                 for(int y=0;y<crop.height();++y) {
                     for(int x=0;x<crop.width();++x) {
                         const QColor got=crop.pixelColor(x,y), ref=expected.pixelColor(x,y);
-                        // A bright glyph mask ignores dark shadows and the <100 background.
-                        const bool ga=got.red()>120, gb=ref.red()>120;
+                        // The inactive foreground is only 128 red; use a
+                        // separate threshold above the measured background.
+                        const int threshold=active ? 120 : 103;
+                        const bool ga=got.red()>threshold, gb=ref.red()>threshold;
                         if(ga) a=a.united(QRect(x,y,1,1));
                         if(gb) b=b.united(QRect(x,y,1,1));
                         maskIntersection+=ga && gb; maskUnion+=ga || gb;

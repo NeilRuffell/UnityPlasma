@@ -56,16 +56,30 @@ env -u GTK_THEME -u GTK_PATH -u GTK_MODULES \
 bash build.sh > "$dir/build.log" 2>&1
 cp build/panel-package/contents/ui/generated/manifest.json "$dir/strip-manifest.json"
 result=0
-for mode in baseline aligned fractional-x fractional-qt fractional-44; do
-    mkdir -p "$dir/$mode"
-    for pair in 1:24 1.25:30 1.5:36 1.75:42 2:48; do
-    scale="${pair%:*}"
-    h="${pair#*:}"
-    env -u QT_SCREEN_SCALE_FACTORS -u QT_DEVICE_PIXEL_RATIO \
-        UNITY_TYPOGRAPHY_MODE="$mode" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_SCALE_FACTOR="$scale" \
-        QT_SCALE_FACTOR_ROUNDING_POLICY=PassThrough \
-        timeout 20 ./build/panel-probe "$dir/$mode/panel-$scale.png" "$dir/gtk-strip-$h.png" "$dir/$mode/diff-$scale.png" "$dir/gtk-title-$h.png" "$dir/$mode/title-diff-$scale.png" \
-        > "$dir/$mode/panel-$scale.log" 2>&1 || result=1
+for mode in baseline fractional-x; do
+    for id in desktop files settings inactive; do
+        active=1
+        case "$id" in
+            desktop) title="Ubuntu Desktop";;
+            files) title="Files";;
+            settings) title="System Settings";;
+            inactive) title="Ubuntu Desktop"; active=0;;
+        esac
+        out="$dir/$mode/$id"
+        mkdir -p "$out"
+        for pair in 1:24 1.25:30 1.5:36 1.75:42 2:48; do
+            scale="${pair%:*}"
+            h="${pair#*:}"
+            env -u QT_SCREEN_SCALE_FACTORS -u QT_DEVICE_PIXEL_RATIO \
+                UNITY_TYPOGRAPHY_MODE="$mode" UNITY_TEST_TITLE="$title" UNITY_TEST_ACTIVE="$active" \
+                QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_SCALE_FACTOR="$scale" \
+                QT_SCALE_FACTOR_ROUNDING_POLICY=PassThrough \
+                timeout 20 ./build/panel-probe "$out/panel-$scale.png" "$dir/gtk-strip-$h.png" "$out/diff-$scale.png" "$dir/gtk-title-$id-$h.png" "$out/title-diff-$scale.png" \
+                > "$out/panel-$scale.log" 2>&1 || result=1
+        done
     done
 done
+# Requalify the current shared artwork and selected title in the actual containment.
+# This invokes a fresh isolated session, not the operator's primary plasmashell.
+bash qualify-native.sh "$dir/native" > "$dir/native-run.log" 2>&1 || result=1
 exit "$result"

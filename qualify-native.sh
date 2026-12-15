@@ -3,13 +3,24 @@ set -euo pipefail
 cd "$(dirname "$0")"
 root="$PWD"
 mkdir -p evidence sandbox
-dir="$(mktemp -d "$root/evidence/native-XXXXXXXX")"
+embedded=0
+if [[ $# -eq 1 ]]; then
+    dir="$(realpath -m "$1")"
+    [[ "$dir" == "$root/evidence/"* && ! -e "$dir" ]]
+    mkdir "$dir"
+    embedded=1
+elif [[ $# -eq 0 ]]; then
+    dir="$(mktemp -d "$root/evidence/native-XXXXXXXX")"
+else
+    exit 2
+fi
 archive="$HOME/unityplasma-${dir##*/}.zip"
 sandbox="$(mktemp -d "$root/sandbox/native-XXXXXXXX")"
 finish() {
     status=$?
     trap - EXIT
     printf '%s\n' "$status" > "$dir/exit-status.txt"
+    if [[ "$embedded" == 1 ]]; then exit "$status"; fi
     python3 - "$dir" "$archive" <<'PY'
 import pathlib, sys, zipfile
 root = pathlib.Path(sys.argv[1])
@@ -24,7 +35,9 @@ PY
 trap finish EXIT
 { git rev-parse HEAD; git status --short; dpkg-query -W plasma-workspace kwin-wayland; } > "$dir/environment.txt"
 result=0
-python3 tools/export-panel-reference.py "$dir/reference" > "$dir/reference-export.log" 2>&1 || result=1
+if [[ "$embedded" == 0 ]]; then
+    python3 tools/export-panel-reference.py "$dir/reference" > "$dir/reference-export.log" 2>&1 || result=1
+fi
 export UNITY_EVIDENCE="$dir"
 export UNITY_HOST_BUS="${DBUS_SESSION_BUS_ADDRESS:-}"
 export XDG_CONFIG_HOME="$sandbox/config" XDG_DATA_HOME="$sandbox/data" XDG_CACHE_HOME="$sandbox/cache" XDG_STATE_HOME="$sandbox/state"
