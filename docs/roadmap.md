@@ -12,4 +12,4 @@ The detailed gates below are retained; the operator-approved implementation orde
 
 ## Next concrete task
 
-Run `bash qualify-login-shell.sh`. First alternate shell layout audit succeeded at e060b96, but an absent debug marker aborted remaining gates; see [first results](login-shell-first-results.md). Validate both read-only audit records, compositor geometry, task filtering and separate appletsrc before registering any experimental login session. Then physical display tests and application-styled indicator menus; see [session scope](session-scope.md). HUD last.
+Independent alternate shell gate passed at ed99acd7. Install experimental session for dedicated test account, then qualify physical login and multi-monitor operation, logout and recovery. See [experimental installation](experimental-install.md). Next application-styled indicators; HUD last.

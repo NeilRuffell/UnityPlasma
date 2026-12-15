@@ -29,3 +29,5 @@ Read [AGENTS.md](AGENTS.md), [handoff](docs/handoff.md), [current status](docs/s
 ## Experimental login-session development
 
 `bash qualify-login-shell.sh` tests a distinct native shell package in two disposable nested outputs without registration or host layout changes. See [agreed scope and qualification](docs/session-scope.md). Physical login and installation remain unqualified.
+
+Experimental registration is now available for a dedicated test account. See [installation and recovery](docs/experimental-install.md); actual login remains unqualified.

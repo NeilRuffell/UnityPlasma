@@ -31,3 +31,5 @@ Unity source package 7.4.5+16.04.20190312-0ubuntu1, https://archive.ubuntu.com/u
 [Experimental session scope and alternate shell gate](session-scope.md): `bash qualify-login-shell.sh`.
 
 [First alternate shell result and audit correction](login-shell-first-results.md).
+
+[Alternate shell success and experimental installation](experimental-install.md).

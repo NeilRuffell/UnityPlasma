@@ -11,3 +11,5 @@ Recreate the Unity shell, not Ubuntu's distribution-specific appearance profile.
 
 ## Experimental session priority
 Follow docs/session-scope.md for the agreed order and native application-style menu presentation. Do not override the regular Plasma layout, replace the running shell, or register an unqualified session. Keep all nested power dispatch intercepted. First physical session test should use a dedicated test account until configuration isolation and logout are verified.
+
+Experimental installation candidate: follow docs/experimental-install.md. Only dedicated unityplasma-test account; no modification to existing Plasma startup overrides (including AirClassic). Nested qualification remains intercepted, installed session uses native real session actions. Operator explicitly runs registration, no automatic host changes.
