@@ -13,13 +13,19 @@ def verified_signers(returncode, status):
     This parser does not authenticate bytes itself. Do not parse localized stderr.
     """
     valid, good, missing, errors = [], [], [], []
-    for line in status.splitlines():
+    for number, line in enumerate(status.splitlines()):
         if not line.startswith("[GNUPG:] "):
             raise ValueError("Unexpected GPG status output")
         fields = line[9:].split()
         if not fields:
             raise ValueError("Empty GPG status")
         tag, args = fields[0], fields[1:]
+        if tag == "PLAINTEXT":
+            # GPGv 2.4.9 emits this clear-signed text packet marker before
+            # signature processing. It is not evidence of authentication.
+            if number != 0 or args != ["74", "0"]:
+                raise ValueError("Unexpected plaintext packet marker")
+            continue
         if tag == "VALIDSIG":
             # Fingerprint, date, timestamp, expiry, version, reserved,
             # public-key algorithm, hash algorithm, signature class, primary fingerprint.

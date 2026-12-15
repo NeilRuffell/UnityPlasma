@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Synthetic machine-status policy tests; not cryptographic verification."""
+"""Synthetic and captured machine-status policy tests; not cryptographic verification."""
+from pathlib import Path
 import unittest
 from xenial_signature import verified_signers
 
@@ -31,6 +32,23 @@ class SignaturePolicy(unittest.TestCase):
 
     def test_historical_missing_cosignature(self):
         self.assertEqual(verified_signers(2, missing + signed()), [RSA])
+
+    def test_captured_xenial_status(self):
+        transcript = (Path(__file__).resolve().parents[1] / "tests" /
+                      "xenial-gpgv-status-2.4.9.txt").read_text()
+        self.assertEqual(verified_signers(2, transcript), [RSA])
+        with self.assertRaises(ValueError):
+            verified_signers(2, transcript.replace("GOODSIG", "BADSIG"))
+
+    def test_plaintext_not_authentication(self):
+        marker = status("PLAINTEXT 74 0")
+        self.assertEqual(verified_signers(0, marker + signed()), [RSA])
+        for output in (marker, marker + missing, marker + marker + signed(),
+                       signed() + marker, status("PLAINTEXT 62 0") + signed(),
+                       status("PLAINTEXT 74 0 unexpected") + signed()):
+            with self.subTest(output=output):
+                with self.assertRaises(ValueError):
+                    verified_signers(0, output)
 
     def test_rejections(self):
         for rc, output in (
