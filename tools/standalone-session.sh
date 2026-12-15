@@ -15,11 +15,13 @@ d.mkdir(parents=True,exist_ok=True)
 p=d/"org.unityqt.shellprobe.desktop"
 p.write_text("[Desktop Entry]\nType=Application\nName=UnityQt qualification shell\n"
              f"Exec={exe}\nNoDisplay=true\n"
-             "X-KDE-Wayland-Interfaces=org_kde_plasma_window_management;\n")
+             # KService reads this extension as a KConfig comma-separated list,
+             # not a standard desktop-entry semicolon-separated list.
+             "X-KDE-Wayland-Interfaces=org_kde_plasma_window_management\n")
 PY
     cp "$XDG_DATA_HOME/applications/org.unityqt.shellprobe.desktop" "$UNITYQT_EVIDENCE/window-protocol.desktop"
     kbuildsycoca6 --noincremental > "$UNITYQT_EVIDENCE/window-protocol-sycoca.log" 2>&1
-    export QT_LOGGING_RULES='kwin_core.debug=true;kwin_utils.debug=true'
+    export QT_LOGGING_RULES='kwin_core.debug=true;KWIN_UTILS.debug=true'
 fi
 child="$root/tools/standalone-child.sh"
 limit=75

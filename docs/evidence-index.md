@@ -24,3 +24,5 @@
 [Standalone restart pass and live task candidate](standalone-architecture.md).
 
 [Task backend failure and direct wire protocol candidate](standalone-architecture.md).
+
+[Direct protocol build and authorization failure](standalone-architecture.md).

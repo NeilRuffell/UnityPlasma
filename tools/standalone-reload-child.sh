@@ -62,10 +62,20 @@ start_shell() {
     printf '%s\n' "$pid" > "$dest/shell-pid.txt"
     for ((i=0;i<20;i++)); do
         [[ ! -f "$dest/ready" ]] || break
-        kill -0 "$pid" || break
+        if ! kill -0 "$pid" 2>/dev/null; then
+            local rc=0
+            wait "$pid" || rc=$?
+            pid=
+            printf '%s\n' "$rc" > "$dest/startup-exit-status.txt"
+            echo "Standalone shell exited before readiness ($rc)" >&2
+            return 1
+        fi
         sleep 1
     done
-    [[ -f "$dest/ready" ]]
+    if [[ ! -f "$dest/ready" ]]; then
+        printf 'timeout\n' > "$dest/startup-exit-status.txt"
+        return 1
+    fi
     awk '$6 ~ /^\/usr\/.*\.so/ {print $6}' "/proc/$pid/maps" | sort -u > "$dest/runtime-library-paths.txt"
     ! grep -Ei '/lib(plasma|KF6Plasma)' "$dest/runtime-library-paths.txt"
 }

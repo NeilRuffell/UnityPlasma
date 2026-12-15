@@ -17,3 +17,5 @@ Standalone edge surface gate passed at 5e8c568. Run `bash qualify-standalone-rel
 Standalone restart and actual maximize gate passed at 07b575c; next live task model gate, standalone title/launcher state and minimize/reactivate. No physical deployment yet.
 
 Live task gate at 9e817e9 failed: libtaskmanager transitively loaded libPlasma and libPlasmaActivities, protocol activation warning. Direct KWin wire-protocol replacement candidate; strict no-Plasma guard retained. See standalone-architecture.md.
+
+Direct protocol backend built at 3004caf; KWin rejected the interface declaration. Source-confirmed KConfig comma-list syntax correction, retry pending. No runtime geometry or task test reached.

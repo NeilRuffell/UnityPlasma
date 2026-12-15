@@ -55,3 +55,5 @@ Independent edge surfaces passed at 5e8c568. Next `bash qualify-standalone-reloa
 Standalone restart passed at 07b575c. Next bash qualify-standalone-tasks.sh. No installed changes; task backend is KDE library, no applet host. See standalone-architecture.md.
 
 Task gate 9e817e9 stopped at dependency guard; libtaskmanager loads libPlasma/libPlasmaActivities. Replace with direct version-13 KWin window protocol, private authorization desktop entry, keep guard. Retry bash qualify-standalone-tasks.sh. No installed changes.
+
+Direct protocol build passed at 3004caf; KWin denied interface. Correct trailing semicolon in X-KDE-Wayland-Interfaces (KConfig comma-list syntax), retain strict guard and no bypass. Retry bash qualify-standalone-tasks.sh. No installed changes.

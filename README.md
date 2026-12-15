@@ -59,3 +59,5 @@ Unity source package 7.4.5+16.04.20190312-0ubuntu1, https://archive.ubuntu.com/u
 Standalone restart passed at 07b575c; next `bash qualify-standalone-tasks.sh` (nested only).
 
 Standalone task gate rejected libtaskmanager's Plasma dependencies. Direct authorized Wayland window protocol candidate; retry `bash qualify-standalone-tasks.sh`.
+
+Direct Wayland backend compiled at 3004caf; authorization declaration corrected for next `bash qualify-standalone-tasks.sh` run.
