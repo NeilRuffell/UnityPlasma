@@ -1,0 +1,59 @@
+    Timer {
+        interval: 250
+        repeat: true
+        running: true
+        property int phase: 0
+        property bool pending: false
+        property var expected: []
+        property int tested: 0
+        onTriggered: {
+            var c=surface.sessionControl
+            if (!c || pending || phase>=4 || !c.backendReady) return
+            if (phase===0) {
+                expected=c.actions.filter(a=>a.available).map(a=>a.id)
+                console.info("UNITY_SESSION_CAPABILITIES",JSON.stringify(c.actions))
+                if (!expected.length) return
+                c.requestMenu()
+                phase=1
+                return
+            }
+            if (phase===1 && c.menuOpen) {
+                pending=true
+                var started=c.capture(function(result) {
+                    var path=decodeURIComponent(Qt.resolvedUrl("session-open.png").toString().replace(/^file:\/\//,""))
+                    var ok=result.saveToFile(path)
+                    console.info("UNITY_SESSION_STATE","session-open",ok)
+                    if (ok) {
+                        var rejected=!c.requestAction("invalid-action")
+                        console.info("UNITY_SESSION_REJECTED",rejected)
+                        if(rejected) phase=2
+                    }
+                    pending=false
+                })
+                if (!started) pending=false
+                return
+            }
+            if (phase===2) {
+                if(tested===expected.length) {
+                    console.info("UNITY_SESSION_ROUTE_PASS",true)
+                    phase=3
+                    return
+                }
+                if(!c.menuOpen) { c.requestMenu(); return }
+                var action=expected[tested]
+                if(c.requestAction(action) && c.lastDispatched===action) tested++
+                return
+            }
+            if(phase===3 && !c.menuOpen) {
+                pending=true
+                var started=surface.grabToImage(function(result) {
+                    var path=decodeURIComponent(Qt.resolvedUrl("session-closed.png").toString().replace(/^file:\/\//,""))
+                    var ok=result.saveToFile(path)
+                    console.info("UNITY_SESSION_STATE","session-closed",ok)
+                    if(ok) phase=4
+                    pending=false
+                })
+                if(!started) pending=false
+            }
+        }
+    }

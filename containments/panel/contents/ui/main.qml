@@ -69,6 +69,7 @@ ContainmentItem {
         titleText: windowTracker.activeTitle
         liveIndicators: true
         trayAttached: panel.trayItem !== null
+        sessionEnabled: true
         externalHover: panelPointer.hovered || panel.menuEngaged
         menuVisible: panel.menuAvailable && windowTracker.hasActiveWindow &&
             (panelPointer.hovered || panel.forceMenu || panel.menuEngaged)
@@ -83,4 +84,5 @@ ContainmentItem {
     // Control qualification hook
     // Menu qualification hook
     // Indicator qualification hook
+    // Session qualification hook
 }

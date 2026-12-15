@@ -23,6 +23,8 @@ Item {
     // Keep deterministic fixture text unless the native containment enables time.
     property bool liveIndicators: false
     property bool trayAttached: false
+    property bool sessionEnabled: false
+    readonly property var sessionControl: sessionLoader.item
     property date clockNow: new Date()
     readonly property string clockText: liveIndicators ? Qt.formatTime(clockNow,"HH:mm") : "12:34"
     property alias traySlot: trayHost
@@ -154,9 +156,16 @@ Item {
             font.family: "Ubuntu"
             font.pixelSize: 13
         }
+        Loader {
+            id: sessionLoader
+            active: root.liveIndicators && root.sessionEnabled
+            visible: active
+            width: active ? 24 : 0
+            height: root.height
+            source: active ? "SessionControls.qml" : ""
+        }
         Text {
-            // The session indicator is not wired yet. Omit the fake power
-            // control in native mode; retain the original test fixture.
+            // Preserve the original deterministic fixture glyph.
             visible: !root.liveIndicators
             text: "⏻"
             color: "#dfdbd2"

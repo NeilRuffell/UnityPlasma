@@ -86,6 +86,23 @@ if os.environ.get("UNITY_TASK_PROBE"):
 p.write_text(s)
 PYLAUNCH
 fi
+# Never dispatch native session actions in a nested qualification.
+# Replace the entire native adapter, not just a flag. Capability reads are
+# retained; the staged adapter has no actual action calls.
+python3 - "$UNITY_STAGE/contents/ui/SessionBackend.qml" <<'PYSESSION'
+import pathlib,sys
+p=pathlib.Path(sys.argv[1])
+s=p.read_text()
+start=s.index("    function dispatch(action) {")
+end=s.index("    // End native dispatch",start)
+s=s[:start]+"""    function dispatch(action) {
+        if (!allowed(action)) return false
+        console.info("UNITY_SESSION_INTERCEPTED",action)
+        return true
+    }
+"""+s[end:]
+p.write_text(s)
+PYSESSION
 # Add the capture hook only to the disposable staged copy. Shared paint source is unchanged.
 python3 - "$UNITY_STAGE/contents/ui/main.qml" <<'PY'
 import pathlib,sys
@@ -137,6 +154,9 @@ if os.environ.get("UNITY_WINDOW_PROBE"):
         }
     }""")
     if "UNITY_WINDOW_STATE" not in s: raise SystemExit("Missing window capture hook")
+if os.environ.get("UNITY_SESSION_PROBE"):
+    s=s.replace("    // Session qualification hook",pathlib.Path("tests/session-hook.qml.txt").read_text())
+    if "UNITY_SESSION_STATE" not in s: raise SystemExit("Missing session hook")
 if os.environ.get("UNITY_INDICATOR_PROBE"):
     s=s.replace("    // Indicator qualification hook",pathlib.Path("tests/indicator-hook.qml.txt").read_text())
     if "UNITY_INDICATOR_CAPTURE" not in s: raise SystemExit("Missing indicator hook")

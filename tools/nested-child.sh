@@ -299,6 +299,26 @@ if [[ -n "${UNITY_DASH_PROBE:-}" ]]; then
     [[ -f "$UNITY_EVIDENCE/dash-probe.log" ]] && grep -q 'dash fixture launched' "$UNITY_EVIDENCE/dash-probe.log" && grep -q 'fixture close event' "$UNITY_EVIDENCE/dash-probe.log" || failed=1
     [[ "$failed" == 0 ]]
 fi
+if [[ -n "${UNITY_SESSION_PROBE:-}" ]]; then
+    failed=0
+    for ((i=0;i<20;i++)); do
+        [[ ! -s "$UNITY_STAGE/contents/ui/session-closed.png" ]] || break
+        kill -0 "$shell_pid"
+        sleep 1
+    done
+    for state in session-open session-closed; do
+        if [[ -s "$UNITY_STAGE/contents/ui/$state.png" ]]; then
+            cp "$UNITY_STAGE/contents/ui/$state.png" "$UNITY_EVIDENCE/$state.png"
+            grep -q "UNITY_SESSION_STATE $state true" "$UNITY_EVIDENCE/plasmashell.log" || failed=1
+        else
+            failed=1
+        fi
+    done
+    grep -q 'UNITY_SESSION_INTERCEPTED ' "$UNITY_EVIDENCE/plasmashell.log" || failed=1
+    grep -q 'UNITY_SESSION_REJECTED true' "$UNITY_EVIDENCE/plasmashell.log" || failed=1
+    grep -q 'UNITY_SESSION_ROUTE_PASS true' "$UNITY_EVIDENCE/plasmashell.log" || failed=1
+    [[ "$failed" == 0 ]]
+fi
 # Save only the private test configuration, not the operator's host config.
 if [[ -f "$XDG_CONFIG_HOME/plasma-org.kde.plasma.desktop-appletsrc" ]]; then
     awk '
