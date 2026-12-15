@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Window
+import QtQuick.Controls as Controls
 import org.kde.kirigami as Kirigami
 
 PanelSurface {
@@ -26,12 +27,41 @@ PanelSurface {
                     const pos=mapToGlobal(x,y)
                     return unityTrayModel.activate(modelData.key,Math.round(pos.x),Math.round(pos.y))
                 }
-                MouseArea {
-                    anchors.fill: parent
-                    acceptedButtons: Qt.LeftButton
-                    enabled: !trayItem.modelData.menuOnly && trayItem.iconReady
-                    onClicked: mouse => trayItem.activateAt(mouse.x,mouse.y)
+                function contextAt() {
+                    if (!iconReady || !unityTrayMenu) return false
+                    const p=mapToItem(surface,0,0)
+                    return unityTrayMenu.openAt(modelData.key,Math.round(p.x))
                 }
+                MouseArea {
+                    id: trayMouse
+                    anchors.fill: parent
+                    acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+                    hoverEnabled: true
+                    enabled: trayItem.iconReady
+                    onClicked: mouse => {
+                        if (mouse.button===Qt.RightButton ||
+                            (mouse.button===Qt.LeftButton && trayItem.modelData.menuOnly)) trayItem.contextAt()
+                        else if (mouse.button===Qt.LeftButton) trayItem.activateAt(mouse.x,mouse.y)
+                        else if (mouse.button===Qt.MiddleButton) {
+                            const p=trayItem.mapToGlobal(mouse.x,mouse.y)
+                            unityTrayModel.secondary(trayItem.modelData.key,Math.round(p.x),Math.round(p.y))
+                        }
+                    }
+                    onWheel: wheel => {
+                        const d=wheel.angleDelta
+                        const vertical=Math.abs(d.y)>=Math.abs(d.x)
+                        wheel.accepted=unityTrayModel.scroll(trayItem.modelData.key,vertical?d.y:d.x,vertical?"vertical":"horizontal")
+                    }
+                }
+                // Standard themed tooltip; escape exporter text rather than interpreting markup.
+                function escaped(value) {
+                    return (value || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+                }
+                readonly property string tip: escaped(modelData.tooltipTitle || modelData.title) +
+                    (modelData.tooltipText ? "<br>"+escaped(modelData.tooltipText) : "")
+                Controls.ToolTip.visible: trayMouse.containsMouse && !!tip && !trayMouse.pressed
+                Controls.ToolTip.delay: 600
+                Controls.ToolTip.text: tip
                 readonly property bool iconReady: modelData.source ? pixmap.status===Image.Ready : !!modelData.iconName
                 Image {
                     id: pixmap
@@ -61,6 +91,17 @@ PanelSurface {
         }
         return false
     }
+    function fixtureTrayPoint(pid) {
+        if (!unityTrayPrimary || pid<=0) return ""
+        for (let i=0;i<trayIcons.count;i++) {
+            const d=trayIcons.itemAt(i)
+            if (d && d.modelData.pid===pid && d.iconReady) {
+                const p=d.mapToItem(surface,d.width/2,d.height/2)
+                return JSON.stringify({x:Math.round(p.x),y:Math.round(p.y)})
+            }
+        }
+        return ""
+    }
     function trayEvidence() {
         const rows=[]
         for (let i=0;i<trayIcons.count;i++) {
@@ -68,7 +109,8 @@ PanelSurface {
             if (item) rows.push({key:item.modelData.key,pid:item.modelData.pid,
                 status:item.modelData.status,ready:item.iconReady,
                 pixmap:!!item.modelData.source,w:item.modelData.iconWidth,h:item.modelData.iconHeight,
-                iconCenter:item.modelData.iconCenter,iconToken:Qt.md5(item.modelData.source || "")})
+                iconCenter:item.modelData.iconCenter,iconToken:Qt.md5(item.modelData.source || ""),
+                tooltipTitle:item.modelData.tooltipTitle,menuPath:item.modelData.menuPath})
         }
         return JSON.stringify({primary:unityTrayPrimary,visible:surface.trayAttached,rows:rows})
     }

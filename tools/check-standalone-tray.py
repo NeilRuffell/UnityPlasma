@@ -54,4 +54,22 @@ if action_gate:
     assert shell_log.count("UNITYQT_TRAY_ACTIVATION_REPLY")==1,shell_log[-4000:]
     assert "UNITYQT_TRAY_ACTIVATION_FAILED" not in shell_log
     print("PASS: rendered tray delegate routed primary action to Qt fixture; stale key rejected")
+if os.environ.get("UNITYQT_TRAY_CONTROLS_GATE")=="1":
+    proof=json.loads((p/"after/tray-menu.json").read_text())
+    assert proof["class"]=="QMenu" and proof["style"]==proof["applicationStyle"] and proof["paletteMatches"] and proof["exposed"] and proof["dismissed"],proof
+    assert any(row["label"]=="ProbeTrayAction" and row["enabled"] for row in proof["rows"]),proof
+    for row in proof["rows"]:
+        assert row["x"]>=0 and row["y"]>=0 and row["w"]>0 and row["h"]>0,proof
+        assert row["x"]+row["w"]<=proof["width"] and row["y"]+row["h"]<=proof["height"],proof
+    data=(p/"after/tray-menu.png").read_bytes()
+    assert data[:8]==b"\x89PNG\r\n\x1a\n"
+    w,h=struct.unpack(">II",data[16:24])
+    assert abs(w-proof["width"]*proof["dpr"])<=1 and abs(h-proof["height"]*proof["dpr"])<=1,proof
+    assert item["tooltipTitle"]=="UnityPlasma Indicator Fixture" and item["menuPath"].startswith("/"),item
+    assert log.count("fixture tray activated MiddleClick")==1 and log.count("fixture tray menu action invoked")==1,log
+    assert "fixture tray menu aboutToShow" in log,log
+    assert 'UNITYQT_TRAY_ACTION_REPLY "SecondaryActivate"' in shell_log and 'UNITYQT_TRAY_ACTION_REPLY "Scroll"' in shell_log,shell_log[-6000:]
+    assert "UNITYQT_TRAY_ACTION_FAILED" not in shell_log and "UNITYQT_TRAY_NATIVE_MENU_OPEN" in shell_log
+    assert r["staleControlsRejected"],r
+    print("PASS: native tray menu, real middle-click and context action, scroll protocol reply, tooltip model and stale rejection")
 print("PASS: owned watcher, real Qt tray registration, decoded pixmap on primary panel only, removal")

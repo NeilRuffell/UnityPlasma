@@ -44,11 +44,17 @@ public:
         qInfo()<<"UNITYQT_NESTED_INPUT_BOUND"<<canonical;
         return wl_display_roundtrip(display)>=0;
     }
-    bool click(const QPoint &p) {
+    bool click(const QPoint &p,uint32_t button=BTN_LEFT) {
         if (!input) return false;
         org_kde_kwin_fake_input_pointer_motion_absolute(input,wl_fixed_from_int(p.x()),wl_fixed_from_int(p.y()));
-        org_kde_kwin_fake_input_button(input,BTN_LEFT,WL_POINTER_BUTTON_STATE_PRESSED);
-        org_kde_kwin_fake_input_button(input,BTN_LEFT,WL_POINTER_BUTTON_STATE_RELEASED);
+        org_kde_kwin_fake_input_button(input,button,WL_POINTER_BUTTON_STATE_PRESSED);
+        org_kde_kwin_fake_input_button(input,button,WL_POINTER_BUTTON_STATE_RELEASED);
+        return wl_display_flush(display)>=0;
+    }
+    bool scroll(const QPoint &p,int amount) {
+        if (!input) return false;
+        org_kde_kwin_fake_input_pointer_motion_absolute(input,wl_fixed_from_int(p.x()),wl_fixed_from_int(p.y()));
+        org_kde_kwin_fake_input_axis(input,WL_POINTER_AXIS_VERTICAL_SCROLL,wl_fixed_from_int(amount));
         return wl_display_flush(display)>=0;
     }
     bool key(uint32_t code) {

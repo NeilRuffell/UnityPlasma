@@ -20,6 +20,7 @@ public:
     QVariantMap evidence() const;
     bool fixtureClick(uint pid);
     int generation() const {return m_generation;}
+    void selectEndpoint(int key,const QString &service,const QString &path);
     QVariantMap node(int key,int generation,const QList<int> &path) const;
     bool preparePath(int key,int generation,const QList<int> &path);
     bool clickPath(int key,int generation,const QList<int> &path);

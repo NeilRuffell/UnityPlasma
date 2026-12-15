@@ -62,9 +62,9 @@ MenuBackend::MenuBackend(WindowBackend *windows,QObject *parent):QObject(parent)
     m_fallback.setInterval(2000);
     connect(&m_debounce,&QTimer::timeout,this,&MenuBackend::refresh);
     connect(&m_fallback,&QTimer::timeout,this,[this]{schedule(QStringLiteral("compatibility"));});
-    connect(m_windows,&WindowBackend::entriesChanged,this,&MenuBackend::syncActive);
+    if (m_windows) connect(m_windows,&WindowBackend::entriesChanged,this,&MenuBackend::syncActive);
     qInfo()<<"UNITYQT_MENU_SIGNAL_MODE"<<m_fallback.interval();
-    syncActive();
+    if (m_windows) syncActive();
 }
 MenuBackend::~MenuBackend()
 {
@@ -137,6 +137,23 @@ void MenuBackend::syncActive()
         schedule(QStringLiteral("title"));
     }
 }
+void MenuBackend::selectEndpoint(int key,const QString &service,const QString &path)
+{
+    if (m_windows) return;
+    unsubscribe();
+    m_fallback.stop();
+    m_debounce.stop();
+    ++m_generation;
+    m_pending=false;m_dirty=false;m_reason.clear();
+    m_key=key;m_service=service;m_path=path;
+    m_menus.clear();
+    emit changed();
+    if (hasEndpoint()) {
+        if (!subscribe()) qWarning()<<"UNITYQT_TRAY_MENU_SUBSCRIBE_FAILED"<<service<<path;
+        m_fallback.start();
+        schedule(QStringLiteral("tray-endpoint"));
+    }
+}
 void MenuBackend::schedule(const QString &reason)
 {
     if (!hasEndpoint()) return;
@@ -165,8 +182,13 @@ void MenuBackend::refresh()
         if (reply.type()==QDBusMessage::ReplyMessage && reply.arguments().size()==2) {
             int budget=4096;
             const auto root=decode(reply.arguments().at(1).value<QDBusArgument>(),0,budget);
-            for (const auto &v:root.value("children").toList()) {
-                if (v.toMap().value("visible").toBool()) rows.append(v);
+            if (!m_windows && !root.isEmpty() && root.value("id").toInt()==0) {
+                auto menu=root;
+                menu.insert("submenu",true);
+                rows.append(menu);
+            } else if (m_windows) {
+                for (const auto &v:root.value("children").toList())
+                    if (v.toMap().value("visible").toBool()) rows.append(v);
             }
         } else qWarning()<<"UNITYQT_MENU_LAYOUT_ERROR"<<reply.errorMessage();
         if (rows!=m_menus) {m_menus=rows;emit changed();}

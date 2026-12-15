@@ -23,7 +23,7 @@ def registered():
         if re.search(r"\b"+str(pid)+r"\b",owner): matches.append(item)
     return matches
 seen=False; removed=False; previous=None
-deadline=time.monotonic()+14
+deadline=time.monotonic()+(22 if os.environ.get("UNITYQT_TRAY_CONTROLS_GATE")=="1" else 14)
 while time.monotonic()<deadline:
     try:
         items=registered()

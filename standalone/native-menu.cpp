@@ -1,5 +1,7 @@
 #include "native-menu.h"
 #include "menu-backend.h"
+#include "tray-backend.h"
+#include <QTimer>
 #include <QMenu>
 #include <QAction>
 #include <QActionGroup>
@@ -146,4 +148,61 @@ void NativeMenu::update()
     const auto row=m_backend->node(m_key,m_generation,path);
     if (row.isEmpty() || !row.value("submenu").toBool()) {dismiss();return;}
     syncMenu(m_root,row.value("children").toList(),path);
+}
+
+TrayMenu::TrayMenu(TrayBackend *tray,QWindow *panel):QObject(panel),m_tray(tray),m_panel(panel),
+    m_backend(new MenuBackend(nullptr,this)),m_native(new NativeMenu(m_backend,panel))
+{
+    m_native->setParent(this);
+    connect(m_backend,&MenuBackend::changed,this,&TrayMenu::update);
+    connect(m_tray,&TrayBackend::itemsChanged,this,[this]{
+        if (!m_key.isEmpty() && m_tray->menuEndpoint(m_key)!=m_endpoint) reset();
+    });
+}
+TrayMenu::~TrayMenu() {delete m_native;}
+QMenu *TrayMenu::root() const {return m_native->root();}
+void TrayMenu::reset()
+{
+    m_waiting=false;m_key.clear();m_endpoint.clear();
+    m_native->dismiss();
+    m_backend->selectEndpoint(-1,QString(),QString());
+}
+bool TrayMenu::openAt(const QString &key,int x)
+{
+    const auto endpoint=m_tray->menuEndpoint(key);
+    if (key==m_key && (m_waiting || (root() && root()->isVisible()))) {reset();return true;}
+    reset();
+    if (endpoint.isEmpty()) {
+        const auto pos=m_panel->mapToGlobal(QPoint(x,m_panel->height()));
+        // Exporters without D-BusMenu own their own ContextMenu presentation.
+        return m_tray->context(key,pos.x(),pos.y());
+    }
+    m_key=key;m_endpoint=endpoint;m_anchor=x;m_waiting=true;
+    m_backend->selectEndpoint(endpoint.value("generation").toInt(),
+        endpoint.value("service").toString(),endpoint.value("path").toString());
+    const int generation=m_backend->generation();
+    QTimer::singleShot(1800,this,[this,generation]{
+        if (m_waiting && m_backend->generation()==generation) {
+            qWarning()<<"UNITYQT_TRAY_MENU_TIMEOUT";reset();
+        }
+    });
+    return true;
+}
+void TrayMenu::update()
+{
+    if (!m_waiting || m_backend->menus().isEmpty()) return;
+    if (m_tray->menuEndpoint(m_key)!=m_endpoint) {reset();return;}
+    m_waiting=false;
+    const int generation=m_backend->generation();
+    if (!m_native->openAt(m_endpoint.value("generation").toInt(),0,m_anchor)) {
+        reset();return;
+    }
+    connect(root(),&QMenu::aboutToHide,this,[this,generation]{
+        // QMenu may emit aboutToHide before QAction::triggered. Do not
+        // invalidate the exporter until native action delivery completes.
+        QTimer::singleShot(0,this,[this,generation]{
+            if (generation==m_backend->generation() && (!root() || !root()->isVisible())) reset();
+        });
+    });
+    qInfo()<<"UNITYQT_TRAY_NATIVE_MENU_OPEN"<<m_key;
 }

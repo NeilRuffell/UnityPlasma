@@ -5,6 +5,7 @@
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
 #include <QDBusReply>
+#include <QDBusObjectPath>
 #include <QImage>
 #include <QBuffer>
 #include <QtEndian>
@@ -182,24 +183,62 @@ void TrayBackend::remove(const QString &key)
         qInfo()<<"UNITYQT_TRAY_REMOVED"<<key;
     }
 }
+const TrayBackend::Item *TrayBackend::visibleItem(const QString &key) const
+{
+    const auto it=m_items.constFind(key);
+    if (!m_owned || it==m_items.cend() || !it->registered) return nullptr;
+    const auto status=it->model.value("status").toString();
+    return status=="Active" || status=="NeedsAttention" ? &it.value() : nullptr;
+}
+QVariantMap TrayBackend::menuEndpoint(const QString &key) const
+{
+    const auto *item=visibleItem(key);
+    if (!item) return {};
+    const auto path=item->model.value("menuPath").toString();
+    if (path.isEmpty() || path=="/" || path=="/NO_DBUSMENU") return {};
+    return {{"service",item->owner},{"path",path},{"generation",item->generation}};
+}
 bool TrayBackend::activate(const QString &key,int x,int y)
 {
-    // Resolve only an existing, registered, visible item. Never accept a
-    // caller-supplied D-Bus destination or retarget a reused well-known name.
-    const auto it=m_items.constFind(key);
-    if (!m_owned || it==m_items.cend() || !it->registered ||
-        it->model.value("menuOnly").toBool()) return false;
-    const auto status=it->model.value("status").toString();
-    if (status!="Active" && status!="NeedsAttention") return false;
-    auto msg=QDBusMessage::createMethodCall(it->owner,it->path,itemInterface,
-        QStringLiteral("Activate"));
-    msg<<x<<y;
+    const auto *item=visibleItem(key);
+    return item && !item->model.value("menuOnly").toBool() &&
+        dispatch(key,QStringLiteral("Activate"),{x,y});
+}
+bool TrayBackend::secondary(const QString &key,int x,int y)
+{
+    const auto *item=visibleItem(key);
+    return item && !item->model.value("menuOnly").toBool() &&
+        dispatch(key,QStringLiteral("SecondaryActivate"),{x,y});
+}
+bool TrayBackend::context(const QString &key,int x,int y)
+{
+    return dispatch(key,QStringLiteral("ContextMenu"),{x,y});
+}
+bool TrayBackend::scroll(const QString &key,int delta,const QString &orientation)
+{
+    if (delta==0 || delta < -12000 || delta > 12000 ||
+        (orientation!="vertical" && orientation!="horizontal")) return false;
+    return dispatch(key,QStringLiteral("Scroll"),{delta,orientation});
+}
+bool TrayBackend::dispatch(const QString &key,const QString &method,const QVariantList &args)
+{
+    const auto *item=visibleItem(key);
+    if (!item) return false;
+    auto msg=QDBusMessage::createMethodCall(item->owner,item->path,itemInterface,method);
+    msg.setArguments(args);
+    const int generation=item->generation;
     auto *watcher=new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(msg,1500),this);
-    connect(watcher,&QDBusPendingCallWatcher::finished,this,[key](QDBusPendingCallWatcher *w){
+    connect(watcher,&QDBusPendingCallWatcher::finished,this,[this,key,generation,method](QDBusPendingCallWatcher *w){
         const auto reply=w->reply();w->deleteLater();
-        if (reply.type()==QDBusMessage::ReplyMessage)
-            qInfo()<<"UNITYQT_TRAY_ACTIVATION_REPLY"<<key;
-        else qWarning()<<"UNITYQT_TRAY_ACTIVATION_FAILED"<<key<<reply.errorMessage();
+        const auto *current=visibleItem(key);
+        if (!current || current->generation!=generation) return;
+        if (method=="Activate") {
+            if (reply.type()==QDBusMessage::ReplyMessage)
+                qInfo()<<"UNITYQT_TRAY_ACTIVATION_REPLY"<<key;
+            else qWarning()<<"UNITYQT_TRAY_ACTIVATION_FAILED"<<key<<reply.errorMessage();
+        } else if (reply.type()==QDBusMessage::ReplyMessage)
+            qInfo()<<"UNITYQT_TRAY_ACTION_REPLY"<<method<<key;
+        else qWarning()<<"UNITYQT_TRAY_ACTION_FAILED"<<method<<key<<reply.errorMessage();
     });
     return true;
 }
@@ -299,7 +338,24 @@ void TrayBackend::fetch(const QString &key)
             QBuffer buffer(&png);buffer.open(QIODevice::WriteOnly);
             if (!image.save(&buffer,"PNG")) png.clear();
         }
+        QString tooltipTitle,tooltipText;
+        const auto tip=props.value("ToolTip");
+        if (tip.userType()==qMetaTypeId<QDBusArgument>()) {
+            const auto arg=tip.value<QDBusArgument>();
+            if (arg.currentSignature()==QStringLiteral("(sa(iiay)ss)")) {
+                QString icon;arg.beginStructure();arg>>icon;
+                // Skip the optional image list: the panel already has its icon.
+                arg.beginArray();
+                while (!arg.atEnd()) {
+                    int w,h;QByteArray bytes;
+                    arg.beginStructure();arg>>w>>h>>bytes;arg.endStructure();
+                }
+                arg.endArray();arg>>tooltipTitle>>tooltipText;arg.endStructure();
+            }
+        }
+        const auto menuPath=props.value("Menu").value<QDBusObjectPath>().path();
         const QVariantMap model{{"key",key},{"pid",it->pid},{"title",props.value("Title").toString()},
+            {"menuPath",menuPath},{"tooltipTitle",tooltipTitle.left(512)},{"tooltipText",tooltipText.left(2048)},
             {"status",status},{"iconName",props.value("IconName").toString()},
             {"menuOnly",props.value("ItemIsMenu",false).toBool()},
             {"source",png.isEmpty()?QString():QStringLiteral("data:image/png;base64,")+QString::fromLatin1(png.toBase64())},

@@ -109,6 +109,8 @@ int main(int argc, char **argv)
     }
     std::vector<std::unique_ptr<QQuickView>> dashes;
     QHash<QQuickView*,NativeMenu*> nativeMenus;
+    QHash<QQuickView*,TrayMenu*> trayMenus;
+    const bool trayControlsGate=qEnvironmentVariable("UNITYQT_TRAY_CONTROLS_GATE")=="1";
     const bool nativeMenuGate=qEnvironmentVariable("UNITYQT_NATIVE_MENU_GATE")=="1";
     NestedInput input;
     const bool interactionRun=nativeMenuGate && evidence.dirName()=="after";
@@ -218,6 +220,12 @@ int main(int argc, char **argv)
             }
             view->rootContext()->setContextProperty("unityMenuPopup",native);
             view->rootContext()->setContextProperty("unityTrayModel",trayModel.get());
+            TrayMenu *trayMenu=nullptr;
+            if (top && trayGate) {
+                trayMenu=new TrayMenu(tray.get(),view.get());
+                trayMenus.insert(view.get(),trayMenu);
+            }
+            view->rootContext()->setContextProperty("unityTrayMenu",trayMenu);
             view->rootContext()->setContextProperty("unityTrayPrimary",screen==app.primaryScreen());
             view->setSource(QUrl::fromLocalFile(top ? panel.filePath(live ? "StandalonePanel.qml" : "PanelSurface.qml")
                                                    : launcher.filePath(live ? "StandaloneLauncher.qml" : "LauncherSurface.qml")));
@@ -282,6 +290,9 @@ int main(int argc, char **argv)
     const bool trayActionGate=qEnvironmentVariable("UNITYQT_TRAY_ACTION_GATE")=="1";
     const bool traySignalGate=qEnvironmentVariable("UNITYQT_TRAY_SIGNAL_GATE")=="1";
     bool trayUpdated=false;
+    int trayControlStep=0;
+    QPoint trayPoint;
+    QJsonObject trayMenuProof;
     QString fixtureTrayKey;
     QTimer timer;
     QObject::connect(&timer,&QTimer::timeout,&app,[&]{
@@ -313,6 +324,43 @@ int main(int argc, char **argv)
                     }
                 }
             }
+            if (trayControlsGate && interactionRun && trayUpdated && target && trayControlStep<4) {
+                auto *native=trayMenus.value(target);
+                if (!native || tray->registeredItems().size()!=1) {app.exit(15);return;}
+                if (trayControlStep==0) {
+                    QVariant result;
+                    if (!QMetaObject::invokeMethod(target->rootObject(),"fixtureTrayPoint",
+                        Q_RETURN_ARG(QVariant,result),Q_ARG(QVariant,QVariant(fixturePid)))) {app.exit(15);return;}
+                    const auto point=QJsonDocument::fromJson(result.toString().toUtf8()).object();
+                    if (!point.contains("x") || !point.contains("y")) {app.exit(15);return;}
+                    const QPoint local(point.value("x").toInt(),point.value("y").toInt());
+                    if (!QRect(QPoint(),target->size()).contains(local)) {app.exit(15);return;}
+                    trayPoint=target->screen()->geometry().topLeft()+local;
+                    if (!input.click(trayPoint,BTN_MIDDLE)) {app.exit(15);return;}
+                    trayControlStep=1;return;
+                }
+                if (trayControlStep==1) {
+                    if (!input.click(trayPoint,BTN_RIGHT)) {app.exit(15);return;}
+                    trayControlStep=2;return;
+                }
+                if (trayControlStep==2) {
+                    auto *menu=native->root();
+                    if (!readyMenu(menu)) return;
+                    auto *action=actionNamed(menu,"ProbeTrayAction");
+                    if (!action || !action->isEnabled()) {app.exit(15);return;}
+                    trayMenuProof=captureNative(menu,"tray-menu");
+                    const auto g=menu->actionGeometry(action);
+                    if (trayMenuProof.isEmpty() || !g.isValid() || !menu->rect().contains(g) ||
+                        !input.click(menu->mapToGlobal(g.center()))) {app.exit(15);return;}
+                    trayControlStep=3;return;
+                }
+                if (native->root() && native->root()->isVisible()) return;
+                if (!input.scroll(trayPoint,15)) {app.exit(15);return;}
+                trayControlStep=4;
+                trayMenuProof.insert("dismissed",true);
+                QSaveFile out(evidence.filePath("tray-menu.json"));
+                if (!out.open(QIODevice::WriteOnly) || out.write(QJsonDocument(trayMenuProof).toJson())<0 || !out.commit()) {app.exit(15);return;}
+            }
             QString phase;
             if (!traySeen && target) phase="registered";
             if (traySignalGate && traySeen && !trayUpdated && target && iconCenter=="#26a69a") phase="updated";
@@ -335,6 +383,10 @@ int main(int argc, char **argv)
                 } else if (trayActionGate && phase=="removed") {
                     record.insert("staleActivationRejected",!fixtureTrayKey.isEmpty() &&
                         !tray->activate(fixtureTrayKey,0,0));
+                    if (trayControlsGate) record.insert("staleControlsRejected",
+                        trayControlStep==4 && !tray->secondary(fixtureTrayKey,0,0) &&
+                        !tray->context(fixtureTrayKey,0,0) && !tray->scroll(fixtureTrayKey,120,"vertical") &&
+                        tray->menuEndpoint(fixtureTrayKey).isEmpty());
                 }
                 QSaveFile out(evidence.filePath("tray-"+phase+".json"));
                 if (!out.open(QIODevice::WriteOnly) || out.write(QJsonDocument(record).toJson())<0 || !out.commit()) {app.exit(15);return;}

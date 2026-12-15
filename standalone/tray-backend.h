@@ -22,6 +22,10 @@ public:
     int protocolVersion() const {return 0;}
     QVariantList items() const;
     bool activate(const QString &key,int x,int y);
+    bool secondary(const QString &key,int x,int y);
+    bool context(const QString &key,int x,int y);
+    bool scroll(const QString &key,int delta,const QString &orientation);
+    QVariantMap menuEndpoint(const QString &key) const;
 public slots:
     Q_SCRIPTABLE void RegisterStatusNotifierItem(const QString &serviceOrPath);
     Q_SCRIPTABLE void RegisterStatusNotifierHost(const QString &service);
@@ -42,6 +46,8 @@ private:
         bool pending=false,registered=false,dirty=false,scheduled=false;
         QVariantMap model;
     };
+    const Item *visibleItem(const QString &key) const;
+    bool dispatch(const QString &key,const QString &method,const QVariantList &args);
     bool subscribe(const Item &item);
     void unsubscribe(const Item &item);
     void schedule(const QString &key);
@@ -65,6 +71,8 @@ public:
     }
     QVariantList items() const {return m_backend->items();}
     Q_INVOKABLE bool activate(const QString &key,int x,int y) {return m_backend->activate(key,x,y);}
+    Q_INVOKABLE bool secondary(const QString &key,int x,int y) {return m_backend->secondary(key,x,y);}
+    Q_INVOKABLE bool scroll(const QString &key,int delta,const QString &orientation) {return m_backend->scroll(key,delta,orientation);}
 signals:
     void itemsChanged();
 private:

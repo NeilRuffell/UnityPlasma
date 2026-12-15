@@ -21,6 +21,13 @@ int main(int argc,char **argv) {
         painter.drawEllipse(3,3,42,42); painter.end();
         QSystemTrayIcon tray{QIcon(pix)};
         tray.setToolTip("UnityPlasma Indicator Fixture");
+        const bool controlsGate=qEnvironmentVariable("UNITYQT_TRAY_CONTROLS_GATE")=="1";
+        QMenu context;
+        if (controlsGate) {
+            context.addAction("ProbeTrayAction",[]{qInfo()<<"fixture tray menu action invoked";});
+            QObject::connect(&context,&QMenu::aboutToShow,[]{qInfo()<<"fixture tray menu aboutToShow";});
+            tray.setContextMenu(&context);
+        }
         bool updateScheduled=false;
         QObject::connect(&tray,&QSystemTrayIcon::activated,&app,[&](QSystemTrayIcon::ActivationReason reason){
             if (reason==QSystemTrayIcon::Trigger) {
@@ -36,13 +43,14 @@ int main(int argc,char **argv) {
                         qInfo()<<"fixture tray icon changed";
                     });
                 }
-            } else qInfo()<<"fixture tray activation other"<<int(reason);
+            } else if (reason==QSystemTrayIcon::MiddleClick) qInfo()<<"fixture tray activated MiddleClick";
+            else qInfo()<<"fixture tray activation other"<<int(reason);
         });
         qInfo()<<"fixture tray available"<<QSystemTrayIcon::isSystemTrayAvailable();
         tray.show();
         qInfo()<<"fixture tray shown";
-        QTimer::singleShot(7000,&app,[&]{tray.hide();qInfo()<<"fixture tray hidden";});
-        QTimer::singleShot(11000,&app,[&]{app.quit();});
+        QTimer::singleShot(controlsGate ? 16000 : 7000,&app,[&]{tray.hide();qInfo()<<"fixture tray hidden";});
+        QTimer::singleShot(controlsGate ? 18000 : 11000,&app,[&]{app.quit();});
         return app.exec();
     }
     QMainWindow window;
