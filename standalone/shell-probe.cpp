@@ -31,6 +31,7 @@
 #include "tray-backend.h"
 #include "indicator-backend.h"
 #include "workspace-backend.h"
+#include "wallpaper-controller.h"
 #include <QSet>
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
@@ -234,6 +235,7 @@ int main(int argc, char **argv)
         qCritical()<<"UNITYQT_NESTED_INPUT_UNAVAILABLE";return 14;
     }
 #endif
+    std::unique_ptr<WallpaperController> wallpaperController;
     std::vector<Surface> surfaces;
     std::vector<Surface> desktops;
 #ifdef UNITYQT_RELEASE_RUNTIME
@@ -242,14 +244,14 @@ int main(int argc, char **argv)
     const bool desktopGate=qEnvironmentVariable("UNITYQT_DESKTOP_GATE")=="1";
 #endif
     QString wallpaper;
-    if (desktopGate) {
+    if (desktopGate && nativeSession) {
+        wallpaperController=std::make_unique<WallpaperController>();
+    } else if (desktopGate) {
         const QString config=QDir(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation))
             .filePath("unityqt-desktop.ini");
         QSettings settings(config,QSettings::IniFormat);
         wallpaper=settings.value("Desktop/Wallpaper").toString();
-        if (nativeSession && wallpaper.isEmpty()) {
-            // User may select a wallpaper later. Do not overwrite their settings.
-        } else if (!QFileInfo(wallpaper).isFile() || !QDir::isAbsolutePath(wallpaper)) {
+        if (!QFileInfo(wallpaper).isFile() || !QDir::isAbsolutePath(wallpaper)) {
             qCritical()<<"UNITYQT_WALLPAPER_INVALID"; return 13;
         }
     }
@@ -275,6 +277,9 @@ int main(int argc, char **argv)
                 layer->setActivateOnShow(false);
                 desktop->resize(screen->geometry().size());
                 desktop->rootContext()->setContextProperty("unityWallpaper",QUrl::fromLocalFile(wallpaper));
+                desktop->rootContext()->setContextProperty("unityWallpaperController",wallpaperController.get());
+                WallpaperMenu *wallpaperMenu=wallpaperController ? new WallpaperMenu(wallpaperController.get(),desktop.get()) : nullptr;
+                desktop->rootContext()->setContextProperty("unityWallpaperMenu",wallpaperMenu);
                 desktop->setSource(QUrl::fromLocalFile(launcher.filePath("StandaloneDesktop.qml")));
                 if (desktop->status()!=QQuickView::Ready || !desktop->rootObject()) {
                     qCritical()<<"UNITYQT_DESKTOP_QML_FAILED"<<desktop->errors(); return 13;
@@ -338,6 +343,7 @@ int main(int argc, char **argv)
                 view->rootContext()->setContextProperty("unityDashWindow",dashWindow);
                 view->rootContext()->setContextProperty("unityApplications",applications.get());
                 view->rootContext()->setContextProperty("unityNativeActions",nativeSession);
+                view->rootContext()->setContextProperty("unityWallpaperController",wallpaperController.get());
                 view->rootContext()->setContextProperty("unityWorkspaces",workspaces.get());
                 WorkspaceMenu *workspaceMenu=nullptr;
                 if (!top && workspaces) workspaceMenu=new WorkspaceMenu(workspaces.get(),view.get());
@@ -409,7 +415,7 @@ int main(int argc, char **argv)
                 !surface.view->rootObject()->property("allTilesReady").toBool()) return;
         }
         for (const auto &surface:desktops) {
-            if (!surface.view->isExposed() || (!wallpaper.isEmpty() &&
+            if (!surface.view->isExposed() || ((nativeSession || !wallpaper.isEmpty()) &&
                 !surface.view->rootObject()->property("wallpaperReady").toBool())) return;
         }
         readiness.stop();

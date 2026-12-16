@@ -4,6 +4,7 @@ import QtQuick.Window
 LauncherSurface {
     id: surface
     liveMode: true
+    launcherBackgroundColor: unityWallpaperController ? unityWallpaperController.launcherColor : "#3b3037"
     // Exact desktop-entry aliases only; no shell command parsing or guessed launches.
     readonly property var defaultPinAliases: ({
         files: ["org.kde.dolphin", "dolphin"],

@@ -11,6 +11,7 @@ Item {
     readonly property int iconSize: 48
     readonly property int pitch: 59
     property bool liveMode: false
+    property color launcherBackgroundColor: "#3b3037"
     property var entries: []
     property var availablePins: []
     property bool customPinMode: false
@@ -241,7 +242,7 @@ Item {
     }
     Rectangle {
         anchors.fill: parent
-        color: "#3b3037" // fixed provisional background, not wallpaper-derived
+        color: root.launcherBackgroundColor
     }
     Rectangle {
         anchors.right: parent.right
