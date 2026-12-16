@@ -15,8 +15,8 @@
 #include <QStringList>
 #endif
 
-ShellActions::ShellActions(std::function<bool()> toggle,QObject *parent)
-    :QObject(parent),m_toggle(std::move(toggle))
+ShellActions::ShellActions(std::function<bool()> toggle,std::function<bool()> hud,QObject *parent)
+    :QObject(parent),m_toggle(std::move(toggle)),m_hud(std::move(hud))
 {
     auto bus=QDBusConnection::sessionBus();
     const QString service=QStringLiteral("org.unityqt.Shell");
@@ -76,6 +76,26 @@ ShellActions::ShellActions(std::function<bool()> toggle,QObject *parent)
     }
     if (m_shortcut.isEmpty()) qWarning()<<"UNITYQT_DASH_SHORTCUT_UNAVAILABLE";
     else qInfo()<<"UNITYQT_DASH_SHORTCUT"<<m_shortcut;
+    // HUD is a new action, with its own standard configurable KDE shortcut.
+    // A tap of Alt is requested only when available; never steal an existing key.
+    const QString hudComponent=QStringLiteral("unityqt-shell");
+    const QString hudId=QStringLiteral("SearchApplicationMenus");
+    const QKeySequence alt(Qt::Key_Alt);
+    const QList<QKeySequence> hudDefault=KGlobalAccel::isGlobalShortcutAvailable(alt,hudComponent)
+        ? QList<QKeySequence>{alt} : QList<QKeySequence>{};
+    m_hudAction=new QAction(tr("Search Application Menus"),this);
+    m_hudAction->setObjectName(hudId);
+    m_hudAction->setProperty("componentName",hudComponent);
+    m_hudAction->setProperty("componentDisplayName",QStringLiteral("UnityQt"));
+    m_hudAction->setAutoRepeat(false);
+    connect(m_hudAction,&QAction::triggered,this,[this]{toggleHud("shortcut");});
+    if (accel->setShortcut(m_hudAction,hudDefault,KGlobalAccel::Autoloading)) {
+        const auto configured=accel->shortcut(m_hudAction);
+        if (!configured.isEmpty() && !configured.front().isEmpty())
+            m_hudShortcut=configured.front()==alt ? QStringLiteral("Alt") : configured.front().toString(QKeySequence::PortableText);
+    }
+    qInfo()<<"UNITYQT_HUD_SHORTCUT"<<m_hudShortcut;
+
 #else
     qWarning()<<"UNITYQT_DASH_SHORTCUT_SDK_UNAVAILABLE";
 #endif
@@ -88,6 +108,8 @@ ShellActions::~ShellActions()
     // removeAllShortcuts would erase the user's persistent Plasma binding.
     delete m_action;
     m_action=nullptr;
+    delete m_hudAction;
+    m_hudAction=nullptr;
 #endif
     if (m_dbusRegistered) {
         auto bus=QDBusConnection::sessionBus();
@@ -104,3 +126,11 @@ bool ShellActions::toggle(const char *origin)
 }
 
 bool ShellActions::ToggleDash() {return toggle("dbus");}
+
+bool ShellActions::toggleHud(const char *origin)
+{
+    const bool changed=m_hud && m_hud();
+    qInfo()<<"UNITYQT_HUD_TOGGLE"<<origin<<changed;
+    return changed;
+}
+bool ShellActions::ToggleHud() {return toggleHud("dbus");}

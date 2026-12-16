@@ -310,6 +310,7 @@ int main(int argc, char **argv)
                 dash->rootContext()->setContextProperty("unityApplications",applications.get());
                 dash->rootContext()->setContextProperty("unityWallpaperController",wallpaperController.get());
                 dash->rootContext()->setContextProperty("unityDashWindow",dash.get());
+                dash->rootContext()->setContextProperty("unityMenuBackend",menus.get());
                 dash->setSource(QUrl::fromLocalFile(launcher.filePath("StandaloneDash.qml")));
                 if (dash->status()!=QQuickView::Ready || !dash->rootObject()) return 12;
                 // QML owns the rendering; native window owns visibility/focus.
@@ -424,7 +425,7 @@ int main(int argc, char **argv)
     });
     readiness.start();
     if (nativeSession) {
-        ShellActions shellActions([&] {
+        auto toggleOverlay=[&](bool hud) {
             if (dashes.empty()) return false;
             // One global Dash at a time. Prefer the active application's screen.
             bool wasVisible=false;
@@ -442,13 +443,14 @@ int main(int argc, char **argv)
             }
             if (!target) target=app.screenAt(QCursor::pos());
             if (!target) target=app.primaryScreen();
-            for (const auto &dash:dashes) if (dash->screen()==target) {
-                dash->show();
-                return true;
-            }
-            dashes.front()->show();
+            QQuickView *view=dashes.front().get();
+            for (const auto &dash:dashes) if (dash->screen()==target) {view=dash.get();break;}
+            if (hud && menus) menus->beginHud();
+            view->rootObject()->setProperty("hudMode",hud);
+            view->show();
             return true;
-        });
+        };
+        ShellActions shellActions([&]{return toggleOverlay(false);},[&]{return toggleOverlay(true);});
         // Keep backend models, registrar and tray ownership alive. Only shell
         // windows are replaced; KWin and ordinary application windows are untouched.
         // Connections/timer live through app.exec(), and are destroyed before surfaces.
@@ -463,6 +465,7 @@ int main(int argc, char **argv)
             trayMenus.clear();
             sessionMenus.clear();
             // Launcher context refers to its Dash window: destroy launchers first.
+            if (menus) menus->endHud();
             surfaces.clear();
             desktops.clear();
             dashes.clear();

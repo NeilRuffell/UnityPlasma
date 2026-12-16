@@ -20,6 +20,24 @@ Item {
     readonly property var catalog: unityApplications.catalog
     property alias query: search.text
     property bool fileMode: false
+    property bool hudMode: false
+    property bool hudHadTarget: false
+    readonly property var hudResults: {
+        const rows=unityMenuBackend && hudMode ? unityMenuBackend.hudActions : []
+        const terms=hudSearch.text.trim().toLowerCase().split(/\s+/).filter(t=>t.length>0)
+        return rows.filter(row=>terms.every(t=>row.label.toLowerCase().includes(t))).slice(0,120)
+    }
+    function openHud() {
+        fileMode=false
+        hudHadTarget=!!unityMenuBackend && unityMenuBackend.hudActive
+        hudSearch.text=""
+        hudList.currentIndex=0
+        hudSearch.forceActiveFocus()
+    }
+    function activateHud(row) {
+        if (!row || !unityMenuBackend || !hudMode) return
+        if (unityMenuBackend.activateHud(row.path,row.label)) close()
+    }
     readonly property bool fileQueryMatches: fileMode && unityApplications.fileQuery===query.trim()
     readonly property var results: fileMode
         ? (fileQueryMatches ? unityApplications.fileResults : [])
@@ -52,8 +70,22 @@ Item {
     Connections {
         target: unityDashWindow
         function onVisibilityChanged() {
-            if (unityDashWindow.visible) openDash()
-            else if (dash.fileMode) dash.queueFileSearch()
+            if (unityDashWindow.visible) {
+                if (dash.hudMode) dash.openHud()
+                else dash.openDash()
+            } else {
+                if (dash.hudMode && unityMenuBackend) unityMenuBackend.endHud()
+                dash.hudMode=false
+                dash.hudHadTarget=false
+                if (dash.fileMode) dash.queueFileSearch()
+            }
+        }
+    }
+    Connections {
+        target: unityMenuBackend
+        function onChanged() {
+            if (dash.hudMode && dash.hudHadTarget && !unityMenuBackend.hudActive && unityDashWindow.visible)
+                dash.close()
         }
     }
     Connections {
@@ -103,6 +135,7 @@ Item {
             radius: 6
         }
         ColumnLayout {
+            visible: !dash.hudMode
             anchors.fill: parent
             anchors.margins: 20
             spacing: 14
@@ -264,6 +297,60 @@ Item {
                         : dash.appCount ? "No applications found" : "Loading applications…"
                     color: "#dfdbd2"
                     font: dash.roleFont(16/13, false)
+                }
+            }
+        }
+        ColumnLayout {
+            visible: dash.hudMode
+            anchors.fill: parent
+            anchors.margins: 20
+            spacing: 12
+            RowLayout {
+                Layout.fillWidth: true
+                Controls.TextField {
+                    id: hudSearch
+                    Layout.fillWidth: true
+                    placeholderText: "Search application menus"
+                    onTextChanged: {
+                        hudList.currentIndex=0
+                        hudList.positionViewAtBeginning()
+                    }
+                    Keys.onDownPressed: if (hudList.count>0)
+                        hudList.currentIndex=Math.min(hudList.count-1,hudList.currentIndex+1)
+                    Keys.onUpPressed: if (hudList.count>0)
+                        hudList.currentIndex=Math.max(0,hudList.currentIndex-1)
+                    Keys.onEscapePressed: dash.close()
+                    onAccepted: if (text.trim() && hudList.currentIndex>=0)
+                        dash.activateHud(dash.hudResults[hudList.currentIndex])
+                }
+                Controls.ToolButton {
+                    icon.name: "window-close"
+                    Accessible.name: "Close menu search"
+                    onClicked: dash.close()
+                }
+            }
+            Text {
+                Layout.fillWidth: true
+                text: !dash.hudHadTarget ? "This application has no exported menu"
+                    : !dash.hudResults.length ? "No matching menu actions" : "Application menu actions"
+                color: "#f0ede8"
+                font: dash.roleFont(17/13,true)
+            }
+            ListView {
+                id: hudList
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                model: dash.hudResults
+                Controls.ScrollBar.vertical: Controls.ScrollBar {}
+                onCurrentIndexChanged: if (currentIndex>=0) positionViewAtIndex(currentIndex,ListView.Contain)
+                delegate: Controls.ItemDelegate {
+                    required property var modelData
+                    required property int index
+                    width: hudList.width
+                    text: modelData.label
+                    highlighted: index===hudList.currentIndex
+                    onClicked: dash.activateHud(modelData)
                 }
             }
         }

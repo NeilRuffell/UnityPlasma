@@ -7,6 +7,7 @@
 #include <QDBusVariant>
 #include <QDebug>
 #include <QList>
+#include <QStringList>
 
 namespace {
 QVariantMap decode(const QDBusArgument &arg,int depth,int &budget)
@@ -112,6 +113,16 @@ void MenuBackend::syncActive()
         const auto row=v.toMap();
         if (row.value("active").toBool() && !row.value("minimized").toBool()) {active=row;break;}
     }
+    if (m_hudActive && active.isEmpty()) {
+        // Layer-shell keyboard focus may temporarily leave no active ordinary window.
+        // Retain only the same live, non-minimized window and exact endpoint.
+        for (const auto &v:m_windows->entries()) {
+            const auto row=v.toMap();
+            if (row.value("key").toInt()==m_key && !row.value("minimized").toBool() &&
+                row.value("menuService").toString()==m_service &&
+                row.value("menuPath").toString()==m_path) return;
+        }
+    }
     const int key=active.value("key",-1).toInt();
     const QString service=active.value("menuService").toString(), path=active.value("menuPath").toString();
     const QString caption=active.value("caption").toString();
@@ -119,6 +130,7 @@ void MenuBackend::syncActive()
     m_caption=caption;
     m_pid=active.value("pid").toUInt();
     if (key!=m_key || service!=m_service || path!=m_path) {
+        m_hudActive=false;
         unsubscribe();
         m_fallback.stop();
         m_debounce.stop();
@@ -277,4 +289,72 @@ void MenuBackend::closePath(int key,int generation,const QList<int> &path)
 {
     const auto row=node(key,generation,path);
     if (!row.isEmpty() && row.value("submenu").toBool()) sendEvent(path.last(),QStringLiteral("closed"));
+}
+
+namespace {
+QString hudLabel(const QString &label)
+{
+    QString result;
+    for (qsizetype i=0;i<label.size();++i) {
+        if (label[i]!=u'_') result+=label[i];
+        else if (i+1<label.size() && label[i+1]==u'_') {result+=u'_';++i;}
+    }
+    return result.trimmed();
+}
+void collectHud(const QVariantList &rows,const QVariantList &parents,const QStringList &labels,QVariantList &out)
+{
+    for (const auto &v:rows) {
+        const auto row=v.toMap();
+        if (!row.value("visible").toBool() || !row.value("enabled").toBool() ||
+            row.value("separator").toBool()) continue;
+        const auto label=hudLabel(row.value("label").toString());
+        if (label.isEmpty()) continue;
+        auto path=parents; path.append(row.value("id"));
+        auto names=labels; names.append(label);
+        if (row.value("submenu").toBool()) collectHud(row.value("children").toList(),path,names,out);
+        else if (path.size()>=2 && path.size()<=8)
+            out.append(QVariantMap{{"path",path},{"label",names.join(QStringLiteral(" › "))}});
+    }
+}
+}
+QVariantList MenuBackend::hudActions() const
+{
+    QVariantList result;
+    if (m_hudActive && hasEndpoint()) collectHud(m_menus,{}, {},result);
+    return result;
+}
+bool MenuBackend::beginHud()
+{
+    if (!m_windows) return false;
+    syncActive();
+    if (!hasEndpoint()) return false;
+    m_hudActive=true;
+    emit changed();
+    qInfo()<<"UNITYQT_HUD_TARGET"<<m_key<<hudActions().size();
+    schedule(QStringLiteral("hud"));
+    return true;
+}
+void MenuBackend::endHud()
+{
+    if (!m_hudActive) return;
+    m_hudActive=false;
+    syncActive();
+    emit changed();
+}
+bool MenuBackend::activateHud(const QVariantList &path,const QString &label)
+{
+    if (!m_hudActive || !m_windows || path.isEmpty()) return false;
+    syncActive();
+    if (!m_hudActive) return false;
+    const auto rows=hudActions();
+    for (const auto &v:rows) {
+        const auto row=v.toMap();
+        if (row.value("path").toList()!=path || row.value("label").toString()!=label) continue;
+        QList<int> ids;
+        for (const auto &part:path) ids.append(part.toInt());
+        if (!clickPath(m_key,m_generation,ids)) return false;
+        qInfo()<<"UNITYQT_HUD_ACTION_SENT"<<m_key;
+        return true;
+    }
+    return false;
 }
