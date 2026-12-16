@@ -1,6 +1,6 @@
 # Remaining work and acceptance gates
 
-**Open desktop UX candidate (not merged):** `codex/desktop-ux`, runtime `86adfcc7a5b6e98488ed028933e8f700e8a1d6c9`. Prior a9edd20/08ceb310 functional desktop corrections operator-confirmed, host 280/280 and guarded update PASS; exact second copy missing at named checkpoint, outer ZIP exit 1 retained. Omitted rename-gestures answer explicitly confirmed PASS. Native multiline editor refinement cloud 315/315; focused physical appearance/gestures and copy checkpoint pending. See [desktop UX](desktop-ux.md).
+**Functional desktop integrated into main — single-monitor physical acceptance:** runtime `86adfcc7a5b6e98488ed028933e8f700e8a1d6c9` (`codex/desktop-ux`). Cloud and host fixtures 315/315 each; guarded update PASS. Operator explicitly accepted all desktop functionality, second copy, rename editor and gestures. Raw physical archive exit 1 is retained as an inconclusive automated copy observation, not a demonstrated runtime defect; checker corrected without runtime changes. No repeat physical gate required. See [desktop UX](desktop-ux.md#final-physical-acceptance-and-integration).
 
 ## Launcher virtual-desktop isolation — integrated into main, 16 December 2026
 

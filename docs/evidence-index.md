@@ -2,11 +2,10 @@
 
 [Current status and per-revision archive hashes](status.md) is authoritative. Historical records listed below retain their original scope, results, failures and provenance; no historical checkpoint was altered to imply newer results.
 
-## Open candidates
+## Superseded desktop development checkpoints
 
 | Area | Branch | Evidence status |
 |---|---|---|
-| Desktop UX multiline editor | codex/desktop-ux | Runtime `86adfcc7a5b6e98488ed028933e8f700e8a1d6c9`; cloud desktop 315/315, focused physical pending. [Details](desktop-ux.md) |
 | Desktop UX rename/bounds refinement | codex/desktop-ux | `08ceb310341fda5dd541a53644db6f448869e8f8`; host 280/280, guarded update and named rename/Trash PASS; gestures explicitly operator PASS (blank answer omitted); bounds operator PASS. Outer ZIP exit 1: second exact copy absent; editor appearance rejected. `unityplasma-standalone-desktop-ux-d5NH5KdC(1).zip`. |
 | Adaptive-label/Trash runtime | codex/desktop-ux | `a9edd20fd117160d5fb9673c2e70636d2df0eb29`; desktop cloud/host 215/215 and guarded update PASS; operator confirmed single/multi Trash; outer gate FAIL due named fixture mismatch. `unityplasma-standalone-desktop-ux-QJqqTwlX(1).zip`. |
 | First UX runtime (superseded) | codex/desktop-ux | `3f3abf6db88d7ddd61da52ccae77af108d9900e1`; host fixtures 195/195 and guarded update PASS, outer gate FAIL: label/Trash-drop defects and second copy absent at ambiguous post-Undo checkpoint. `unityplasma-standalone-desktop-ux-mIOHq7C0.zip`. |
@@ -16,6 +15,8 @@
 
 | Area | Revision | Evidence status |
 |---|---|---|
+| Functional desktop and native multiline editor | 86adfcc7a5b6e98488ed028933e8f700e8a1d6c9; in main | `unityplasma-standalone-desktop-ux-fATjEnER(1).zip`: host 315/315, guarded update and named rename PASS; operator accepts all functionality, appearance and second copy. Outer exit 1 retained: exact-name copy observation inconclusive. Checker corrected, no runtime change. [Details](desktop-ux.md#final-physical-acceptance-and-integration) |
+| Login-stage verification (not an actual login) | 86adfcc7a5b6e98488ed028933e8f700e8a1d6c9 | `unityplasma-standalone-login-stage-BOagpWrT(1).zip`: exit 0, routing 9/9, no forbidden symbols. |
 | Launcher virtual-desktop isolation (single monitor) | 34a6d8b runtime; in main | Physical PASS: `unityplasma-standalone-launcher-desktops-1FaXjRNA.zip` (11/11 steps including two touchpad swipes, moves and all-desktops; launcher within 0–6 ms of KWin desktop state; operator 3/3; host fixture DPR 1–2); nested KWin 6.7.5 11/11; offscreen fixture 85/85, 5/5 mutations. Multi-monitor and mixed-DPI outstanding ([details](launcher-desktop-isolation.md#physical-results)) |
 | Panel drag-to-restore (single monitor) | 5480f3a runtime, 3ac876b checker; in main | Physical PASS: `unityplasma-standalone-panel-drag-r2xTQB7M.zip` (operator 4/4, three no-warp gestures, exact restore and anchor at fractional scale); deployment and activation in `unityplasma-standalone-panel-drag-DLFt2gqJ.zip`; nested KWin 6.7.5 PASS; offscreen fixture 32/32 at DPR 1–2. Multi-monitor and mixed-DPI outstanding ([details](panel-window-drag.md#physical-results)) |
 | Direct standalone login and guarded live updates | fb7cc6f onward | Physical shell-only updates, KWin and window identities preserved |

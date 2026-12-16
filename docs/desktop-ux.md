@@ -4,9 +4,11 @@
 - First UX runtime: `3f3abf6db88d7ddd61da52ccae77af108d9900e1`
 - Adaptive-label/Trash refinement runtime: `a9edd20fd117160d5fb9673c2e70636d2df0eb29`
 - Inline rename/bounds runtime: `08ceb310341fda5dd541a53644db6f448869e8f8`
-- Current multiline editor runtime: `86adfcc7a5b6e98488ed028933e8f700e8a1d6c9`
-- Parent: `641a88a1c5268cabb67b7751575d5ea097730d8e` (functional desktop candidate); main remains `b93e5aae1055ba6564089366c2be7e1c86c5c4e5`.
+- Accepted multiline editor runtime: `86adfcc7a5b6e98488ed028933e8f700e8a1d6c9`
+- Parent: `641a88a1c5268cabb67b7751575d5ea097730d8e` (functional desktop candidate); base main was `b93e5aae1055ba6564089366c2be7e1c86c5c4e5`.
 - The earlier functional desktop passed its scoped operator gate but was subsequently rejected for interaction quality, including unnecessary naming and transfer prompts. It is superseded, not merged. Prior evidence remains valid for the older revision only.
+
+**Final status:** Integrated into main with explicit operator authorization. Runtime unchanged from the accepted revision; see [final physical acceptance](#final-physical-acceptance-and-integration) below. Previous trial instructions and results are historical.
 
 ## Architecture and interaction
 
@@ -197,3 +199,56 @@ cd ~/Projects/UnityPlasma/source && git fetch origin codex/desktop-ux && git swi
 
 Expected `~/unityplasma-standalone-desktop-ux-XXXXXXXX.zip`. Main unchanged;
 no merge until physical editor acceptance and explicit authorization.
+
+
+## Final physical acceptance and integration
+
+Runtime `86adfcc7a5b6e98488ed028933e8f700e8a1d6c9`, single monitor.
+Archive `unityplasma-standalone-desktop-ux-fATjEnER(1).zip`, SHA-256
+`e122bb1b5b2614212d8379c0cea12655acac29c75681fd70ff107c8f4ca49ae2`;
+archive and embedded guarded-update ZIP CRC clean.
+
+- Host five-scale fixture: **315/315** (63 per scale), matching prior cloud
+  results. Each scale independently observed the original and both numbered
+  copies, including directory duplication. Rendered fixture captures show
+  wrapping, native selection and bounded icon geometry; not a physical theme capture.
+- Guarded update PASS: exact deployed revision, KWin and ordinary window
+  identities preserved. Exact named rename PASS. Operator answers all yes:
+  copies, editor appearance and rename gestures. The operator subsequently
+  explicitly confirmed **all desktop functionality and visual appearance,
+  including the second-copy operation**, and authorized integration without
+  another physical test. Prior accepted Trash, icon arrangement, bounds,
+  filename rendering, Undo, and delayed-click/Enter/Escape/double-click
+  behaviour remain accepted.
+- Raw outer archive exit **1**, unchanged. Initial and recheck listings
+  found `UQ-copy-RhU89O.txt` and `UQ-copy-RhU89O (1).txt` with exact
+  payloads, reporting one matching copy. The old checker sampled only
+  `stem + "*"` names at a single instant per attempt and required exactly
+  three matching entries including the original. This can miss differently
+  named or delayed copies or reject additional copies. No full listing
+  or copy-event trace is present, so the precise cause in this archive
+  cannot be established. This is an inconclusive automated observation,
+  not proof of either a defective runtime or two independently verified
+  physical copies. The scoped gate is closed by explicit operator acceptance
+  and independent passing fixtures; no runtime repair or new host cycle.
+- Qualification-only correction: `tools/check-desktop-copy.py` snapshots
+  pre-existing names privately, polls up to five seconds for at least two
+  newly created regular files matching the unique exact payload regardless
+  of name, excludes symlinks and pre-existing entries, and verifies the
+  original remains intact. Insufficient matches are INCONCLUSIVE and keep
+  the automated gate nonzero; original damage is a separate FAIL. No existing
+  files are modified and no private baseline is archived. The disposable
+  checker regression `python3 tools/test-desktop-copy.py` and script syntax
+  check passed: alternate names, delayed/extra copies, exclusion of existing
+  files/symlinks/wrong payload, incomplete observation, changed original.
+  The corrected checker has not been rerun on the physical desktop.
+- Companion `unityplasma-standalone-login-stage-BOagpWrT(1).zip`, SHA-256
+  `b7d82939b0c4b5b3f1e2650bf704b1fe6718a059f901e3815f77e560ce79fefe`,
+  CRC clean, exit 0, same revision, routing 9/9 and forbidden symbols empty.
+  This is staging verification, not a new physical login qualification.
+
+Integration is source-only (documentation and checker follow-up on the
+already deployed runtime). No shell update, logout or KWin restart needed.
+Physical multi-output/mixed DPI, explicitly exercised executable trust,
+large-transfer/cancellation and broader session/release gates remain
+deferred. No exact historical fidelity or production-readiness claim.

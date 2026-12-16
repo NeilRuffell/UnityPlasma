@@ -3,7 +3,7 @@
 - Base: main at `b93e5aae1055ba6564089366c2be7e1c86c5c4e5`.
 - Candidate branch: `codex/functional-desktop`.
 - Exact runtime: `7fb823d5fa7e5ce926350ee72815915f07fcf02e`.
-- Status: cloud and host fixtures passed; single-monitor physical operator gate and guarded update passed. The candidate is installed; main is unchanged, awaiting explicit merge authorization. Nested Wayland and multi-output remain pending.
+- Historical status: cloud and host fixtures passed; single-monitor physical operator gate and guarded update passed at this revision. Superseded by the [physically accepted desktop UX revision integrated into main](desktop-ux.md#final-physical-acceptance-and-integration). Nested Wayland and multi-output remain pending.
 
 ## Architecture
 

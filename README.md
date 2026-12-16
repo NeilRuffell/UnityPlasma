@@ -2,9 +2,9 @@
 
 Experimental standalone Qt 6 desktop shell for KWin Wayland on Kubuntu, developed in the private UnityPlasma repository. It uses native KDE services and application styling, not Plasma panels, applets, a running plasmashell, or a new compositor. Historical Unity 7 is the visual reference; exact fidelity is not yet qualified.
 
-## Current checkpoint — 15 December 2026
+## Current checkpoint — 16 December 2026
 
-Source baseline integrated into `main`; development history retained on `development/panel-baseline`. Last physically tested runtime: `fe76caf55ff7c8eb5a2df3ccf79d1cb5e36f6d00`. The documentation merge does not install or restart anything.
+Source baseline integrated into `main`; development history retained on `development/panel-baseline`. Last physically tested runtime: `86adfcc7a5b6e98488ed028933e8f700e8a1d6c9`. The documentation merge does not install or restart anything.
 
 Working on the operator's single-monitor laptop:
 - Standalone direct same-account login; guarded shell-only updates and controlled rollback evidence.
@@ -17,7 +17,7 @@ Working on the operator's single-monitor laptop:
 
 Remaining: visual refinements, external/mixed-DPI displays and hotplug, clean logout / stock Plasma return, longer performance tests, and release packaging/qualification. This is an experimental development baseline, not a production release.
 
-**Open candidate:** [desktop UX refinement](docs/desktop-ux.md), branch `codex/desktop-ux`; native multiline inline editor, cloud 315/315, focused physical appearance and exact-copy check pending. Operator confirmed prior functional defects corrected. Not merged.
+**Functional desktop:** [desktop UX refinement](docs/desktop-ux.md#final-physical-acceptance-and-integration) integrated into main; cloud/host 315/315 each, guarded update PASS, physical functionality and appearance accepted, including repeated duplication and inline rename. The raw automated copy observation remains inconclusive; checker corrected without runtime changes.
 
 ## Existing development installation
 

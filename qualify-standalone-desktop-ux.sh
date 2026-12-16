@@ -12,6 +12,7 @@ archive="$HOME/unityplasma-${dir##*/}.zip"
 finish() {
     rc=$?
     trap - EXIT
+    [[ -z "${copy_baseline:-}" ]] || rm -f -- "$copy_baseline"
     printf '%s\n' "$rc" > "$dir/exit-status.txt"
     python3 - "$dir" "$archive" <<'PY'
 import pathlib,sys,zipfile
@@ -48,11 +49,13 @@ previous=$(sed -n 's/^Evidence: //p' "$dir/update.log" | tail -1)
 inv=$(systemctl --user show "$unit" -p InvocationID --value)
 desktop=$(xdg-user-dir DESKTOP)
 [[ -n "$desktop" && -d "$desktop" ]] || { echo "Configured XDG Desktop directory does not exist."; exit 1; }
-# Every check names its own unique disposable fixture and records the exact
-# file/payload result, rather than inferring a runtime failure from a yes/no.
+# Every check uses a unique disposable payload. The private baseline excludes
+# pre-existing files; it is removed on exit and never included in evidence.
 sample=$(mktemp "$desktop/UQ-copy-XXXXXX.txt")
 marker="UnityQt qualification ${sample##*/}"
 printf '%s\n' "$marker" > "$sample"
+copy_baseline=$(mktemp)
+python3 tools/check-desktop-copy.py "$sample" "$copy_baseline" "$marker" --snapshot
 ask() {
     local answer
     read -r -p "$2 [yes / describe problems]: " answer
@@ -61,28 +64,18 @@ ask() {
 }
 failed=0
 check_copies() {
-    python3 - "$sample" "$marker" <<'PYTEST'
-import pathlib,sys
-p=pathlib.Path(sys.argv[1]); expected=(sys.argv[2]+"\n").encode()
-owned=[f for f in p.parent.glob(p.stem+"*") if f.is_file() and not f.is_symlink()]
-matches=[f for f in owned if f.stat().st_size==len(expected) and f.read_bytes()==expected]
-for f in sorted(owned): print(f.name, f in matches)
-print("matching copies:", len(matches)-int(p in matches))
-sys.exit(not (p in matches and len(matches)==3))
-PYTEST
+    python3 tools/check-desktop-copy.py "$sample" "$copy_baseline" "$marker"
 }
-echo "COPY (unresolved named-fixture check): select exactly ${sample##*/}, Ctrl+C, Ctrl+V once."
-echo "Wait for the first numbered copy to appear; Ctrl+V once more; wait for the second copy. Do not Undo yet."
+echo "COPY: select exactly ${sample##*/}, Ctrl+C, Ctrl+V once."
+echo "Wait for the first copy to appear; Ctrl+V once more; wait for the second copy. Do not Undo yet."
 ask copies 'Did both copies complete without unnecessary dialogs?'
 if ! check_copies > "$dir/duplicate-files.txt"; then
     cat "$dir/duplicate-files.txt"
-    echo "The named fixture did not match. Please verify the exact file above and create only the missing copies."
-    read -r -p 'Press Enter when done (or leave unchanged to record the discrepancy): '
-    check_copies > "$dir/duplicate-files-recheck.txt" || failed=1
+    echo "Automated observation is not a PASS; review the result alongside the operator answer."
+    failed=1
 fi
 # Trash, bounds, position persistence and native interaction were already
-# physically accepted on the previous revision. Only editor changes and the
-# outstanding exact-copy discrepancy require additional physical checks.
+# physically accepted. This focused script records copy and editor evidence.
 renameSample=$(mktemp "$desktop/UQ-name-XXXXXX-long-filename.txt")
 printf 'UnityQt rename fixture %s\n' "${renameSample##*/}" > "$renameSample"
 renamed="${renameSample%.txt}-renamed.txt"

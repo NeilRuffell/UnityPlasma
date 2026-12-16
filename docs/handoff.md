@@ -1,8 +1,8 @@
 # UnityQt continuation handoff — 16 December 2026
 
-**Open desktop UX candidate (not merged):** `codex/desktop-ux`, runtime `86adfcc7a5b6e98488ed028933e8f700e8a1d6c9`. Prior a9edd20/08ceb310 functional desktop corrections operator-confirmed, host 280/280 and guarded update PASS; exact second copy missing at named checkpoint, outer ZIP exit 1 retained. Omitted rename-gestures answer explicitly confirmed PASS. Native multiline editor refinement cloud 315/315; focused physical appearance/gestures and copy checkpoint pending. See [desktop UX](desktop-ux.md).
+**Functional desktop integrated into main — single-monitor physical acceptance:** runtime `86adfcc7a5b6e98488ed028933e8f700e8a1d6c9` (`codex/desktop-ux`). Cloud and host fixtures 315/315 each; guarded update PASS. Operator explicitly accepted all desktop functionality, second copy, rename editor and gestures. Raw physical archive exit 1 is retained as an inconclusive automated copy observation, not a demonstrated runtime defect; checker corrected without runtime changes. No repeat physical gate required. See [desktop UX](desktop-ux.md#final-physical-acceptance-and-integration).
 
-Repository: https://github.com/NeilRuffell/UnityPlasma (private). Source baseline merged into main; development/panel-baseline retains the development history. Resolve actual branch head before editing; last broadly qualified runtime `fe76caf55ff7c8eb5a2df3ccf79d1cb5e36f6d00`. The installed shell is `7fb823d5fa7e5ce926350ee72815915f07fcf02e` (functional desktop, guarded shell-only update and single-monitor operator gate passed 16 December 2026). Launcher virtual-desktop isolation was previously qualified at `34a6d8b`. The panel drag-to-restore session KWin plugin and `start-session` (login maintenance at `5480f3a`) are installed and physically qualified on the single-monitor host. Main was fast-forwarded to include each feature on 16 December 2026; the merges themselves introduced no new runtime build.
+Repository: https://github.com/NeilRuffell/UnityPlasma (private). Source baseline merged into main; development/panel-baseline retains the development history. Resolve actual branch head before editing; last broadly qualified runtime `fe76caf55ff7c8eb5a2df3ccf79d1cb5e36f6d00`. The installed shell is `86adfcc7a5b6e98488ed028933e8f700e8a1d6c9` (functional desktop and native interaction physically accepted 16 December 2026; guarded shell-only update PASS). Launcher virtual-desktop isolation was previously qualified at `34a6d8b`. The panel drag-to-restore session KWin plugin and `start-session` (login maintenance at `5480f3a`) are installed and physically qualified on the single-monitor host. Main was fast-forwarded to include each feature on 16 December 2026; the merges themselves introduced no new runtime build.
 
 ## Start here
 
@@ -16,10 +16,13 @@ The user's only computer is the development laptop. Kubuntu 26.10 / KDE services
 - Pin, drag/drop, group spread, Trash and virtual desktop selector work; native touchpad switching remains.
 - Dash app/file search, Super using the existing native KDE launcher action; Alt HUD searches enabled/visible exported menu leaves, with an observed real About dialog. Both overlays close automatically on native desktop changes.
 - Native indicators, wallpaper picker, persistent wallpaper and conservative adaptive tint.
+- XDG desktop icons, native KIO file operations, persistent positions, native multiline rename, duplication/Undo and launcher Trash; single-monitor physical acceptance complete.
 - Guarded staging and shell-only update preserve running windows and compositor; controlled rollback passed at its earlier revision. Unrecognized service-group processes still block; exact KIO worker allowance is not physically exercised with a worker present.
 - Short shell measurement: 0.30% idle CPU and 0.50% Dash-open per single core, 157702 KiB PSS. No direct Plasma/GPU/whole-session comparison.
 
 ## Next work
+
+Done: functional desktop and UX refinement are integrated; no outstanding copy or rename acceptance cycle. Physical multi-output, executable-trust-specific evidence and large transfer/cancellation qualification remain deferred.
 
 00. Done: launcher virtual-desktop isolation is in main and physically qualified for the single-monitor configuration (runtime `34a6d8b`, shell-only update; `unityplasma-standalone-launcher-desktops-1FaXjRNA.zip`). Markers, counts, grouping and spread cover only the current desktop, using KWin's Wayland desktop state. Multi-monitor, mixed-DPI and per-output desktops are outstanding (item 2). See [launcher-desktop-isolation.md](launcher-desktop-isolation.md).
 0. Done: maximized-window panel drag-to-restore is in main and physically qualified for the tested single-monitor configuration. See [panel-window-drag.md](panel-window-drag.md#physical-results).

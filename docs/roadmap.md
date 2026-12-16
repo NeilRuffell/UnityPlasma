@@ -1,6 +1,6 @@
-# Roadmap and acceptance gates — 15 December 2026
+# Roadmap and acceptance gates — 16 December 2026
 
-Current runtime `fe76caf55ff7c8eb5a2df3ccf79d1cb5e36f6d00`; [status and evidence](status.md). This roadmap supersedes the older sequence. HUD is implemented as the final major feature, and its actual application action and desktop dismissal are physically verified.
+Current runtime `86adfcc7a5b6e98488ed028933e8f700e8a1d6c9`; [status and evidence](status.md). This roadmap supersedes the older sequence. HUD is implemented as the final major feature, and its actual application action and desktop dismissal are physically verified.
 
 | Work | Status | Next acceptance |
 |---|---|---|
@@ -9,7 +9,7 @@ Current runtime `fe76caf55ff7c8eb5a2df3ccf79d1cb5e36f6d00`; [status and evidence
 | Native Super / Alt HUD | Keyboard activation and real application action passed | Preserve configurable native routing; stock Plasma return |
 | Panel drag-to-restore (maximized window via top panel) | In main; physically qualified (single monitor) | Multi-monitor and mixed-DPI qualification with the monitor work; regression only when affected; see [panel-window-drag.md](panel-window-drag.md) |
 | Launcher virtual-desktop isolation | In main; physically qualified (single monitor) | Per-output desktops, multi-monitor and mixed DPI with the monitor work; regression only when affected; see [launcher-desktop-isolation.md](launcher-desktop-isolation.md) |
-| Desktop icons and native interaction | Prior functional fixes operator-confirmed; native multiline editor refinement cloud 315/315 | Focused editor appearance/gestures and exact named copy check; executable trust and multi-output deferred; [candidate](desktop-ux.md) |
+| Desktop icons and native interaction | Integrated; single-monitor physical acceptance complete, including second copy and inline editor; cloud/host 315/315 | Physical multi-output, explicit executable-trust and large-transfer/cancellation checks deferred; regression only when affected; [details](desktop-ux.md#final-physical-acceptance-and-integration) |
 | Visual refinement | Open | Operator-selected issues, matched geometry/font/DPR captures; no generic style overrides |
 | Physical multi-monitor | Deferred | Panel drag-to-restore across outputs and mixed DPI; launcher desktop isolation with per-output virtual desktops; external attach/detach, rearrangement, mixed DPI, reserved areas, task mapping, launcher/indicator policy, native display/gesture controls |
 | Login/logout & normal Plasma | Open | Explicit operator-approved session transition, route cleanup, stock config and launcher shortcut preservation |
