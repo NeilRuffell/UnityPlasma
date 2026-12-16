@@ -12,6 +12,9 @@
 #include <QDebug>
 #include <QRegularExpression>
 #include <QTimer>
+#include <QCoreApplication>
+#include <QDBusVariant>
+#include <unistd.h>
 
 namespace {
 const QString watcherName=QStringLiteral("org.kde.StatusNotifierWatcher");
@@ -59,11 +62,21 @@ TrayBackend::TrayBackend(QObject *parent):QObject(parent)
         for (const auto &key:m_items.keys())
             if (m_items.value(key).owner==name) remove(key);
         m_watcher.removeWatchedService(name);
+        if (name==m_externalOwner) {
+            for (const auto &key:m_items.keys()) remove(key);
+            auto bus=QDBusConnection::sessionBus();
+            bus.disconnect(m_externalOwner,watcherPath,watcherName,"StatusNotifierItemRegistered",this,SLOT(externalItemRegistered(QString,QDBusMessage)));
+            bus.disconnect(m_externalOwner,watcherPath,watcherName,"StatusNotifierItemUnregistered",this,SLOT(externalItemUnregistered(QString,QDBusMessage)));
+            if (!m_externalHost.isEmpty()) bus.unregisterService(m_externalHost);
+            m_externalOwner.clear();m_externalHost.clear();
+            QTimer::singleShot(500,this,[this]{if(!start(false)) qWarning()<<"UNITYQT_TRAY_RECONNECT_FAILED";});
+        }
     });
 }
 TrayBackend::~TrayBackend()
 {
     for (const auto &item:m_items) unsubscribe(item);
+    if (!m_externalHost.isEmpty()) QDBusConnection::sessionBus().unregisterService(m_externalHost);
     if (m_owned) {
         auto bus=QDBusConnection::sessionBus();
         bus.unregisterService(watcherName);
@@ -79,11 +92,21 @@ bool TrayBackend::start(bool privateSession)
     auto *iface=bus.interface();
     if (!iface) return false;
     const QDBusReply<bool> owned=iface->isServiceRegistered(watcherName);
-    if (!owned.isValid() || owned.value()) return false;
+    if (!owned.isValid()) return false;
+    if (owned.value()) {
+        if (privateSession) return false;
+        const QDBusReply<QString> owner=iface->serviceOwner(watcherName);
+        return owner.isValid() && startExternal(owner.value());
+    }
     if (!bus.registerObject(watcherPath,this,QDBusConnection::ExportScriptableSlots|
         QDBusConnection::ExportScriptableSignals|QDBusConnection::ExportScriptableProperties)) return false;
     if (!bus.registerService(watcherName)) {
-        bus.unregisterObject(watcherPath);return false;
+        bus.unregisterObject(watcherPath);
+        if (!privateSession) {
+            const QDBusReply<QString> owner=iface->serviceOwner(watcherName);
+            if (owner.isValid()) return startExternal(owner.value());
+        }
+        return false;
     }
     m_owned=true;
     emit StatusNotifierHostRegistered();
@@ -151,10 +174,79 @@ void TrayBackend::RegisterStatusNotifierItem(const QString &serviceOrPath)
         return;
     }
     qInfo()<<"UNITYQT_TRAY_REGISTER_AUTHORIZED"<<sender<<owner.value()<<pid.value();
+    addItem(service,path,owner.value(),pid.value());
+}
+bool TrayBackend::startExternal(const QString &owner)
+{
+    auto bus=QDBusConnection::sessionBus();
+    auto *iface=bus.interface();
+    if (!iface || !owner.startsWith(':')) return false;
+    const QDBusReply<uint> uid=iface->serviceUid(owner);
+    if (!uid.isValid() || uid.value()!=uint(getuid())) return false;
+    m_externalOwner=owner;
+    m_externalHost=QStringLiteral("org.kde.StatusNotifierHost-%1").arg(QCoreApplication::applicationPid());
+    if (!bus.registerService(m_externalHost)) {m_externalOwner.clear();m_externalHost.clear();return false;}
+    if (!bus.connect(owner,watcherPath,watcherName,"StatusNotifierItemRegistered",this,SLOT(externalItemRegistered(QString,QDBusMessage))) ||
+        !bus.connect(owner,watcherPath,watcherName,"StatusNotifierItemUnregistered",this,SLOT(externalItemUnregistered(QString,QDBusMessage)))) {
+        bus.disconnect(owner,watcherPath,watcherName,"StatusNotifierItemRegistered",this,SLOT(externalItemRegistered(QString,QDBusMessage)));
+        bus.disconnect(owner,watcherPath,watcherName,"StatusNotifierItemUnregistered",this,SLOT(externalItemUnregistered(QString,QDBusMessage)));
+        bus.unregisterService(m_externalHost);m_externalHost.clear();m_externalOwner.clear();return false;
+    }
+    m_watcher.addWatchedService(owner);
+    auto reg=QDBusMessage::createMethodCall(owner,watcherPath,watcherName,"RegisterStatusNotifierHost");
+    reg<<m_externalHost;
+    auto *regReply=new QDBusPendingCallWatcher(bus.asyncCall(reg,1500),this);
+    connect(regReply,&QDBusPendingCallWatcher::finished,this,[](QDBusPendingCallWatcher *w){
+        if (w->isError()) qWarning()<<"UNITYQT_TRAY_EXTERNAL_HOST_FAILED"<<w->error().message();
+        else qInfo()<<"UNITYQT_TRAY_EXTERNAL_HOST_REGISTERED";
+        w->deleteLater();
+    });
+    auto get=QDBusMessage::createMethodCall(owner,watcherPath,"org.freedesktop.DBus.Properties","Get");
+    get<<watcherName<<QStringLiteral("RegisteredStatusNotifierItems");
+    auto *request=new QDBusPendingCallWatcher(bus.asyncCall(get,1500),this);
+    connect(request,&QDBusPendingCallWatcher::finished,this,[this,owner](QDBusPendingCallWatcher *w){
+        const auto reply=w->reply();w->deleteLater();
+        if (owner!=m_externalOwner) return;
+        if (reply.type()!=QDBusMessage::ReplyMessage || reply.arguments().size()!=1) {
+            qWarning()<<"UNITYQT_TRAY_EXTERNAL_LIST_FAILED"<<reply.errorMessage();return;
+        }
+        const auto list=reply.arguments().first().value<QDBusVariant>().variant().toStringList();
+        for (const auto &key:list) importExternal(key);
+        qInfo()<<"UNITYQT_TRAY_EXTERNAL_ITEMS"<<list.size();
+    });
+    qInfo()<<"UNITYQT_TRAY_EXTERNAL_WATCHER"<<owner;
+    return true;
+}
+void TrayBackend::externalItemRegistered(const QString &key,const QDBusMessage &message)
+{
+    if (message.service()==m_externalOwner) importExternal(key);
+}
+void TrayBackend::externalItemUnregistered(const QString &key,const QDBusMessage &message)
+{
+    if (message.service()==m_externalOwner) remove(key.contains('/')?key:key+QStringLiteral("/StatusNotifierItem"));
+}
+void TrayBackend::importExternal(const QString &key)
+{
+    if (m_externalOwner.isEmpty() || m_items.size()>=128 || key.size()>1024) return;
+    const int slash=key.indexOf('/');
+    const QString service=slash<0?key:key.left(slash);
+    const QString path=slash<0?QStringLiteral("/StatusNotifierItem"):key.mid(slash);
+    static const QRegularExpression pathPattern(QStringLiteral("^/(?:[A-Za-z0-9_]+(?:/[A-Za-z0-9_]+)*)?$"));
+    if (service.isEmpty() || service.size()>255 || !pathPattern.match(path).hasMatch()) return;
+    auto *iface=QDBusConnection::sessionBus().interface();
+    if (!iface) return;
+    const QDBusReply<QString> owner=iface->serviceOwner(service);
+    if (!owner.isValid() || owner.value().isEmpty()) return;
+    const QDBusReply<uint> pid=iface->servicePid(owner.value()),uid=iface->serviceUid(owner.value());
+    if (!pid.isValid() || !pid.value() || !uid.isValid() || uid.value()!=uint(getuid())) return;
+    addItem(service,path,owner.value(),pid.value());
+}
+void TrayBackend::addItem(const QString &service,const QString &path,const QString &owner,uint pid)
+{
     const QString key=service+path;
     if (m_items.contains(key)) return;
     Item r;
-    r.service=service;r.path=path;r.owner=owner.value();r.pid=pid.value();r.generation=++m_generation;
+    r.service=service;r.path=path;r.owner=owner;r.pid=pid;r.generation=++m_generation;
     // One registration per unique endpoint prevents duplicate signal hooks.
     for (const auto &item:m_items)
         if (item.owner==r.owner && item.path==r.path) return;
@@ -176,7 +268,7 @@ void TrayBackend::remove(const QString &key)
     m_items.erase(it);
     bool stillUsed=false;
     for (const auto &r:m_items) if (r.owner==owner) stillUsed=true;
-    if (!stillUsed) m_watcher.removeWatchedService(owner);
+    if (!stillUsed && owner!=m_externalOwner) m_watcher.removeWatchedService(owner);
     if (registered) {
         emit StatusNotifierItemUnregistered(key);
         emit itemsChanged();
@@ -186,7 +278,7 @@ void TrayBackend::remove(const QString &key)
 const TrayBackend::Item *TrayBackend::visibleItem(const QString &key) const
 {
     const auto it=m_items.constFind(key);
-    if (!m_owned || it==m_items.cend() || !it->registered) return nullptr;
+    if ((!m_owned && m_externalOwner.isEmpty()) || it==m_items.cend() || !it->registered) return nullptr;
     const auto status=it->model.value("status").toString();
     return status=="Active" || status=="NeedsAttention" ? &it.value() : nullptr;
 }

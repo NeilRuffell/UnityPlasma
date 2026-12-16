@@ -203,7 +203,11 @@ int main(int argc, char **argv)
     std::unique_ptr<TrayModel> trayModel;
     if (trayGate) {
         tray=std::make_unique<TrayBackend>();
-        if (!tray->start(!nativeSession)) {qCritical()<<"UNITYQT_TRAY_WATCHER_FAILED";return 15;}
+        if (!tray->start(!nativeSession)) {
+            qWarning()<<"UNITYQT_TRAY_WATCHER_FAILED";
+            if (!nativeSession) return 15;
+            qWarning()<<"UNITYQT_TRAY_DEGRADED_CONTINUING";
+        }
         trayModel=std::make_unique<TrayModel>(tray.get());
     }
     std::vector<std::unique_ptr<QQuickView>> dashes;

@@ -36,6 +36,8 @@ signals:
     Q_SCRIPTABLE void StatusNotifierHostUnregistered();
     void itemsChanged();
 private slots:
+    void externalItemRegistered(const QString &key,const QDBusMessage &message);
+    void externalItemUnregistered(const QString &key,const QDBusMessage &message);
     void itemChanged(const QDBusMessage &message);
     void itemStatusChanged(const QString &status,const QDBusMessage &message);
 private:
@@ -53,6 +55,10 @@ private:
     void schedule(const QString &key);
     void fetch(const QString &key);
     void remove(const QString &key);
+    bool startExternal(const QString &owner);
+    void importExternal(const QString &key);
+    void addItem(const QString &service,const QString &path,const QString &owner,uint pid);
+    QString m_externalOwner,m_externalHost;
     QHash<QString,Item> m_items;
     QDBusServiceWatcher m_watcher;
     bool m_owned=false;
