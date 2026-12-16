@@ -219,6 +219,7 @@ int main(int argc, char **argv)
     if (nativeSession) indicators=std::make_unique<IndicatorBackend>();
     std::unique_ptr<WorkspaceBackend> workspaces;
     if (nativeSession) workspaces=std::make_unique<WorkspaceBackend>();
+    std::unique_ptr<WallpaperController> wallpaperController;
     std::vector<std::unique_ptr<QQuickView>> dashes;
     QHash<QQuickView*,NativeMenu*> nativeMenus;
     QHash<QQuickView*,TrayMenu*> trayMenus;
@@ -235,7 +236,6 @@ int main(int argc, char **argv)
         qCritical()<<"UNITYQT_NESTED_INPUT_UNAVAILABLE";return 14;
     }
 #endif
-    std::unique_ptr<WallpaperController> wallpaperController;
     std::vector<Surface> surfaces;
     std::vector<Surface> desktops;
 #ifdef UNITYQT_RELEASE_RUNTIME
@@ -308,6 +308,7 @@ int main(int argc, char **argv)
                 layer->setDesiredSize(size);
                 dash->resize(size);
                 dash->rootContext()->setContextProperty("unityApplications",applications.get());
+                dash->rootContext()->setContextProperty("unityWallpaperController",wallpaperController.get());
                 dash->rootContext()->setContextProperty("unityDashWindow",dash.get());
                 dash->setSource(QUrl::fromLocalFile(launcher.filePath("StandaloneDash.qml")));
                 if (dash->status()!=QQuickView::Ready || !dash->rootObject()) return 12;

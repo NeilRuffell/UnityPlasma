@@ -258,6 +258,9 @@ Item {
         property bool liveTask: false
         property int taskKey: -1
         property var taskIcon: ""
+        property string displayName: ""
+        readonly property string tooltipName: displayName || (tileId === "dash" ? "Dash" :
+            tileId === "trash" ? "Trash" : groupWindows.length ? groupWindows[0].caption : "")
         property string customPinIdentity: ""
         readonly property bool draggingThis: customPinIdentity!=="" && root.draggedPin===customPinIdentity
         readonly property bool dropTarget: customPinIdentity!=="" && root.draggedPin!=="" &&
@@ -304,6 +307,7 @@ Item {
         MouseArea {
             id: pointer
             anchors.fill: parent
+            hoverEnabled: root.customPinMode
             property point pressRoot: Qt.point(0,0)
             property real centerOffset: 0
             property bool mayDrag: false
@@ -358,6 +362,12 @@ Item {
                 else root.requestPin(tile.pinKey,tile)
             }
         }
+        Accessible.role: Accessible.Button
+        Accessible.name: tooltipName
+        Controls.ToolTip.visible: root.customPinMode && pointer.containsMouse && !pointer.pressed &&
+            !root.quicklistOpen && !root.draggedPin && !!tile.tooltipName
+        Controls.ToolTip.delay: 650
+        Controls.ToolTip.text: tile.tooltipName.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
         Image {
             id: runningMarker
             visible: tile.markerCount===1
@@ -426,6 +436,7 @@ Item {
                     required property var modelData
                     tileId: modelData.role || "live"
                     customPinIdentity: modelData.identity
+                    displayName: modelData.name || ""
                     taskIcon: modelData.icon
                     running: root.pinRunning(pinKey)
                     active: root.pinActive(pinKey)

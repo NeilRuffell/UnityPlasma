@@ -93,7 +93,11 @@ Item {
         anchors.fill: parent
         Rectangle {
             anchors.fill: parent
-            color: "#e6332830" // provisional fixed backdrop; no wallpaper blur yet
+            // A near-opaque tint keeps light text legible over bright application windows.
+            color: unityWallpaperController && unityWallpaperController.wallpaper.toString() !== ""
+                ? Qt.rgba(unityWallpaperController.launcherColor.r, unityWallpaperController.launcherColor.g,
+                          unityWallpaperController.launcherColor.b, 0.97)
+                : "#e6332830"
             border.width: 1
             border.color: "#9a817d"
             radius: 6
