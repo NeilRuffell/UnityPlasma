@@ -7,9 +7,9 @@ Current runtime `fe76caf55ff7c8eb5a2df3ccf79d1cb5e36f6d00`; [status and evidence
 | Standalone native core | Single-monitor baseline passed | Regression only when affected |
 | Guarded live updates | Physical pass; controlled rollback passed at earlier revision | Physically exercise exact KIO-helper exemption and spontaneous failure recovery |
 | Native Super / Alt HUD | Keyboard activation and real application action passed | Preserve configurable native routing; stock Plasma return |
-| Panel drag-to-restore (maximized window via top panel) | Candidate `claude/panel-window-drag`; nested and physical single-monitor pass | Operator merge decision; multi-output/mixed-DPI with the monitor work; see [panel-window-drag.md](panel-window-drag.md) |
+| Panel drag-to-restore (maximized window via top panel) | In main; physically qualified (single monitor) | Multi-monitor and mixed-DPI qualification with the monitor work; regression only when affected; see [panel-window-drag.md](panel-window-drag.md) |
 | Visual refinement | Open | Operator-selected issues, matched geometry/font/DPR captures; no generic style overrides |
-| Physical multi-monitor | Deferred | External attach/detach, rearrangement, mixed DPI, reserved areas, task mapping, launcher/indicator policy, native display/gesture controls |
+| Physical multi-monitor | Deferred | Panel drag-to-restore across outputs and mixed DPI; external attach/detach, rearrangement, mixed DPI, reserved areas, task mapping, launcher/indicator policy, native display/gesture controls |
 | Login/logout & normal Plasma | Open | Explicit operator-approved session transition, route cleanup, stock config and launcher shortcut preservation |
 | Performance | Short sample only | Longer idle/interactive, real compositor process, GPU and comparable stock Plasma baseline |
 | Release packaging | Open | Fresh install manifest, recovery, dependency/licensing audit and final modern host qualification |

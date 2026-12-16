@@ -1,8 +1,8 @@
 # Remaining work and acceptance gates
 
-## Panel window drag candidate — 16 December 2026
+## Panel window drag-to-restore — integrated into main, 16 December 2026
 
-Candidate branch `claude/panel-window-drag` (from main `c18a533`); main unchanged; last physically qualified runtime still `fe76caf`. The candidate adds maximized-window drag-to-restore from the top panel. It uses a session-exclusive KWin plugin that calls KWin's native pointer-anchored move: no `request_move`, no pointer warp. Investigation, design and evidence levels: [panel-window-drag.md](panel-window-drag.md).
+**Physically qualified for the tested single-monitor configuration.** The operator approved fast-forwarding `claude/panel-window-drag` (qualified at `3ac876b`) into main. Installed runtime: shell from the guarded update at `5480f3a`, plugin sha256 `7767f237…`, `start-session` `b50f947…`; nothing was reinstalled or restarted for the merge. Evidence: `unityplasma-standalone-panel-drag-r2xTQB7M.zip` (attempt 2, PASS) and `unityplasma-standalone-panel-drag-DLFt2gqJ.zip` (attempt 1, deployment). **Outstanding:** multi-monitor and mixed-DPI qualification. The feature adds maximized-window drag-to-restore from the top panel. It uses a session-exclusive KWin plugin that calls KWin's native pointer-anchored move: no `request_move`, no pointer warp. Investigation, design and evidence levels: [panel-window-drag.md](panel-window-drag.md).
 
 How it is installed and activated:
 - The plugin lives only under the owned UnityQt root.

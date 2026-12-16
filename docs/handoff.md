@@ -1,6 +1,6 @@
-# UnityQt continuation handoff — 15 December 2026
+# UnityQt continuation handoff — 16 December 2026
 
-Repository: https://github.com/NeilRuffell/UnityPlasma (private). Source baseline merged into main; development/panel-baseline retains the development history. Resolve actual branch head before editing; last qualified runtime `fe76caf55ff7c8eb5a2df3ccf79d1cb5e36f6d00`. No new runtime build was introduced in the documentation merge.
+Repository: https://github.com/NeilRuffell/UnityPlasma (private). Source baseline merged into main; development/panel-baseline retains the development history. Resolve actual branch head before editing; last broadly qualified runtime `fe76caf55ff7c8eb5a2df3ccf79d1cb5e36f6d00`. The panel drag-to-restore runtime (shell from the guarded update at `5480f3a`, session KWin plugin and `start-session` via login maintenance) is installed and physically qualified on the single-monitor host. Main was fast-forwarded to include it on 16 December 2026; the merge itself introduced no new runtime build.
 
 ## Start here
 
@@ -19,14 +19,11 @@ The user's only computer is the development laptop. Kubuntu 26.10 / KDE services
 
 ## Next work
 
-0. Current priority: maximized-window panel drag. Candidate `claude/panel-window-drag` (see [panel-window-drag.md](panel-window-drag.md)): KWin 6.7.5 has no external anchored-move API (`request_move` and "Window Move" warp to the window centre), so a KWin plugin exposes the native CSD-titlebar move path to the panel.
-
-   The plugin is session-exclusive:
-   - It is installed under the owned root.
-   - It is activated only by a UnityQt login's runtime KWin drop-in, and it is environment-gated.
-   - It is installed by `login-maintenance-standalone.sh`, not by `update-standalone.sh`.
-
-   Nested KWin 6.7.5 integration passes (`tools/cloud-verify/nested-panel-drag.sh`). Physical qualification passed (attempt 2; see [panel-window-drag.md](panel-window-drag.md#physical-results)). The candidate is ready for the operator's merge decision; main is not merged. Multi-output and mixed-DPI behaviour stay deferred with the monitor work.
+0. Done: maximized-window panel drag-to-restore is in main and physically qualified for the tested single-monitor configuration. See [panel-window-drag.md](panel-window-drag.md#physical-results).
+   - A session-exclusive KWin plugin calls KWin's native anchored move. It lives under the owned root and is activated only by a UnityQt login's runtime KWin drop-in plus an environment gate.
+   - Changes to the plugin or `start-session` go through `login-maintenance-standalone.sh` and take effect at a controlled re-login. Ordinary shell changes stay on `update-standalone.sh`.
+   - After a KWin package upgrade: rebuild, rerun login maintenance, then re-login.
+   - Multi-monitor and mixed-DPI qualification are outstanding (item 2).
 1. Operator-directed visual refinement, evidence-backed matched captures.
 2. Physical external/mixed-DPI monitor and hotplug, deferred until hardware available; native Meta+P/gestures preserved.
 3. Clean logout and ordinary Plasma fallback, including native Super settings. Ask first; this interrupts the only client.

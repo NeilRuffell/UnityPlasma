@@ -1,10 +1,11 @@
 # Maximized-window drag from the top panel
 
-Status (16 December 2026): candidate on `claude/panel-window-drag`, based on main `c18a533`. It uses a session-exclusive KWin plugin (operator-approved design) that loads only in a UnityQt login and never in ordinary Plasma.
+Status (16 December 2026): **integrated into main** by fast-forward from `claude/panel-window-drag` (qualified at `3ac876b`, based on main `c18a533`). **Physically qualified for the tested single-monitor configuration; multi-monitor and mixed-DPI qualification are outstanding.** It uses a session-exclusive KWin plugin (operator-approved design) that loads only in a UnityQt login and never in ordinary Plasma.
 
 - **Nested KWin 6.7.5 integration qualification passes**: real release shell, real KWin, private bus, injected input.
 - **Physically qualified** on the single-monitor laptop at fractional scale (attempt 2, `c34739a` scripts, runtime from `5480f3a`). All four operator steps passed, and the corrected checker reports RESULT PASS.
-- Deployment needs one login maintenance step and a controlled logout/login.
+- Deployment needs one login maintenance step and a controlled logout/login. The qualified host is already deployed, so the merge required no reinstall or restart.
+- Rollback after the merge: `login-maintenance-standalone.sh --rollback` restores the pre-feature `start-session` (`4f61771…`). Main's `start-session` then differs from the installed one, so `update-standalone.sh` from main refuses until login maintenance runs again.
 
 The earlier `request_move` implementation (local commit `7d61e65`, never pushed) was rejected and is not the basis of this work.
 

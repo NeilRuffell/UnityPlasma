@@ -12,8 +12,7 @@ Working on the operator's single-monitor laptop:
 - Active-window global menu, native indicators, Dash application and file search, native Super activation.
 - Native wallpaper picker, persistent wallpaper and adaptive launcher/Dash tint.
 - Native Alt HUD for currently exported menu actions; actual About dialog confirmed. Dash and HUD dismiss on virtual desktop changes.
-
-In progress: maximized-window drag-to-restore from the top panel on candidate branch `claude/panel-window-drag` ([design and status](docs/panel-window-drag.md)). It is a session-exclusive KWin plugin installed by login maintenance. Nested KWin integration and physical single-monitor qualification pass; awaiting the operator merge decision.
+- Maximized-window drag-to-restore from the top panel: no pointer jump, native KWin restore and Escape, session-exclusive KWin plugin. Physically qualified on a single monitor ([details](docs/panel-window-drag.md)); multi-monitor and mixed DPI are outstanding.
 
 Remaining: visual refinements, external/mixed-DPI displays and hotplug, clean logout / stock Plasma return, longer performance tests, and release packaging/qualification. This is an experimental development baseline, not a production release.
 

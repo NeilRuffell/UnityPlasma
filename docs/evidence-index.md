@@ -1,4 +1,4 @@
-# Evidence index — 15 December 2026
+# Evidence index — 16 December 2026
 
 [Current status and per-revision archive hashes](status.md) is authoritative. Historical records listed below retain their original scope, results, failures and provenance; no historical checkpoint was altered to imply newer results.
 
@@ -6,12 +6,13 @@
 
 | Area | Branch | Evidence status |
 |---|---|---|
-| Panel drag-to-restore | `claude/panel-window-drag` | Cloud compile/link against 26.10 packages; offscreen fixture 32/32 at DPR 1, 1.25, 1.5, 1.75, 2; routing (9) and login-maintenance (4) tests; nested KWin 6.7.5 integration RESULT PASS (unityqt, gate-off, stock phases); physical attempt 1 at `5480f3a`: login maintenance PASS, guarded update PASS, plugin loaded in UnityQt login; physical attempt 2 (`c34739a` scripts): operator 4/4, three anchored no-warp gestures, exact restore at fractional scale, checker RESULT PASS after a classification fix (top-edge re-maximize is indistinguishable from Escape) ([details](panel-window-drag.md#physical-results)) |
+| None open | — | — |
 
 ## Current physical checkpoints
 
 | Area | Revision | Evidence status |
 |---|---|---|
+| Panel drag-to-restore (single monitor) | 5480f3a runtime, 3ac876b checker; in main | Physical PASS: `unityplasma-standalone-panel-drag-r2xTQB7M.zip` (operator 4/4, three no-warp gestures, exact restore and anchor at fractional scale); deployment and activation in `unityplasma-standalone-panel-drag-DLFt2gqJ.zip`; nested KWin 6.7.5 PASS; offscreen fixture 32/32 at DPR 1–2. Multi-monitor and mixed-DPI outstanding ([details](panel-window-drag.md#physical-results)) |
 | Direct standalone login and guarded live updates | fb7cc6f onward | Physical shell-only updates, KWin and window identities preserved |
 | Controlled rollback | b97ea54 | Exact previous runtime restored; spontaneous failures still open |
 | Pin reordering / global menu / window spread / file search | 525d4b5, c231cf1, 906ebfb, 0978ae6 | Scoped physical passes |
