@@ -1,6 +1,6 @@
 # Remaining work and acceptance gates
 
-**Open functional-desktop candidate (not merged):** `codex/functional-desktop`, runtime `7fb823d5fa7e5ce926350ee72815915f07fcf02e`. Cloud and host five-scale fixtures each 100/100; single-monitor physical operator gate passed and guarded update installed the candidate. Nested Wayland, individual executable-trust/drag-and-drop checks and multi-output qualification remain outstanding. Awaiting explicit merge authorization. See [functional desktop](functional-desktop.md).
+**Open desktop UX candidate (not merged):** `codex/desktop-ux`, runtime `3f3abf6db88d7ddd61da52ccae77af108d9900e1`. Supersedes the earlier functional desktop after operator UX rejection; cloud five-scale fixture 195/195, release/probe linked. Physical and nested Wayland qualification pending (cloud private D-Bus unavailable); no merge approval. See [desktop UX](desktop-ux.md).
 
 ## Launcher virtual-desktop isolation — integrated into main, 16 December 2026
 
