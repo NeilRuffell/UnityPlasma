@@ -12,6 +12,8 @@ class TrayBackend;
 // Native application-style QMenu; Unity owns only anchor and exporter routing.
 class NativeMenu final : public QObject {
     Q_OBJECT
+    Q_PROPERTY(bool popupVisible READ popupVisible NOTIFY popupStateChanged)
+    Q_PROPERTY(int openMenuId READ openMenuId NOTIFY popupStateChanged)
 public:
     NativeMenu(MenuBackend *backend,QWindow *panel);
     ~NativeMenu() override;
@@ -20,7 +22,12 @@ public:
     int key() const {return m_key;}
     int generation() const {return m_generation;}
     void dismiss();
+    bool popupVisible() const {return m_popupVisible;}
+    int openMenuId() const {return m_popupVisible ? m_top : -1;}
+signals:
+    void popupStateChanged();
 private:
+    void setPopupVisible(bool visible);
     void bindMenu(QMenu *menu,const QList<int> &path);
     void syncMenu(QMenu *menu,const QVariantList &rows,const QList<int> &path);
     void update();
@@ -28,6 +35,7 @@ private:
     QWindow *m_panel;
     QPointer<QMenu> m_root;
     int m_key=-1,m_generation=-1,m_top=-1;
+    bool m_popupVisible=false;
 };
 
 // A selected tray endpoint uses the SAME importer and native QMenu as global menus.

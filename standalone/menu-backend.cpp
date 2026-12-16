@@ -267,7 +267,10 @@ bool MenuBackend::clickPath(int key,int generation,const QList<int> &path)
     const auto row=node(key,generation,path);
     if (path.size()<2 || row.isEmpty() || row.value("submenu").toBool()) return false;
     const bool sent=sendEvent(path.last(),QStringLiteral("clicked"));
-    if (sent) qInfo()<<"UNITYQT_NATIVE_MENU_CLICK"<<key<<path;
+    if (sent) {
+        qInfo()<<"UNITYQT_NATIVE_MENU_CLICK"<<key<<path;
+        if (isGlobalMenu()) qInfo()<<"UNITYQT_GLOBAL_MENU_ACTION_SENT"<<key<<path;
+    }
     return sent;
 }
 void MenuBackend::closePath(int key,int generation,const QList<int> &path)

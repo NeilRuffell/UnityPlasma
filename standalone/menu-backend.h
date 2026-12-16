@@ -20,6 +20,7 @@ public:
     QVariantMap evidence() const;
     bool fixtureClick(uint pid);
     int generation() const {return m_generation;}
+    bool isGlobalMenu() const {return m_windows!=nullptr;}
     void selectEndpoint(int key,const QString &service,const QString &path);
     QVariantMap node(int key,int generation,const QList<int> &path) const;
     bool preparePath(int key,int generation,const QList<int> &path);

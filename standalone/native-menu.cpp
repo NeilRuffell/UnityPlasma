@@ -44,7 +44,17 @@ NativeMenu::NativeMenu(MenuBackend *backend,QWindow *panel):QObject(panel),m_bac
 }
 NativeMenu::~NativeMenu() {delete m_root.data();}
 QMenu *NativeMenu::root() const {return m_root.data();}
-void NativeMenu::dismiss() {if (m_root) m_root->close();}
+void NativeMenu::setPopupVisible(bool visible)
+{
+    if (m_popupVisible==visible) return;
+    m_popupVisible=visible;
+    emit popupStateChanged();
+}
+void NativeMenu::dismiss()
+{
+    if (m_root) m_root->close();
+    setPopupVisible(false);
+}
 bool NativeMenu::openAt(int key,int menuId,int x)
 {
     const int generation=m_backend->generation();
@@ -62,11 +72,21 @@ bool NativeMenu::openAt(int key,int menuId,int x)
     menu->winId();
     menu->windowHandle()->setTransientParent(m_panel);
     bindMenu(menu,path);
+    connect(menu,&QMenu::aboutToShow,this,[this,menu]{
+        if (m_root==menu) setPopupVisible(true);
+    });
+    connect(menu,&QMenu::aboutToHide,this,[this,menu]{
+        if (m_root==menu) setPopupVisible(false);
+    });
     syncMenu(menu,row.value("children").toList(),path);
     menu->popup(m_panel->mapToGlobal(QPoint(x,m_panel->height())));
     qInfo()<<"UNITYQT_NATIVE_MENU_STYLE"<<menu->style()->objectName()<<menu->metaObject()->className()
            <<"platform"<<QGuiApplication::platformName()<<"screen"<<m_panel->screen()->name();
-    return menu->isVisible();
+    const bool visible=menu->isVisible();
+    setPopupVisible(visible);
+    if (visible && m_backend->isGlobalMenu())
+        qInfo()<<"UNITYQT_GLOBAL_MENU_OPEN"<<key<<menuId;
+    return visible;
 }
 void NativeMenu::bindMenu(QMenu *menu,const QList<int> &path)
 {

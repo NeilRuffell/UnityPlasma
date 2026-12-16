@@ -56,6 +56,7 @@ Item {
     property bool canRestore: false
     property bool forceControls: false // diagnostic only; false in installed containment
     property bool externalHover: false
+    readonly property bool pointerOverPanel: panelHover.hovered
     property bool menuVisible: false
     property alias menuSlot: menuHost
     readonly property bool controlsVisible: controlsAvailable && (panelHover.hovered || externalHover || forceControls || menuVisible)

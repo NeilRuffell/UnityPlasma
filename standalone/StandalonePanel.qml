@@ -212,28 +212,60 @@ PanelSurface {
     titleText: activeRow ? activeRow.caption : "Ubuntu Desktop"
     readonly property var nativeMenus: unityMenuBackend && activeRow &&
         unityMenuBackend.windowKey===activeRow.key ? unityMenuBackend.menus : []
-    menuVisible: nativeMenus.length>0
+    // Leave the title visible until the operator approaches the menu.
+    // Qualification keeps fixed menu visibility for deterministic screenshots.
+    readonly property bool menuPopupOpen: !!unityMenuPopup && unityMenuPopup.popupVisible
+    menuVisible: nativeMenus.length>0 &&
+        (!unityNativeActions || pointerOverPanel || menuPopupOpen)
+    function displayMenuLabel(value) {
+        const label=String(value || "")
+        let result=""
+        for (let i=0;i<label.length;++i) {
+            if (label[i]!=="_") result+=label[i]
+            else if (i+1<label.length && label[i+1]==="_") { result+="_"; ++i }
+            else if (i+1===label.length) result+="_"
+        }
+        return result
+    }
     Row {
         parent: surface.menuSlot
         height: parent.height
-        spacing: 12
+        spacing: 0
         Repeater {
             id: menuLabels
             model: surface.nativeMenus
-            delegate: Text {
+            delegate: Item {
                 id: menuLabel
                 required property var modelData
-                anchors.verticalCenter: parent.verticalCenter
-                text: modelData.label.replace(/_/g,"")
-                color: modelData.enabled ? "#dfdbd2" : "#807d78"
-                font: Application.font
+                readonly property string text: label.text
+                width: label.implicitWidth+12
+                height: surface.height
+                readonly property bool selected: surface.menuPopupOpen &&
+                    unityMenuPopup.openMenuId===modelData.id
+                Rectangle {
+                    anchors.fill: parent
+                    color: Kirigami.Theme.highlightColor
+                    opacity: menuLabel.selected ? 0.34 : menuMouse.containsMouse ? 0.18 : 0
+                }
+                Text {
+                    id: label
+                    anchors.centerIn: parent
+                    text: surface.displayMenuLabel(menuLabel.modelData.label)
+                    color: menuLabel.modelData.enabled ? "#dfdbd2" : "#807d78"
+                    font: Application.font
+                }
+                Accessible.role: Accessible.MenuItem
+                Accessible.name: text
+                Accessible.onPressAction: openDropdown()
                 function openDropdown() {
                     if (!unityMenuPopup || !surface.activeRow || !modelData.enabled) return false
                     const pos=mapToItem(surface,0,0)
                     return unityMenuPopup.openAt(surface.activeRow.key,modelData.id,Math.round(pos.x))
                 }
                 MouseArea {
+                    id: menuMouse
                     anchors.fill: parent
+                    hoverEnabled: true
                     enabled: !!unityMenuPopup && menuLabel.modelData.enabled
                     onClicked: menuLabel.openDropdown()
                 }
