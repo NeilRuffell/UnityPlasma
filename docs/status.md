@@ -1,5 +1,16 @@
 # Remaining work and acceptance gates
 
+## Current standalone checkpoint — 15 December 2026
+
+**Candidate:** runtime fe76caf, branch development/panel-baseline. The selected same-account UnityQt Wayland session uses standalone Qt shell surfaces with KWin and native KDE services; no plasmashell process, Plasma widgets or panels. Guarded updates preserve KWin and ordinary windows. The full history below includes superseded legacy results and is not a current release matrix.
+
+- Qualified on the physical laptop: launcher pin/drag/reorder, Trash, virtual desktop selector and touchpad switches; app/file Dash; native Super launcher action; active-window global menu; indicator menus; wallpaper selection, native launcher/Dash tint and persistence; native Alt HUD with operator-confirmed About action; Dash/HUD dismissal on desktop change.
+- Latest integrated smoke at e830b63 reported all checks working except overlay persistence; targeted physical verification at fe76caf resolves that specific defect. No claim that a new full integrated smoke was rerun after the fix.
+- Shell resource sample at 725b39a: 0.30% idle / 0.50% Dash-visible CPU of one core; PSS 157702 KiB, unchanged between two 10-second samples. No multi-monitor, long-run, GPU, or stock Plasma comparison established.
+- Pending: operator-directed visual refinements; physical external/mixed-DPI monitor and hotplug testing; clean login/logout and normal Plasma return without losing its launcher settings; final release packaging/qualification. No production-ready or exact historical visual fidelity claim.
+- The KIO helper exemption has not been physically exercised with a worker present despite successful later updates. Keep window-preservation and automatic rollback guards unchanged.
+
+
 The detailed gates below are retained; the operator-approved implementation order in [session scope](session-scope.md) takes precedence. User requested Unity 7 fidelity and HUD last. Keep native stack; prefer small source-grounded, independently testable patches.
 
 1. **Interactive preview / visual reference acquisition.** Obtain whole desktop screenshot at known logical resolution, scale, theme, wallpaper and window states. Confirm startup/exit and basic pointer interactions. Capture matched original Ubuntu 16.04 Unity 7.4.5 VM states; identify font package, theme, icon versions and settings. Preserve original image files, provenance and hashes. Compare matched crops, geometry, luminance/color and difference maps; do not invent fidelity targets or scores. Existing source-derived GTK strips are not VM captures.
@@ -276,3 +287,8 @@ Next final in-session smoke: `bash qualify-standalone-release-smoke.sh` (no buil
 Archive unityplasma-standalone-release-smoke-AyDqtHQa.zip (2,058 bytes, SHA256 c0fc2e0b2dd79018e4440ff7c765203a8e490c466397423c415145fa9bc0b93e), CRC clean, exit 1 due operator response describing a specific defect rather than exact yes. Operator explicitly confirms HUD About dialog opened and all other smoke checks worked. Session shell PID 34476, KWin PID 8896 owner :1.671, no plasmashell owner, native Meta/Alt preserved; logged shortcut pairs and another HUD menu dispatch. Dash and HUD incorrectly remain visible when changing virtual desktops, especially hazardous for contextual HUD actions. 
 
 Correction candidate: close visible Dash and HUD overlays immediately on existing native KWin VirtualDesktopManager currentChanged signal, with validated changed desktop ID fallback in async snapshot. On HUD closure end pinned menu target; no new polling, key bindings, gestures, desktop changes or KWin config. Current desktop metadata changes do not dismiss unless actual desktop ID changes. Physical test via normal touchpad switching for both overlay modes, return to original desktop; host compile and qualification pending.
+
+
+## Overlay desktop dismissal PASS — fe76caf
+
+Archives unityplasma-standalone-login-stage-HFgLL5Te.zip (58,982 bytes, SHA256 a5cf56c9791b461e289664a0a6837fd30253c4d558beea4d0c17e01391561377), unityplasma-standalone-live-update-nEi8W8WG.zip (15,237 bytes, SHA256 1311b491c47d7eee3dbc7abf679115c9677516c7b88d56cae19abb9e7a2dd1d8), unityplasma-standalone-overlay-desktop-pXHF4aT0.zip (744 bytes, SHA256 abd84f7c09292612fc4852f9cd8856f7cf65dc243bf2546d676a14ae2bdc8d77), CRC clean and all exit 0. Duplicate integrated smoke upload SHA-256 c0fc2e0b2dd79018e4440ff7c765203a8e490c466397423c415145fa9bc0b93e identical to previous report, not a new test. Host compile and guarded update passed; shell 34476 -> 35517, KWin PID 8896 owner :1.671, ordinary window identities preserved. KIO workers absent at both guard checks. Targeted test logged one Dash and two HUD dismissals, three native 2 -> 3/1 -> 2 transitions; original desktop restored, operator yes. This resolves the only operator-reported issue in the previous integrated smoke. No active runtime change in this documentation checkpoint.
