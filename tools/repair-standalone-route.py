@@ -4,7 +4,7 @@ import hashlib, os, pathlib, sys, tempfile
 
 ROOT=pathlib.Path("/usr/local/share/unityqt-standalone")
 OLD="f040f214f83c10cb191504d91ebd6b721578fe5c20478f8c92f82ad716f9851a"
-NEW="55694ab93da7ef7c47565bfa7b2d4abc5cb2439799f8ab900d88daf996e72a98"
+NEW="579ff883c188ecbf8c99e7f131f867c4cb03adada9a93a9d42a9bf3b1483a106"
 def require(ok,msg):
     if not ok: raise RuntimeError(msg)
 def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest()
