@@ -12,7 +12,7 @@ Working on the operator's single-monitor laptop:
 - Active-window global menu, native indicators, Dash application and file search, native Super activation.
 - Native wallpaper picker, persistent wallpaper and adaptive launcher/Dash tint.
 - Native Alt HUD for currently exported menu actions; actual About dialog confirmed. Dash and HUD dismiss on virtual desktop changes.
-- Candidate, not merged: launcher running markers limited to the current virtual desktop ([details](docs/launcher-desktop-isolation.md)); cloud and nested KWin tests pass, physical run pending.
+- Launcher running markers and counts limited to the current virtual desktop, including touchpad switches; pins unchanged. Physically qualified on a single monitor ([details](docs/launcher-desktop-isolation.md)); multi-monitor and mixed DPI are outstanding.
 - Maximized-window drag-to-restore from the top panel: no pointer jump, native KWin restore and Escape, session-exclusive KWin plugin. Physically qualified on a single monitor ([details](docs/panel-window-drag.md)); multi-monitor and mixed DPI are outstanding.
 
 Remaining: visual refinements, external/mixed-DPI displays and hotplug, clean logout / stock Plasma return, longer performance tests, and release packaging/qualification. This is an experimental development baseline, not a production release.

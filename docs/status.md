@@ -1,8 +1,19 @@
 # Remaining work and acceptance gates
 
-## Launcher virtual-desktop isolation — candidate, 16 December 2026
+## Launcher virtual-desktop isolation — integrated into main, 16 December 2026
 
-**Open candidate, not merged, not yet physically qualified.** Branch `claude/project-thread-nl2y0m`, runtime candidate `34a6d8b`. Fixes a defect found in physical use: the launcher showed running markers, counts and spread for windows on other virtual desktops. The launcher now uses KWin's own state from the existing Wayland connection: per-window desktop membership, and the desktop current on each output from `org_kde_plasma_virtual_desktop_management` v4. It filters to the current desktop before grouping; pinned icons are unchanged. Shell-only: guarded `update-standalone.sh`, no login maintenance or re-login. Cloud evidence: 26.10 compile/link; offscreen fixture 85/85 at DPR 1–2 with 5/5 mutations detected; nested KWin 6.7.5 11/11 steps (D-Bus switch 9 ms, KWin desktop shortcut about 90 ms, moves, all-desktops); panel-drag nested and offscreen regressions PASS. Pending: physical run of `qualify-standalone-launcher-desktops.sh` (touchpad swipes). Details: [launcher-desktop-isolation.md](launcher-desktop-isolation.md).
+**Physically qualified for the tested single-monitor configuration.** Fixes a defect found in physical use: the launcher showed running markers, counts and spread for windows on other virtual desktops. The launcher now uses KWin's own state from the existing Wayland connection: per-window desktop membership, and the desktop current on each output from `org_kde_plasma_virtual_desktop_management` v4. It filters to the current desktop before grouping; pinned icons are unchanged.
+
+- Installed runtime `34a6d8b`, deployed as a shell-only guarded update with no re-login. The operator approved fast-forwarding `claude/project-thread-nl2y0m` into main; the merge adds documentation only.
+- Physical evidence: `unityplasma-standalone-launcher-desktops-1FaXjRNA.zip`.
+  - Checker PASS on all 11 steps, including two native touchpad swipes, window moves and all-desktops handling.
+  - Host fixture PASS at DPR 1–2.
+  - The launcher followed each KWin desktop-state change within 0–6 ms.
+  - Operator 3/3.
+- Cloud evidence: offscreen fixture 85/85 with 5/5 mutations detected; nested KWin 6.7.5 11/11; panel-drag regressions PASS.
+- **Outstanding:** multi-monitor, mixed-DPI and per-output desktop qualification.
+
+Details: [launcher-desktop-isolation.md](launcher-desktop-isolation.md#physical-results).
 
 ## Panel window drag-to-restore — integrated into main, 16 December 2026
 

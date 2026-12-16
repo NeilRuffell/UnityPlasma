@@ -1,6 +1,6 @@
 # Launcher virtual-desktop isolation — 16 December 2026
 
-Candidate branch `claude/project-thread-nl2y0m`, runtime candidate `34a6d8b`. **Not merged and not yet physically qualified.**
+Runtime `34a6d8becff417591d6ed3320635c51b045a804f`, from candidate branch `claude/project-thread-nl2y0m`. **Physically qualified on the single-monitor host and merged into main with the operator's approval (16 December 2026).** Multi-monitor and mixed-DPI qualification are outstanding.
 
 ## Defect
 
@@ -98,8 +98,31 @@ The run produces one archive, `~/unityplasma-standalone-launcher-desktops-XXXXXX
 
 `tools/check-launcher-desktops.py --physical` compares the launcher's journal state with the expected state at every step. It ignores the operator's own windows and pins, and requires every answer to be "yes".
 
+## Physical results
+
+Archive `unityplasma-standalone-launcher-desktops-1FaXjRNA.zip` (sha256 `e735502d…c3d4`, 26 entries; every CRC checked). Exit status 0, checker RESULT PASS, 0 failures.
+
+- Revision: the checkout and installed shell are both `34a6d8b`. Host packages: KWin 6.7.5, plasma-wayland-protocols 1.21.0, Qt 6.11.2.
+- Deployment: the included live-update ZIP (`WDArJN66`) prepared `34a6d8b` and passed as a shell-only update. KWin and the existing windows kept their identities, and the previous runtime was retained. No re-login.
+- Host offscreen fixture: RESULT PASS at DPR 1, 1.25, 1.5, 1.75 and 2.
+- Shell: bound desktop protocol v4; `UNITYQT_RELEASE_READY`; the window protocol never disconnected; the same shell invocation was alive at the end.
+- The host has three desktops and output `eDP-2`. All 11 steps passed:
+  - baseline and distribution;
+  - D-Bus switches out and back, with the launcher first matching 28 ms and 27 ms after the call;
+  - two native touchpad swipes;
+  - a window arriving at and leaving the shown desktop, 40 ms each;
+  - all-desktops cleared, then checked on another desktop (32 ms);
+  - final return.
+- Swipe step times run from the prompt, so they include operator reaction time. The direct measure: after each of KWin's 18 desktop-state changes in the run, the launcher's indicator line followed within 0–6 ms. The exception is the first startup publication, which took 65 ms.
+- The operator's own pinned applications (Firefox, Dolphin, Konsole) and their windows showed per-desktop counts in the journal. Operator answers were yes, yes, yes:
+  - markers changed at once during both swipes;
+  - pinned icons stayed present and in order on both workspaces;
+  - launcher clicks, menus, pin drag and appearance were unchanged.
+
+No defect was found. Nothing was reinstalled or retested for the merge.
+
 ## Limitations
 
-- Multi-monitor and per-output desktop mode are implemented from KWin's protocol but not exercised; they belong with the outstanding monitor work.
+- Multi-monitor, mixed-DPI and per-output desktop mode are implemented from KWin's protocol but not physically exercised. They remain outstanding with the monitor work.
 - When per-output desktops are on, the D-Bus based overlay dismissal still follows KWin's active output; that is unchanged.
 - Clicking a pinned application whose windows are all on another desktop launches a new window. It does not switch desktops.

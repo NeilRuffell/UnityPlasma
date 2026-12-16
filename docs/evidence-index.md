@@ -6,12 +6,13 @@
 
 | Area | Branch | Evidence status |
 |---|---|---|
-| Launcher virtual-desktop isolation | `claude/project-thread-nl2y0m` (runtime `34a6d8b`) | Cloud: 26.10 compile/link; offscreen fixture 85/85 at DPR 1–2, 5/5 mutations detected; nested KWin 6.7.5 11/11; panel-drag regressions PASS. Physical pending: `unityplasma-standalone-launcher-desktops-*.zip` ([details](launcher-desktop-isolation.md)) |
+| None open | — | — |
 
 ## Current physical checkpoints
 
 | Area | Revision | Evidence status |
 |---|---|---|
+| Launcher virtual-desktop isolation (single monitor) | 34a6d8b runtime; in main | Physical PASS: `unityplasma-standalone-launcher-desktops-1FaXjRNA.zip` (11/11 steps including two touchpad swipes, moves and all-desktops; launcher within 0–6 ms of KWin desktop state; operator 3/3; host fixture DPR 1–2); nested KWin 6.7.5 11/11; offscreen fixture 85/85, 5/5 mutations. Multi-monitor and mixed-DPI outstanding ([details](launcher-desktop-isolation.md#physical-results)) |
 | Panel drag-to-restore (single monitor) | 5480f3a runtime, 3ac876b checker; in main | Physical PASS: `unityplasma-standalone-panel-drag-r2xTQB7M.zip` (operator 4/4, three no-warp gestures, exact restore and anchor at fractional scale); deployment and activation in `unityplasma-standalone-panel-drag-DLFt2gqJ.zip`; nested KWin 6.7.5 PASS; offscreen fixture 32/32 at DPR 1–2. Multi-monitor and mixed-DPI outstanding ([details](panel-window-drag.md#physical-results)) |
 | Direct standalone login and guarded live updates | fb7cc6f onward | Physical shell-only updates, KWin and window identities preserved |
 | Controlled rollback | b97ea54 | Exact previous runtime restored; spontaneous failures still open |

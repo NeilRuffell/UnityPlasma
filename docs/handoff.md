@@ -1,6 +1,6 @@
 # UnityQt continuation handoff — 16 December 2026
 
-Repository: https://github.com/NeilRuffell/UnityPlasma (private). Source baseline merged into main; development/panel-baseline retains the development history. Resolve actual branch head before editing; last broadly qualified runtime `fe76caf55ff7c8eb5a2df3ccf79d1cb5e36f6d00`. The panel drag-to-restore runtime (shell from the guarded update at `5480f3a`, session KWin plugin and `start-session` via login maintenance) is installed and physically qualified on the single-monitor host. Main was fast-forwarded to include it on 16 December 2026; the merge itself introduced no new runtime build.
+Repository: https://github.com/NeilRuffell/UnityPlasma (private). Source baseline merged into main; development/panel-baseline retains the development history. Resolve actual branch head before editing; last broadly qualified runtime `fe76caf55ff7c8eb5a2df3ccf79d1cb5e36f6d00`. The installed shell is `34a6d8b` (launcher virtual-desktop isolation, guarded shell-only update, physically qualified 16 December 2026). The panel drag-to-restore session KWin plugin and `start-session` (login maintenance at `5480f3a`) are installed and physically qualified on the single-monitor host. Main was fast-forwarded to include each feature on 16 December 2026; the merges themselves introduced no new runtime build.
 
 ## Start here
 
@@ -19,8 +19,7 @@ The user's only computer is the development laptop. Kubuntu 26.10 / KDE services
 
 ## Next work
 
-00. Open candidate: launcher virtual-desktop isolation on `claude/project-thread-nl2y0m` (runtime `34a6d8b`). The launcher's running markers, counts and spread now cover only the current desktop. The design uses KWin's Wayland desktop state, and no new tracking. Cloud fixture and nested KWin pass. Next: the operator runs the physical command in [launcher-desktop-isolation.md](launcher-desktop-isolation.md#physical-qualification) (shell-only update, no re-login); inspect the ZIP; merge only on approval. Do not change the panel-drag plugin for this.
-
+00. Done: launcher virtual-desktop isolation is in main and physically qualified for the single-monitor configuration (runtime `34a6d8b`, shell-only update; `unityplasma-standalone-launcher-desktops-1FaXjRNA.zip`). Markers, counts, grouping and spread cover only the current desktop, using KWin's Wayland desktop state. Multi-monitor, mixed-DPI and per-output desktops are outstanding (item 2). See [launcher-desktop-isolation.md](launcher-desktop-isolation.md).
 0. Done: maximized-window panel drag-to-restore is in main and physically qualified for the tested single-monitor configuration. See [panel-window-drag.md](panel-window-drag.md#physical-results).
    - A session-exclusive KWin plugin calls KWin's native anchored move. It lives under the owned root and is activated only by a UnityQt login's runtime KWin drop-in plus an environment gate.
    - Changes to the plugin or `start-session` go through `login-maintenance-standalone.sh` and take effect at a controlled re-login. Ordinary shell changes stay on `update-standalone.sh`.
