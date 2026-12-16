@@ -50,6 +50,7 @@ if(UNITY_STANDALONE_TEST)
     find_package(LayerShellQt REQUIRED)
     find_package(KF6Service REQUIRED)
     find_package(KF6KIO REQUIRED)
+    find_package(KF6GuiAddons REQUIRED)
     enable_language(C)
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client)
@@ -88,10 +89,11 @@ if(UNITY_STANDALONE_TEST)
         standalone/indicator-backend.cpp standalone/indicator-backend.h
         standalone/workspace-backend.cpp standalone/workspace-backend.h
         standalone/wallpaper-controller.cpp standalone/wallpaper-controller.h
+        standalone/desktop-files.cpp standalone/desktop-files.h
         "${protocol_header}" "${protocol_code}" "${desktop_header}" "${desktop_code}")
     set_target_properties(unityqt-shell-probe PROPERTIES AUTOMOC ON)
     target_include_directories(unityqt-shell-probe PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
-    target_link_libraries(unityqt-shell-probe PRIVATE PkgConfig::WAYLAND_CLIENT KF6::Service KF6::KIOGui)
+    target_link_libraries(unityqt-shell-probe PRIVATE PkgConfig::WAYLAND_CLIENT KF6::Service KF6::KIOGui KF6::KIOWidgets KF6::KIOFileWidgets KF6::GuiAddons)
     target_link_libraries(unityqt-shell-probe PRIVATE Qt6::Quick Qt6::Widgets Qt6::DBus LayerShellQt::Interface)
     # Release runtime shares the qualified surface composition and backends,
     # but does not compile the qualification input driver or file commands.
@@ -107,11 +109,12 @@ if(UNITY_STANDALONE_TEST)
         standalone/indicator-backend.cpp standalone/indicator-backend.h
         standalone/workspace-backend.cpp standalone/workspace-backend.h
         standalone/wallpaper-controller.cpp standalone/wallpaper-controller.h
+        standalone/desktop-files.cpp standalone/desktop-files.h
         "${protocol_header}" "${protocol_code}" "${desktop_header}" "${desktop_code}")
     set_target_properties(unityqt-shell PROPERTIES AUTOMOC ON)
     target_compile_definitions(unityqt-shell PRIVATE UNITYQT_RELEASE_RUNTIME)
     target_include_directories(unityqt-shell PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
-    target_link_libraries(unityqt-shell PRIVATE PkgConfig::WAYLAND_CLIENT KF6::Service KF6::KIOGui KF6::ConfigCore
+    target_link_libraries(unityqt-shell PRIVATE PkgConfig::WAYLAND_CLIENT KF6::Service KF6::KIOGui KF6::KIOWidgets KF6::KIOFileWidgets KF6::GuiAddons KF6::ConfigCore
         Qt6::Quick Qt6::Widgets Qt6::DBus LayerShellQt::Interface)
     if(TARGET KF6::GlobalAccel)
         target_link_libraries(unityqt-shell PRIVATE KF6::GlobalAccel)
@@ -122,6 +125,12 @@ if(UNITY_STANDALONE_TEST)
     # Offscreen fixture for the maximized-window panel drag gesture (no KWin).
     find_package(Qt6 QUIET COMPONENTS Test)
     if(TARGET Qt6::Test)
+        add_executable(desktop-files-test tests/desktop-files-test.cpp
+            standalone/desktop-files.cpp standalone/desktop-files.h
+            standalone/wallpaper-controller.cpp standalone/wallpaper-controller.h)
+        set_target_properties(desktop-files-test PROPERTIES AUTOMOC ON)
+        target_link_libraries(desktop-files-test PRIVATE Qt6::Test Qt6::Quick Qt6::Widgets
+            KF6::KIOWidgets KF6::KIOFileWidgets KF6::GuiAddons)
         add_executable(panel-drag-test tests/panel-drag-test.cpp)
         set_target_properties(panel-drag-test PROPERTIES AUTOMOC ON)
         target_link_libraries(panel-drag-test PRIVATE Qt6::Quick Qt6::Test)

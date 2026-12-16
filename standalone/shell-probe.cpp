@@ -32,6 +32,7 @@
 #include "indicator-backend.h"
 #include "workspace-backend.h"
 #include "wallpaper-controller.h"
+#include "desktop-files.h"
 #include <QSet>
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
@@ -273,13 +274,17 @@ int main(int argc, char **argv)
                 // without consuming work area itself.
                 layer->setExclusiveZone(-1);
                 layer->setDesiredSize(QSize(0,0));
-                layer->setKeyboardInteractivity(L::KeyboardInteractivityNone);
+                const bool filesEnabled=nativeSession && screen==app.primaryScreen();
+                layer->setKeyboardInteractivity(filesEnabled ? L::KeyboardInteractivityOnDemand : L::KeyboardInteractivityNone);
                 layer->setActivateOnShow(false);
                 desktop->resize(screen->geometry().size());
                 desktop->rootContext()->setContextProperty("unityWallpaper",QUrl::fromLocalFile(wallpaper));
                 desktop->rootContext()->setContextProperty("unityWallpaperController",wallpaperController.get());
                 WallpaperMenu *wallpaperMenu=wallpaperController ? new WallpaperMenu(wallpaperController.get(),desktop.get()) : nullptr;
                 desktop->rootContext()->setContextProperty("unityWallpaperMenu",wallpaperMenu);
+                auto *desktopFiles=filesEnabled ? new DesktopFiles(desktop.get(),wallpaperController.get(),
+                    QStandardPaths::writableLocation(QStandardPaths::DesktopLocation)) : nullptr;
+                desktop->rootContext()->setContextProperty("unityDesktopFiles",desktopFiles);
                 desktop->setSource(QUrl::fromLocalFile(launcher.filePath("StandaloneDesktop.qml")));
                 if (desktop->status()!=QQuickView::Ready || !desktop->rootObject()) {
                     qCritical()<<"UNITYQT_DESKTOP_QML_FAILED"<<desktop->errors(); return 13;
