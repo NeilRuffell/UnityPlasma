@@ -1,6 +1,6 @@
 # Shared top-panel icon size
 
-Status: candidate on `claude/project-thread-m0ljmx`. Offscreen fixture passes in the cloud. Physical appearance is not yet accepted; do not merge before it is.
+Status: in main. Physically accepted by the operator on 16 December 2026 at runtime `a9d8d2c610439a2e55f070ea75922fc7df92e293`: the host fixture passed at all five scales, the shell-only update kept KWin and existing windows, and the operator accepted the appearance. Evidence is the operator's report; the ZIP was not uploaded for inspection here. Fixture limitation, not an established runtime defect: the fixture logs warn that the generated panel background PNG is missing, because the fixture copies the panel QML without the staged `generated/` strips.
 
 ## Historical source evidence
 
@@ -43,7 +43,7 @@ Real `StandalonePanel.qml`/`PanelSurface.qml` with mock indicator and tray backe
 
 Mutation: one tray icon reverted to `20` made 5 checks FAIL. `panel-drag-test` regression PASS at DPR 1 and 2.
 
-Limits: fixture evidence only. Themed Breeze icon pixels did not show up in the cloud software-rendered frame, so their sizes come from item geometry and Kirigami's painted size, not from pixels. Physical appearance needs the operator check.
+Limits: fixture evidence only. The fixture has no staged panel background (`generated/panel-*.png` missing warning). Themed Breeze icon pixels did not show up in the cloud software-rendered frame, so their sizes come from item geometry and Kirigami's painted size, not from pixels. Physical appearance needs the operator check.
 
 ### Physical check
 
