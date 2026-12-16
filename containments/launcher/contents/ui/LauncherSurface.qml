@@ -19,6 +19,10 @@ Item {
     property var customPinRows: []
     property var pinIdentityForApp: function(id) { return "" }
     property bool trashEnabled: false
+    property bool workspaceEnabled: false
+    property int workspaceNumber: 0
+    property string workspaceName: ""
+    signal workspacesRequested(int y)
     signal trashRequested()
     signal pinChangeRequested(string id, bool pinned)
     signal pinMoveRequested(string id, int delta)
@@ -395,7 +399,7 @@ Item {
         id: pinFlick
         anchors.top: dashTile.bottom
         anchors.topMargin: root.pitch-root.tileSize
-        anchors.bottom: trashTile.top
+        anchors.bottom: workspaceButton.visible ? workspaceButton.top : trashTile.top
         anchors.bottomMargin: 5
         width: parent.width
         contentWidth: width
@@ -440,6 +444,51 @@ Item {
                 }
             }
         }
+    }
+    Item {
+        id: workspaceButton
+        visible: root.workspaceEnabled
+        width: root.tileSize
+        height: root.tileSize
+        anchors.bottom: trashTile.top
+        anchors.bottomMargin: root.pitch-root.tileSize
+        anchors.horizontalCenter: parent.horizontalCenter
+        Image {
+            anchors.centerIn: parent
+            width: 62; height: 62
+            source: Qt.resolvedUrl("generated/tile-live-shell.png")
+        }
+        Kirigami.Icon {
+            anchors.centerIn: parent
+            width: 40; height: 40
+            source: "view-grid"
+        }
+        Rectangle {
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.margins: 3
+            width: 22; height: 17
+            radius: 3
+            color: "#393139"
+            Text {
+                anchors.centerIn: parent
+                text: root.workspaceNumber
+                color: "#ffffff"
+                font.bold: true
+            }
+        }
+        Accessible.role: Accessible.Button
+        Accessible.name: "Workspaces"
+        Accessible.onPressAction: root.workspacesRequested(Math.round(y))
+        MouseArea {
+            id: workspaceMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            onClicked: root.workspacesRequested(Math.round(workspaceButton.y))
+        }
+        Controls.ToolTip.visible: workspaceMouse.containsMouse
+        Controls.ToolTip.delay: 600
+        Controls.ToolTip.text: ("Workspace: "+root.workspaceName).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
     }
     Tile {
         id: trashTile

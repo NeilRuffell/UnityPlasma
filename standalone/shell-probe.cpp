@@ -30,6 +30,7 @@
 #include <QHash>
 #include "tray-backend.h"
 #include "indicator-backend.h"
+#include "workspace-backend.h"
 #include <QSet>
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
@@ -215,6 +216,8 @@ int main(int argc, char **argv)
     }
     std::unique_ptr<IndicatorBackend> indicators;
     if (nativeSession) indicators=std::make_unique<IndicatorBackend>();
+    std::unique_ptr<WorkspaceBackend> workspaces;
+    if (nativeSession) workspaces=std::make_unique<WorkspaceBackend>();
     std::vector<std::unique_ptr<QQuickView>> dashes;
     QHash<QQuickView*,NativeMenu*> nativeMenus;
     QHash<QQuickView*,TrayMenu*> trayMenus;
@@ -335,6 +338,10 @@ int main(int argc, char **argv)
                 view->rootContext()->setContextProperty("unityDashWindow",dashWindow);
                 view->rootContext()->setContextProperty("unityApplications",applications.get());
                 view->rootContext()->setContextProperty("unityNativeActions",nativeSession);
+                view->rootContext()->setContextProperty("unityWorkspaces",workspaces.get());
+                WorkspaceMenu *workspaceMenu=nullptr;
+                if (!top && workspaces) workspaceMenu=new WorkspaceMenu(workspaces.get(),view.get());
+                view->rootContext()->setContextProperty("unityWorkspaceMenu",workspaceMenu);
                 view->rootContext()->setContextProperty("unityMenuBackend",menus.get());
                 NativeMenu *native=nullptr;
                 if (top && menuGate) {

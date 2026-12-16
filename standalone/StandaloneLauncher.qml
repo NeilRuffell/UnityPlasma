@@ -68,6 +68,12 @@ LauncherSurface {
         return rows
     }
     pinIdentityForApp: function(id) { return identityForApp(id) }
+    workspaceEnabled: unityNativeActions && !!unityWorkspaces && unityWorkspaces.available
+    workspaceNumber: workspaceEnabled ? unityWorkspaces.currentNumber : 0
+    workspaceName: workspaceEnabled ? unityWorkspaces.currentName : ""
+    onWorkspacesRequested: y => {
+        if (workspaceEnabled && unityWorkspaceMenu) unityWorkspaceMenu.openAt(y)
+    }
     trashEnabled: unityNativeActions
     onTrashRequested: if (unityNativeActions && unityApplications) unityApplications.openTrash()
     onPinChangeRequested: (id,pinned) => {
