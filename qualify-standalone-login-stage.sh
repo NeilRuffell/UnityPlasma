@@ -70,4 +70,5 @@ entries={str(f.relative_to(p)):hashlib.sha256(f.read_bytes()).hexdigest() for f 
 print("PASS: isolated staged payload",len(entries),"files")
 PY
 printf '%s\n' "$payload" > "$dir/staged-path.txt"
+printf 'Staged payload: %s\nStaged manifest: %s\n' "$payload" "$dir/payload-manifest.json"
 printf 'Staging complete; no registration or service changes.\n'
