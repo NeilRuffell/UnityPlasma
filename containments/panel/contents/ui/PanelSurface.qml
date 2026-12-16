@@ -59,6 +59,10 @@ Item {
     readonly property bool pointerOverPanel: panelHover.hovered
     property bool menuVisible: false
     property alias menuSlot: menuHost
+    // Interactive regions exposed so the standalone panel can exclude them
+    // from the maximized-window drag area.
+    readonly property alias controlsItem: controlsLoader
+    readonly property alias indicatorArea: indicatorRow
     readonly property bool controlsVisible: controlsAvailable && (panelHover.hovered || externalHover || forceControls || menuVisible)
     readonly property bool controlsReady: controlsLoader.status === Loader.Ready
         && controlsLoader.item !== null && controlsLoader.item.artworkReady

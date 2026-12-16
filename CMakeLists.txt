@@ -110,4 +110,13 @@ if(UNITY_STANDALONE_TEST)
     endif()
     add_executable(unityqt-window-fixture standalone/window-fixture.cpp)
     target_link_libraries(unityqt-window-fixture PRIVATE Qt6::Widgets)
+    # Offscreen fixture for the maximized-window panel drag gesture (no KWin).
+    find_package(Qt6 QUIET COMPONENTS Test)
+    if(TARGET Qt6::Test)
+        add_executable(panel-drag-test tests/panel-drag-test.cpp)
+        set_target_properties(panel-drag-test PROPERTIES AUTOMOC ON)
+        target_link_libraries(panel-drag-test PRIVATE Qt6::Quick Qt6::Test)
+    endif()
 endif()
+# The KWin panel-drag plugin is a separate project (kwin-plugin/), built only by
+# install-kwin-window-drag.sh against the exact installed kwin-dev.

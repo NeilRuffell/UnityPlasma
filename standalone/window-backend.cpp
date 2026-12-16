@@ -21,6 +21,12 @@ constexpr uint32_t closeable=ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_CLOSEABLE;
 constexpr uint32_t minimizable=ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_MINIMIZABLE;
 constexpr uint32_t maximizable=ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_MAXIMIZABLE;
 constexpr uint32_t skipTaskbar=ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_SKIPTASKBAR;
+constexpr uint32_t fullscreen=ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_FULLSCREEN;
+constexpr uint32_t movable=ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_MOVABLE;
+// Installed only for the UnityQt session's KWin; see kwin-plugin/windowdrag.cpp.
+const QString dragService=QStringLiteral("org.kde.KWin");
+const QString dragPath=QStringLiteral("/org/unityqt/WindowDrag");
+const QString dragInterface=QStringLiteral("org.unityqt.KWin.WindowDrag1");
 }
 
 WindowBackend::WindowBackend(QObject *parent,bool nativeActions):QObject(parent),m_nativeActions(nativeActions) {}
@@ -84,6 +90,7 @@ bool WindowBackend::start()
     });
     connect(writer,&QSocketNotifier::activated,this,[this]{flush();});
     flush();
+    if (!failed) probePanelDrag();
     return !failed;
 }
 
@@ -171,7 +178,8 @@ QVariantList WindowBackend::entries() const
             {"menuService",r->menuService},{"menuPath",r->menuPath},
             {"active",bool(r->state&active)},{"minimized",bool(r->state&minimized)},
             {"maximized",bool(r->state&maximized)},{"closable",bool(r->state&closeable)},
-            {"minimizable",bool(r->state&minimizable)},{"maximizable",bool(r->state&maximizable)}
+            {"minimizable",bool(r->state&minimizable)},{"maximizable",bool(r->state&maximizable)},
+            {"fullscreen",bool(r->state&fullscreen)},{"movable",bool(r->state&movable)}
         });
     }
     return result;
@@ -229,4 +237,75 @@ int WindowBackend::spread(const QVariantList &keys)
         emit spreadFinished(requestId,accepted);
     });
     return requestId;
+}
+
+
+void WindowBackend::probePanelDrag()
+{
+    // Absence of the plugin disables the gesture; there is deliberately no
+    // fallback to request_move, which warps the pointer to the window centre.
+    // The plugin is installed disabled; this session's shell asks the running
+    // KWin to load it through KWin's own Plugins interface. No config is written.
+    auto version=[this](auto &&next){
+        auto message=QDBusMessage::createMethodCall(dragService,dragPath,dragInterface,"Version");
+        message.setAutoStartService(false);
+        auto *watcher=new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message,1500),this);
+        connect(watcher,&QDBusPendingCallWatcher::finished,this,[next](QDBusPendingCallWatcher *w){
+            const auto reply=w->reply();
+            w->deleteLater();
+            next(reply.type()==QDBusMessage::ReplyMessage && reply.arguments().size()==1
+                && reply.arguments().constFirst().toUInt()==1,reply.errorName());
+        });
+    };
+    auto publish=[this](bool ok,const QString &why){
+        if (ok) qInfo()<<"UNITYQT_PANEL_DRAG_AVAILABLE"<<1;
+        else qInfo()<<"UNITYQT_PANEL_DRAG_UNAVAILABLE"<<why;
+        if (ok!=m_panelDrag) {m_panelDrag=ok;emit panelDragAvailableChanged();}
+    };
+    version([this,version,publish](bool ok,const QString &why){
+        if (ok) {publish(true,QString());return;}
+        auto load=QDBusMessage::createMethodCall(dragService,"/Plugins","org.kde.KWin.Plugins","LoadPlugin");
+        load.setAutoStartService(false);
+        load<<QStringLiteral("unityqt-window-drag");
+        auto *watcher=new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(load,3000),this);
+        connect(watcher,&QDBusPendingCallWatcher::finished,this,[version,publish,why](QDBusPendingCallWatcher *w){
+            const auto reply=w->reply();
+            w->deleteLater();
+            const bool loaded=reply.type()==QDBusMessage::ReplyMessage && reply.arguments().size()==1
+                && reply.arguments().constFirst().toBool();
+            qInfo()<<"UNITYQT_PANEL_DRAG_PLUGIN_LOAD"<<(loaded?"loaded":"not-loaded")<<reply.errorName();
+            if (!loaded) {publish(false,why);return;}
+            version([publish](bool ok,const QString &err){publish(ok,err);});
+        });
+    });
+}
+
+bool WindowBackend::beginPanelMove(int key)
+{
+    const auto it=rows.find(key);
+    if (failed || !m_panelDrag || m_panelMovePending || it==rows.end()) return false;
+    const auto &r=*it->second;
+    // Live protocol state; KWin's plugin re-validates against compositor state.
+    if (!r.initial || r.unmapped || r.transient || (r.state&skipTaskbar) || !(r.state&active)
+        || !(r.state&maximized) || (r.state&minimized) || (r.state&fullscreen) || !(r.state&movable)
+        || QUuid(r.uuid).isNull()) {
+        qInfo()<<"UNITYQT_PANEL_DRAG_REJECTED"<<key;
+        return false;
+    }
+    auto message=QDBusMessage::createMethodCall(dragService,dragPath,dragInterface,"BeginMove");
+    message.setAutoStartService(false);
+    message<<r.uuid;
+    m_panelMovePending=true;
+    qInfo()<<"UNITYQT_PANEL_DRAG_REQUEST"<<key;
+    auto *watcher=new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message,1000),this);
+    connect(watcher,&QDBusPendingCallWatcher::finished,this,[this,key](QDBusPendingCallWatcher *w){
+        const auto reply=w->reply();
+        w->deleteLater();
+        m_panelMovePending=false;
+        const QString result=reply.type()==QDBusMessage::ReplyMessage && reply.arguments().size()==1
+            ? reply.arguments().constFirst().toString() : QStringLiteral("dbus-error");
+        qInfo()<<"UNITYQT_PANEL_DRAG_RESULT"<<key<<result;
+        emit panelMoveFinished(key,result);
+    });
+    return true;
 }

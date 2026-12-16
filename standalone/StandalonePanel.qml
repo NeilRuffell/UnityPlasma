@@ -228,6 +228,7 @@ PanelSurface {
         return result
     }
     Row {
+        id: menuRow
         parent: surface.menuSlot
         height: parent.height
         spacing: 0
@@ -297,6 +298,91 @@ PanelSurface {
     canRestore: !!activeRow && activeRow.maximizable
     onControlRequested: action => {
         if (activeRow && activeRow.maximized) unityWindowBackend.request(activeRow.key,action)
+    }
+    // Historical Unity 7.4.5 (panel/PanelMenuView.cpp OnMaximizedGrabMove): the
+    // panel is the titlebar of the active maximized window. A primary-button drag
+    // that begins on the non-interactive title area starts the real move once it
+    // leaves the panel. KWin then performs its native pointer-anchored move and
+    // restores the window from its own restore geometry; the shell never sets
+    // window geometry or moves the pointer.
+    readonly property bool panelDragReady: !!unityWindowBackend && unityWindowBackend.panelDragAvailable &&
+        !!activeRow && activeRow.maximized && !activeRow.fullscreen && activeRow.movable
+    function panelDragBounds() {
+        // Window controls, menu entries (enabled or disabled), indicators, tray,
+        // clock and session menu are never part of the drag area.
+        let left=0
+        if (surface.controlsVisible)
+            left=Math.max(left,surface.controlsItem.x+surface.controlsItem.width+4)
+        if (surface.menuVisible)
+            left=Math.max(left,surface.menuSlot.x+menuRow.width)
+        return {left:left,right:surface.indicatorArea.x-8}
+    }
+    function panelDragEligibleAt(x,y) {
+        if (!panelDragReady || y<0 || y>=surface.height) return false
+        const b=panelDragBounds()
+        return x>=b.left && x<b.right
+    }
+    MouseArea {
+        id: panelDrag
+        anchors.fill: parent
+        z: -1 // below every interactive panel control
+        acceptedButtons: Qt.LeftButton
+        preventStealing: true
+        property bool suspended: false
+        property int targetKey: -1
+        property point origin: Qt.point(0,0)
+        property bool grabbing: false
+        enabled: !suspended && (surface.panelDragReady || targetKey>=0)
+        cursorShape: grabbing ? Qt.SizeAllCursor : Qt.ArrowCursor
+        function reset() {
+            targetKey=-1
+            grabbing=false
+        }
+        // Release the client-side grab; the compositor's implicit grab is
+        // independent and ends with the physical button release.
+        function release() {
+            reset()
+            suspended=true
+            Qt.callLater(()=>{ panelDrag.suspended=false })
+        }
+        onPressed: mouse => {
+            if (!surface.panelDragEligibleAt(mouse.x,mouse.y)) {
+                mouse.accepted=false
+                return
+            }
+            targetKey=surface.activeRow.key
+            origin=Qt.point(mouse.x,mouse.y)
+        }
+        onPositionChanged: mouse => {
+            if (targetKey<0) return
+            const threshold=Application.styleHints.startDragDistance
+            if (!grabbing && Math.abs(mouse.x-origin.x)<threshold && Math.abs(mouse.y-origin.y)<threshold) return
+            grabbing=true
+            if (mouse.x>=0 && mouse.x<surface.width && mouse.y>=0 && mouse.y<surface.height) return
+            const row=surface.activeRow
+            if (!row || row.key!==targetKey || !surface.panelDragReady) {
+                console.info("UNITYQT_PANEL_DRAG_CANCELLED target-changed")
+                release()
+                return
+            }
+            unityWindowBackend.beginPanelMove(targetKey)
+            release()
+        }
+        onReleased: reset()
+        onCanceled: reset()
+    }
+    function fixturePanelDragPoint() {
+        if (!panelDragReady) return ""
+        const b=panelDragBounds()
+        if (b.right-b.left<24) return ""
+        const p=mapToItem(surface,Math.round((b.left+b.right)/2),Math.round(surface.height/2))
+        return JSON.stringify({x:Math.round(p.x),y:Math.round(p.y),left:Math.round(b.left),right:Math.round(b.right)})
+    }
+    function panelDragEvidence() {
+        const b=panelDragBounds()
+        return JSON.stringify({ready:panelDragReady,available:!!unityWindowBackend && unityWindowBackend.panelDragAvailable,
+            left:Math.round(b.left),right:Math.round(b.right),pressed:panelDrag.pressed,
+            armed:panelDrag.targetKey>=0,suspended:panelDrag.suspended})
     }
     function taskEvidence() {
         const row=fixtureRow()

@@ -2,6 +2,12 @@
 
 [Current status and per-revision archive hashes](status.md) is authoritative. Historical records listed below retain their original scope, results, failures and provenance; no historical checkpoint was altered to imply newer results.
 
+## Open candidates
+
+| Area | Branch | Evidence status |
+|---|---|---|
+| Panel drag-to-restore | `claude/panel-window-drag` | Cloud compile/link against 26.10 packages; offscreen fixture 30/30 at DPR 1, 1.25, 1.5, 1.75, 2; no KWin, nested or physical evidence yet ([details](panel-window-drag.md)) |
+
 ## Current physical checkpoints
 
 | Area | Revision | Evidence status |

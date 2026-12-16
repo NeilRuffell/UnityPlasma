@@ -7,6 +7,7 @@ Current runtime `fe76caf55ff7c8eb5a2df3ccf79d1cb5e36f6d00`; [status and evidence
 | Standalone native core | Single-monitor baseline passed | Regression only when affected |
 | Guarded live updates | Physical pass; controlled rollback passed at earlier revision | Physically exercise exact KIO-helper exemption and spontaneous failure recovery |
 | Native Super / Alt HUD | Keyboard activation and real application action passed | Preserve configurable native routing; stock Plasma return |
+| Panel drag-to-restore (maximized window via top panel) | Candidate `claude/panel-window-drag`; fixture-only | Approved plugin install, guarded update, `qualify-standalone-panel-drag.sh` physical pass; see [panel-window-drag.md](panel-window-drag.md) |
 | Visual refinement | Open | Operator-selected issues, matched geometry/font/DPR captures; no generic style overrides |
 | Physical multi-monitor | Deferred | External attach/detach, rearrangement, mixed DPI, reserved areas, task mapping, launcher/indicator policy, native display/gesture controls |
 | Login/logout & normal Plasma | Open | Explicit operator-approved session transition, route cleanup, stock config and launcher shortcut preservation |

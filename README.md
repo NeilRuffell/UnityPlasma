@@ -13,6 +13,8 @@ Working on the operator's single-monitor laptop:
 - Native wallpaper picker, persistent wallpaper and adaptive launcher/Dash tint.
 - Native Alt HUD for currently exported menu actions; actual About dialog confirmed. Dash and HUD dismiss on virtual desktop changes.
 
+In progress: maximized-window drag-to-restore from the top panel on candidate branch `claude/panel-window-drag` ([design and status](docs/panel-window-drag.md)); not yet physically qualified.
+
 Remaining: visual refinements, external/mixed-DPI displays and hotplug, clean logout / stock Plasma return, longer performance tests, and release packaging/qualification. This is an experimental development baseline, not a production release.
 
 ## Existing development installation

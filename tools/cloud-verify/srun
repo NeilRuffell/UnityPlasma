@@ -1,0 +1,4 @@
+#!/bin/sh
+S=${UNITY_CLOUD_DIR:?}/sysroot
+L=$S/usr/lib/x86_64-linux-gnu
+exec $L/ld-linux-x86-64.so.2 --library-path $L:$L/libproxy:$S/lib/x86_64-linux-gnu "$@"

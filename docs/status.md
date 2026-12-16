@@ -1,5 +1,9 @@
 # Remaining work and acceptance gates
 
+## Panel window drag candidate — 16 December 2026
+
+Candidate branch `claude/panel-window-drag` (from main `c18a533`); main unchanged; last physically qualified runtime still `fe76caf`. Maximized-window drag-to-restore from the top panel via a disabled-by-default KWin plugin that calls KWin's native pointer-anchored move (no `request_move`, no pointer warp). Investigation, design and evidence levels: [panel-window-drag.md](panel-window-drag.md). Verified so far: compile/link against Kubuntu 26.10 KWin 6.7.5 / Qt 6.11.2 packages and an offscreen fixture (30/30 checks at DPR 1–2). Not run on KWin (nested or physical). Requires operator approval for `kwin-dev` installation and one plugin file in Qt's plugin directory before physical qualification.
+
 ## Current standalone checkpoint — 15 December 2026
 
 **Main integration checkpoint:** last physically qualified runtime fe76caf; full development history integrated into main with development/panel-baseline retained. Documentation-only integration does not change installed runtime. The selected same-account UnityQt Wayland session uses standalone Qt shell surfaces with KWin and native KDE services; no plasmashell process, Plasma widgets or panels. Guarded updates preserve KWin and ordinary windows. The full history below includes superseded legacy results and is not a current release matrix. Clean registration of the latest revision is still manifest-pinned to an earlier historical stage and must be requalified before release.

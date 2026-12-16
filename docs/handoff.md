@@ -19,6 +19,7 @@ The user's only computer is the development laptop. Kubuntu 26.10 / KDE services
 
 ## Next work
 
+0. Current priority: maximized-window panel drag. Candidate `claude/panel-window-drag` (see [panel-window-drag.md](panel-window-drag.md)): KWin 6.7.5 has no external anchored-move API (`request_move` and "Window Move" warp to the window centre), so a disabled-by-default KWin plugin exposes the native CSD-titlebar move path to the panel. Awaiting operator approval of the host integration, then physical evidence from `qualify-standalone-panel-drag.sh`.
 1. Operator-directed visual refinement, evidence-backed matched captures.
 2. Physical external/mixed-DPI monitor and hotplug, deferred until hardware available; native Meta+P/gestures preserved.
 3. Clean logout and ordinary Plasma fallback, including native Super settings. Ask first; this interrupts the only client.
