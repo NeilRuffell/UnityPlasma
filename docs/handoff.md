@@ -1,5 +1,7 @@
 # UnityQt continuation handoff — 16 December 2026
 
+**Open functional-desktop candidate (not merged):** `codex/functional-desktop`, runtime `7fb823d5fa7e5ce926350ee72815915f07fcf02e`. Cloud compile/link and five-scale local fixture 100/100; nested Wayland and physical qualification pending. See [functional desktop](functional-desktop.md).
+
 Repository: https://github.com/NeilRuffell/UnityPlasma (private). Source baseline merged into main; development/panel-baseline retains the development history. Resolve actual branch head before editing; last broadly qualified runtime `fe76caf55ff7c8eb5a2df3ccf79d1cb5e36f6d00`. The installed shell is `34a6d8b` (launcher virtual-desktop isolation, guarded shell-only update, physically qualified 16 December 2026). The panel drag-to-restore session KWin plugin and `start-session` (login maintenance at `5480f3a`) are installed and physically qualified on the single-monitor host. Main was fast-forwarded to include each feature on 16 December 2026; the merges themselves introduced no new runtime build.
 
 ## Start here

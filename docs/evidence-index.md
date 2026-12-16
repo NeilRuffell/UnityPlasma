@@ -6,7 +6,7 @@
 
 | Area | Branch | Evidence status |
 |---|---|---|
-| None open | — | — |
+| Functional desktop icons/file management | codex/functional-desktop | Runtime `7fb823d5fa7e5ce926350ee72815915f07fcf02e`; cloud compile/link and 100/100 local fixture; nested/physical pending. [Details](functional-desktop.md) |
 
 ## Current physical checkpoints
 

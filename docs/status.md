@@ -1,5 +1,7 @@
 # Remaining work and acceptance gates
 
+**Open functional-desktop candidate (not merged):** `codex/functional-desktop`, runtime `7fb823d5fa7e5ce926350ee72815915f07fcf02e`. Cloud compile/link and five-scale local fixture 100/100; nested Wayland and physical qualification pending. See [functional desktop](functional-desktop.md).
+
 ## Launcher virtual-desktop isolation — integrated into main, 16 December 2026
 
 **Physically qualified for the tested single-monitor configuration.** Fixes a defect found in physical use: the launcher showed running markers, counts and spread for windows on other virtual desktops. The launcher now uses KWin's own state from the existing Wayland connection: per-window desktop membership, and the desktop current on each output from `org_kde_plasma_virtual_desktop_management` v4. It filters to the current desktop before grouping; pinned icons are unchanged.
