@@ -221,11 +221,12 @@ Rectangle {
                 // every icon. Palette comes exclusively from the native style.
                 ItemDelegate {
                     id: nativeTile
+                    objectName: "desktopTileControl"
                     anchors.fill: parent
                     anchors.margins: 5
-                    highlighted: tile.selected
-                    Binding { target: nativeTile.background; property: "visible"; value: tile.selected || hit.containsMouse }
-                    hoverEnabled: true
+                    highlighted: tile.selected && !tile.editing
+                    Binding { target: nativeTile.background; property: "visible"; value: !tile.editing && (tile.selected || hit.containsMouse) }
+                    hoverEnabled: !tile.editing
                     text: tile.entry.name
                     padding: 3
                     focusPolicy: Qt.NoFocus
@@ -273,37 +274,69 @@ Rectangle {
                             maximumLineCount: 2
                             elide: Text.ElideRight
                         }
-                        TextField {
-                            id: editor
-                            objectName: "desktopRenameEditor"
+                        ScrollView {
+                            id: renameBox
+                            objectName: "desktopRenameBox"
                             visible: tile.editing
                             anchors.left: parent.left; anchors.right: parent.right
                             anchors.top: filename.top
-                            font: Qt.application.font
-                            selectByMouse: true
-                            onVisibleChanged: if (visible) {
-                                text=tile.entry.fileName
-                                forceActiveFocus()
-                                const dot=text.lastIndexOf(".")
-                                select(0, !tile.entry.folder && dot>0 ? dot : text.length)
+                            anchors.bottom: parent.bottom
+                            // Use the platform's normal, unfocused Frame
+                            // instead of a single-line input's focus ring.
+                            // The base fill and selection follow the palette.
+                            padding: 1
+                            clip: true
+                            contentWidth: availableWidth
+                            ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+                            ScrollBar.vertical.policy: ScrollBar.AsNeeded
+                            background: Frame {
+                                id: renameFrame
+                                objectName: "desktopRenameFrame"
+                                padding: 0
+                                Rectangle {
+                                    parent: renameFrame
+                                    anchors.fill: parent
+                                    z: -2
+                                    color: editor.palette.base
+                                }
                             }
-                            function commitRename() {
-                                if (desktop.files.renameInline(tile.entry.path,text)) {
+                            TextArea {
+                                id: editor
+                                objectName: "desktopRenameEditor"
+                                font: Qt.application.font
+                                padding: 2
+                                horizontalAlignment: Text.AlignHCenter
+                                verticalAlignment: Text.AlignTop
+                                wrapMode: TextEdit.Wrap
+                                textFormat: TextEdit.PlainText
+                                selectByMouse: true
+                                background: null
+                                onVisibleChanged: if (visible) {
+                                    text=tile.entry.fileName
+                                    forceActiveFocus()
+                                    const dot=text.lastIndexOf(".")
+                                    // Keep the start of a long wrapped name
+                                    // in view while selecting its entire basename.
+                                    select(!tile.entry.folder && dot>0 ? dot : text.length,0)
+                                }
+                                function commitRename() {
+                                    if (desktop.files.renameInline(tile.entry.path,text)) {
+                                        icons.cancelRename()
+                                        icons.forceActiveFocus()
+                                    }
+                                }
+                                // Consume Return rather than inserting a newline
+                                // or bubbling the key into file activation.
+                                Keys.priority: Keys.BeforeItem
+                                Keys.onReturnPressed: event => { event.accepted=true; commitRename() }
+                                Keys.onEnterPressed: event => { event.accepted=true; commitRename() }
+                                Keys.onEscapePressed: event => {
+                                    event.accepted=true
                                     icons.cancelRename()
                                     icons.forceActiveFocus()
                                 }
+                                onActiveFocusChanged: if (!activeFocus && visible) icons.cancelRename()
                             }
-                            // Consume Return here before changing focus. Letting
-                            // it bubble to the grid would also open the file.
-                            Keys.priority: Keys.BeforeItem
-                            Keys.onReturnPressed: event => { event.accepted=true; commitRename() }
-                            Keys.onEnterPressed: event => { event.accepted=true; commitRename() }
-                            Keys.onEscapePressed: event => {
-                                event.accepted=true
-                                icons.cancelRename()
-                                icons.forceActiveFocus()
-                            }
-                            onActiveFocusChanged: if (!activeFocus && visible) icons.cancelRename()
                         }
                     }
                     ToolTip.visible: !tile.editing && hit.containsMouse && !hit.pressed && !hit.dragged

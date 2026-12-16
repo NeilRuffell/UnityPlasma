@@ -112,6 +112,14 @@ int main(int argc,char **argv) {
         labelClick("alpha.txt");
         check(!visibleItem(root,"desktopRenameEditor"),"rename is delayed");
         check(waitFor([&]{return visibleItem(root,"desktopRenameEditor");}),"selected filename click enters inline rename");
+        auto *shortEditor=visibleItem(root,"desktopRenameEditor");
+        check(shortEditor && shortEditor->property("selectedText").toString()=="alpha","native editor selects basename but not extension");
+        auto *control=shortEditor;
+        while(control && control->objectName()!="desktopTileControl")control=control->parentItem();
+        auto *selectionBackground=control?qvariant_cast<QQuickItem*>(control->property("background")):nullptr;
+        check(control && !control->property("highlighted").toBool() &&
+            selectionBackground && !selectionBackground->isVisible(),"icon-cell background suppressed during editing");
+
         QTest::keyClick(&view,Qt::Key_Escape);
         check(!visibleItem(root,"desktopRenameEditor") && QFile::exists(a),"Escape cancels rename");
         labelClick("alpha.txt");
@@ -257,7 +265,26 @@ int main(int argc,char **argv) {
         check(waitFor([&]{return pages()==1 && positionsFit();}),"larger output compacts overflow without losing files");
         root->setProperty("currentPage",0);
 
-
+        files->select(dir+"/"+longName,0);
+        label=findLabel(root,longName);
+        if(label)QTest::mouseClick(&view,Qt::LeftButton,Qt::NoModifier,
+            label->mapToScene(QPointF(label->width()/2,label->height()/2)).toPoint());
+        check(waitFor([&]{return visibleItem(root,"desktopRenameEditor");}),"long filename native editor opens");
+        auto *longEditor=visibleItem(root,"desktopRenameEditor");
+        auto *box=visibleItem(root,"desktopRenameBox");
+        auto *frame=visibleItem(root,"desktopRenameFrame");
+        check(longEditor && longEditor->property("lineCount").toInt()>=2 &&
+            longEditor->property("horizontalAlignment").toInt()==int(Qt::AlignHCenter),"editor wraps filename in centered lines");
+        check(longEditor && longEditor->property("selectedText").toString()==longName.left(longName.lastIndexOf('.')),"wrapped filename selection preserves extension");
+        const QRectF desktopArea(root->property("usableLeft").toInt(),root->property("usableTop").toInt(),
+            root->property("usableWidth").toInt(),root->property("usableHeight").toInt());
+        check(box && frame && box->height()>0 && desktopArea.contains(box->mapRectToScene(QRectF(0,0,box->width(),box->height()))) &&
+            box->width()<=root->property("cellWidth").toInt() && box->height()<root->property("cellHeight").toInt(),"native framed scroll editor stays in cell bounds");
+        const auto editorCapture=qEnvironmentVariable("UNITY_DESKTOP_CAPTURE");
+        if(!editorCapture.isEmpty())view.grabWindow().save(editorCapture+"-rename.png");
+        QTest::keyClick(&view,Qt::Key_Escape);
+        check(!visibleItem(root,"desktopRenameEditor") && QFile::exists(dir+"/"+longName),"wrapped editor Escape preserves file");
+        files->clearSelection();
         label=findLabel(view.rootObject(),longName);
         // Actual rendered captures on sharply different wallpapers.
         for(const auto &tone:{QString("dark"),QString("light")}) {
