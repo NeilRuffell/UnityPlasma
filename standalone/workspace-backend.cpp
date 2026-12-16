@@ -28,15 +28,25 @@ QVariantList decodeDesktops(const QVariant &value)
     const auto raw=unwrap(value);
     if (raw.userType()!=qMetaTypeId<QDBusArgument>()) return {};
     const auto arg=raw.value<QDBusArgument>();
-    if (arg.currentSignature()!=QStringLiteral("a(iss)")) return {};
+    const auto signature=arg.currentSignature();
+    const bool unsignedPosition=signature==QStringLiteral("a(uss)");
+    if (!unsignedPosition && signature!=QStringLiteral("a(iss)")) {
+        qWarning()<<"UNITYQT_WORKSPACE_SIGNATURE_UNSUPPORTED"<<signature;
+        return {};
+    }
     QVariantList result;
     QSet<QString> ids;
     arg.beginArray();
     while (!arg.atEnd()) {
-        int position;
+        int position=-1;
         QString id,name;
         arg.beginStructure();
-        arg>>position>>id>>name;
+        if (unsignedPosition) {
+            uint value=0;
+            arg>>value;
+            if (value<64) position=int(value);
+        } else arg>>position;
+        arg>>id>>name;
         arg.endStructure();
         if (position<0 || position>=64 || id.isEmpty() || ids.contains(id) || result.size()>=64) return {};
         ids.insert(id);
