@@ -37,6 +37,54 @@ PanelSurface {
         const p=sessionButton.mapToItem(surface,12,12)
         return JSON.stringify({x:Math.round(p.x),y:Math.round(p.y)})
     }
+    readonly property var nativeIndicators: unityIndicators && unityTrayPrimary ? unityIndicators.items : []
+    standaloneIndicatorsAttached: nativeIndicators.length>0
+    Binding { target: surface.indicatorSlot; property: "width"; value: surface.nativeIndicators.length*24 }
+    Row {
+        parent: surface.indicatorSlot
+        height: parent.height
+        Repeater {
+            model: surface.nativeIndicators
+            delegate: Item {
+                id: indicator
+                required property var modelData
+                width: 24
+                height: 24
+                Kirigami.Icon {
+                    anchors.centerIn: parent
+                    width: 16; height: 16
+                    source: indicator.modelData.icon
+                }
+                Accessible.role: Accessible.Button
+                Accessible.name: modelData.tip
+                function openMenu() {
+                    if (!unityIndicatorMenu) return false
+                    const p=mapToItem(surface,0,0)
+                    return unityIndicatorMenu.openAt(modelData.id,Math.round(p.x))
+                }
+                Accessible.onPressAction: openMenu()
+                MouseArea {
+                    id: indicatorMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    enabled: !!unityIndicatorMenu
+                    onClicked: indicator.openMenu()
+                }
+                Controls.ToolTip.visible: indicatorMouse.containsMouse && !indicatorMouse.pressed
+                Controls.ToolTip.delay: 600
+                Controls.ToolTip.text: indicator.modelData.tip
+            }
+        }
+    }
+    MouseArea {
+        parent: surface.clockSlot
+        anchors.fill: parent
+        enabled: !!unityIndicatorMenu
+        onClicked: {
+            const p=mapToItem(surface,0,0)
+            unityIndicatorMenu.openAt("clock",Math.round(p.x))
+        }
+    }
     readonly property var nativeTray: unityTrayModel && unityTrayPrimary ? unityTrayModel.items : []
     trayAttached: nativeTray.length>0
     Binding { target: surface.traySlot; property: "width"; value: Math.min(224,surface.nativeTray.length*24); when: !!unityTrayModel }

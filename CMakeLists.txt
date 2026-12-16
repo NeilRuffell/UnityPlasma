@@ -76,6 +76,7 @@ if(UNITY_STANDALONE_TEST)
         standalone/application-catalog.cpp standalone/application-catalog.h
         standalone/menu-backend.cpp standalone/menu-backend.h
         standalone/tray-backend.cpp standalone/tray-backend.h
+        standalone/indicator-backend.cpp standalone/indicator-backend.h
         "${protocol_header}" "${protocol_code}")
     set_target_properties(unityqt-shell-probe PROPERTIES AUTOMOC ON)
     target_include_directories(unityqt-shell-probe PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
@@ -90,6 +91,7 @@ if(UNITY_STANDALONE_TEST)
         standalone/application-catalog.cpp standalone/application-catalog.h
         standalone/menu-backend.cpp standalone/menu-backend.h
         standalone/tray-backend.cpp standalone/tray-backend.h
+        standalone/indicator-backend.cpp standalone/indicator-backend.h
         "${protocol_header}" "${protocol_code}")
     set_target_properties(unityqt-shell PROPERTIES AUTOMOC ON)
     target_compile_definitions(unityqt-shell PRIVATE UNITYQT_RELEASE_RUNTIME)

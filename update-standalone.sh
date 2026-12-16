@@ -26,8 +26,13 @@ safe_stop() {
         [[ -z "$cg" || ! -d "/sys/fs/cgroup$cg" ]] && return 0
     fi
     [[ "$cg" == /user.slice/* && -d "/sys/fs/cgroup$cg" ]] || return 1
-    pids=$(find "/sys/fs/cgroup$cg" -name cgroup.procs -exec cat {} + | sort -nu)
-    [[ "$pids" == "$pid" || ( "$pid" == 0 && -z "$pids" ) ]]
+    # Allow bounded native queries to finish; never stop with app children present.
+    for ((i=0;i<8;i++)); do
+        pids=$(find "/sys/fs/cgroup$cg" -name cgroup.procs -exec cat {} + | sort -nu)
+        [[ "$pids" == "$pid" || ( "$pid" == 0 && -z "$pids" ) ]] && return 0
+        sleep .25
+    done
+    return 1
 }
 ready() {
     local id

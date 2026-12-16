@@ -38,6 +38,9 @@ Item {
     property date clockNow: new Date()
     readonly property string clockText: liveIndicators ? Qt.formatTime(clockNow,"HH:mm") : "12:34"
     property alias traySlot: trayHost
+    property alias indicatorSlot: nativeIndicatorsHost
+    property alias clockSlot: clockLabel
+    property bool standaloneIndicatorsAttached: false
     property alias sessionSlot: standaloneSessionHost
     property bool standaloneSessionAttached: false
     Timer {
@@ -156,6 +159,12 @@ Item {
                 font.family: "Ubuntu"
                 font.pixelSize: 13
             }
+        }
+        Item {
+            id: nativeIndicatorsHost
+            visible: root.liveIndicators && root.standaloneIndicatorsAttached
+            width: 0
+            height: root.height
         }
         Text {
             id: clockLabel

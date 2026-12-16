@@ -29,6 +29,7 @@
 #include <QStyle>
 #include <QHash>
 #include "tray-backend.h"
+#include "indicator-backend.h"
 #include <QSet>
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
@@ -210,6 +211,8 @@ int main(int argc, char **argv)
         }
         trayModel=std::make_unique<TrayModel>(tray.get());
     }
+    std::unique_ptr<IndicatorBackend> indicators;
+    if (nativeSession) indicators=std::make_unique<IndicatorBackend>();
     std::vector<std::unique_ptr<QQuickView>> dashes;
     QHash<QQuickView*,NativeMenu*> nativeMenus;
     QHash<QQuickView*,TrayMenu*> trayMenus;
@@ -353,6 +356,10 @@ int main(int argc, char **argv)
                 sessionMenus.insert(view.get(),sessionMenu);
             }
             view->rootContext()->setContextProperty("unitySessionMenu",sessionMenu);
+            view->rootContext()->setContextProperty("unityIndicators",indicators.get());
+            IndicatorMenu *indicatorMenu=nullptr;
+            if (top && indicators) indicatorMenu=new IndicatorMenu(indicators.get(),view.get());
+            view->rootContext()->setContextProperty("unityIndicatorMenu",indicatorMenu);
             view->rootContext()->setContextProperty("unityTrayPrimary",screen==app.primaryScreen());
             view->setSource(QUrl::fromLocalFile(top ? panel.filePath(live ? "StandalonePanel.qml" : "PanelSurface.qml")
                                                    : launcher.filePath(live ? "StandaloneLauncher.qml" : "LauncherSurface.qml")));
