@@ -1,5 +1,21 @@
 # Remaining work and acceptance gates
 
+## Launcher tooltips and quicklists — candidate, 16 December 2026
+
+Branch `claude/project-thread-71o2ky` (not merged; physical acceptance pending). Root cause of the clipped tooltips and bottom-anchored menus:
+- Item-type Controls.ToolTip is drawn inside the 64 px launcher scene.
+- The Controls.Menu window positioner is anchored to the whole launcher.
+- QtWayland's default slide constraints let KWin push popups out of the dock's exclusive zone.
+
+The candidate replaces these with Unity 7.4.5 tooltips and quicklists. They are xdg_popups of the launcher layer surface with an explicit positioner, drawn from shared procedural vector chrome. Quicklist content follows GetMenus, with KService/KIO desktop actions, LauncherEntry/D-BusMenu exporters, current-desktop windows, persistent Lock/Unlock and Quit. Panel indicator and tray hover tooltips are removed.
+
+Cloud evidence (not physical):
+- Offscreen fixture: 88/88 at each of DPR 1–2.
+- Launcher desktop regression PASS, with mutations detected.
+- Nested KWin 6.7.5: 45/45 at scales 1 and 1.5.
+
+No screenshots were received, so visual fidelity rests on the upstream source only and there is no matched capture. Physical command and details: [launcher-popups.md](launcher-popups.md).
+
 ## Panel typography (clock, title, global menu) — accepted and integrated, 2026-12-16
 
 Accepted runtime `8eb85817fdab13770bc5dadccb320a5f47f2ffbf` from `claude/clock-typography`, integrated into main. Unity 7.4.5 drew the clock as an indicator label: system general font, regular, `#dfdbd2`, Ambiance `.unity-panel` four-sided 1 px `#333` outline, floor-centred. The clock keeps the native family, uses Unity's 11 pt regular (operator direction after the first physical run, where the clock was the host's 10 pt), adds the missing outline and uses Unity's explicit vertical formula. Icon sizing and geometry are unchanged. Cloud fixture 22/22 at DPR 1–2, with the mutations detected. First candidate `cd0c08d` physical run: exit 0, shell-only update preserved KWin and windows, outline visible; size rejected. Clock at `d548893` accepted by the operator (report only). The title now uses Unity's Ubuntu Bold 11 size and weight, and the global-menu labels Unity's 11 pt regular with outline and padding 6, all in the native family; fixture 29/29, panel-drag 5/5 scales. Title and menu physically accepted by operator report on 16 December 2026; no final archive supplied. Details: [clock-typography.md](clock-typography.md).
