@@ -10,6 +10,9 @@
 #include <utility>
 #ifdef UNITYQT_HAVE_GLOBAL_ACCEL
 #include <KGlobalAccel>
+#include <KConfig>
+#include <KConfigGroup>
+#include <QStringList>
 #endif
 
 ShellActions::ShellActions(std::function<bool()> toggle,QObject *parent)
@@ -30,32 +33,49 @@ ShellActions::ShellActions(std::function<bool()> toggle,QObject *parent)
         qWarning()<<"UNITYQT_DASH_SHORTCUT_SERVICE_UNAVAILABLE";
         return;
     }
-    // Respect every existing shortcut. Register only a free key under our
-    // own component, never steal the Plasma or KWin launcher shortcut.
-    const QString component=QStringLiteral("unityqt-shell");
-    m_action=new QAction(tr("Open UnityQt Dash"),this);
-    m_action->setObjectName(QStringLiteral("ToggleDash"));
+    // UnityQt replaces the desktop shell only in the selected native session.
+    // Reuse the normal Plasma launcher action, not a second shortcut identity.
+    const QDBusReply<bool> plasmaPresent=interface->isServiceRegistered(QStringLiteral("org.kde.plasmashell"));
+    if (!plasmaPresent.isValid() || plasmaPresent.value()) {
+        qWarning()<<"UNITYQT_DASH_SHORTCUT_PLASMA_PRESENT";
+        return;
+    }
+    const QString component=QStringLiteral("plasmashell");
+    const QString actionId=QStringLiteral("activate application launcher");
+    // Retain the existing component and action display names, including localization.
+    KConfig config(QStringLiteral("kglobalshortcutsrc"),KConfig::NoGlobals);
+    const KConfigGroup group(&config,component);
+    const auto entry=group.readEntry(actionId,QStringList{});
+    const auto label=entry.size()>=3 && !entry.at(2).isEmpty()
+        ? entry.at(2) : QStringLiteral("Activate Application Launcher");
+    m_action=new QAction(label,this);
+    m_action->setObjectName(actionId);
     m_action->setProperty("componentName",component);
-    m_action->setProperty("componentDisplayName",QStringLiteral("UnityQt"));
+    m_action->setProperty("componentDisplayName",group.readEntry("_k_friendly_name",QStringLiteral("Plasma")));
+    m_action->setAutoRepeat(false);
     connect(m_action,&QAction::triggered,this,[this]{this->toggle("shortcut");});
-    const QList<QKeySequence> candidates{
+    const QList<QKeySequence> defaults{
         QKeySequence(Qt::Key_Meta),
-        QKeySequence(Qt::META | Qt::Key_Space),
-        QKeySequence(Qt::META | Qt::ALT | Qt::Key_Space)
+        QKeySequence(Qt::ALT | Qt::Key_F1)
     };
     auto *accel=KGlobalAccel::self();
-    for (const auto &sequence:candidates) {
-        if (!KGlobalAccel::isGlobalShortcutAvailable(sequence,component)) continue;
-        if (accel->setShortcut(m_action,{sequence},KGlobalAccel::NoAutoloading) &&
-            accel->shortcut(m_action).contains(sequence)) {
-            m_shortcut=sequence==candidates.front() ? QStringLiteral("Meta") : sequence.toString(QKeySequence::PortableText);
-            break;
+    // Autoloading preserves any saved user assignment (including disabled).
+    // Do not unregister the inherited action, steal a key or edit kwinrc.
+    const bool registered=group.hasKey(actionId)
+        ? accel->setShortcut(m_action,defaults,KGlobalAccel::Autoloading)
+        : KGlobalAccel::setGlobalShortcut(m_action,defaults);
+    if (registered) {
+        const auto assigned=accel->shortcut(m_action);
+        QStringList names;
+        for (const auto &sequence:assigned) {
+            if (sequence.isEmpty()) continue;
+            names<<(sequence==defaults.front() ? QStringLiteral("Meta") : sequence.toString(QKeySequence::PortableText));
         }
+        m_shortcut=names.contains(QStringLiteral("Meta")) ? QStringLiteral("Meta") : names.value(0);
+        qInfo()<<"UNITYQT_DASH_SHORTCUT_NATIVE_ACTION"<<component<<actionId<<names;
     }
-    if (m_shortcut.isEmpty()) {
-        accel->removeAllShortcuts(m_action);
-        qWarning()<<"UNITYQT_DASH_SHORTCUT_UNAVAILABLE";
-    } else qInfo()<<"UNITYQT_DASH_SHORTCUT"<<m_shortcut;
+    if (m_shortcut.isEmpty()) qWarning()<<"UNITYQT_DASH_SHORTCUT_UNAVAILABLE";
+    else qInfo()<<"UNITYQT_DASH_SHORTCUT"<<m_shortcut;
 #else
     qWarning()<<"UNITYQT_DASH_SHORTCUT_SDK_UNAVAILABLE";
 #endif
@@ -64,7 +84,10 @@ ShellActions::ShellActions(std::function<bool()> toggle,QObject *parent)
 ShellActions::~ShellActions()
 {
 #ifdef UNITYQT_HAVE_GLOBAL_ACCEL
-    if (m_action && !m_shortcut.isEmpty()) KGlobalAccel::self()->removeAllShortcuts(m_action);
+    // QAction destruction marks the existing launcher action inactive.
+    // removeAllShortcuts would erase the user's persistent Plasma binding.
+    delete m_action;
+    m_action=nullptr;
 #endif
     if (m_dbusRegistered) {
         auto bus=QDBusConnection::sessionBus();
