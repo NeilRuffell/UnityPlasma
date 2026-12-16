@@ -2,7 +2,7 @@
 
 ## Current standalone checkpoint — 15 December 2026
 
-**Candidate:** runtime fe76caf, branch development/panel-baseline. The selected same-account UnityQt Wayland session uses standalone Qt shell surfaces with KWin and native KDE services; no plasmashell process, Plasma widgets or panels. Guarded updates preserve KWin and ordinary windows. The full history below includes superseded legacy results and is not a current release matrix.
+**Main integration checkpoint:** last physically qualified runtime fe76caf; full development history integrated into main with development/panel-baseline retained. Documentation-only integration does not change installed runtime. The selected same-account UnityQt Wayland session uses standalone Qt shell surfaces with KWin and native KDE services; no plasmashell process, Plasma widgets or panels. Guarded updates preserve KWin and ordinary windows. The full history below includes superseded legacy results and is not a current release matrix. Clean registration of the latest revision is still manifest-pinned to an earlier historical stage and must be requalified before release.
 
 - Qualified on the physical laptop: launcher pin/drag/reorder, Trash, virtual desktop selector and touchpad switches; app/file Dash; native Super launcher action; active-window global menu; indicator menus; wallpaper selection, native launcher/Dash tint and persistence; native Alt HUD with operator-confirmed About action; Dash/HUD dismissal on desktop change.
 - Latest integrated smoke at e830b63 reported all checks working except overlay persistence; targeted physical verification at fe76caf resolves that specific defect. No claim that a new full integrated smoke was rerun after the fix.

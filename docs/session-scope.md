@@ -1,3 +1,17 @@
+# Agreed product scope — standalone UnityQt
+
+Separate selectable same-account Wayland session on the native KDE/KWin stack. Native Qt/KDE application styles, fonts, icons, wallpaper preferences, window decorations and display configuration remain user/distro selected. The implementation is a standalone Qt shell, not a Plasma containment, widget, compositor fork or distribution theme recreation.
+
+Native KDE services and APIs remain authoritative: KWin, display configuration, virtual desktop gestures, global shortcuts, tray/indicators and session actions. The shell owns its panel, launcher, Dash, HUD and wallpaper UI. Existing native Super launcher action is reused, Alt HUD uses native global shortcuts; no raw key listeners. Shell-only updates preserve app windows and the compositor.
+
+Current physical baseline and open acceptance gates are in [status](status.md) and [roadmap](roadmap.md). Legacy Plasma-hosted and separate-account instructions below are historical only.
+
+---
+
+## Historical record — superseded where inconsistent
+
+The material below is preserved as dated evidence. Do not execute old commands or interpret old pending/pass statements as current status. See [current status](status.md).
+
 # Agreed product scope and experimental session
 
 UnityPlasma is a modern native KDE implementation of the Unity 7 shell, using Ubuntu 16.04 Unity 7.4.5 as authoritative reference. It is not a recreation of Ubuntu's distro appearance or a KWin fork. Preserve the chosen Qt application style, color scheme, application icons, font preferences, wallpaper, cursor, decorations and native services. Ubuntu fonts can be initial defaults when installed, wallpaper optional. Unity-specific artwork, layout, menus, interactions and behavior remain fidelity targets.

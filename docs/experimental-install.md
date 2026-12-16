@@ -1,3 +1,17 @@
+# Experimental installation — current limits
+
+The dedicated-account and Plasma-hosted experimental instructions are retired. The currently tested same-account standalone entry is separate from stock Plasma; see [same-account session](same-account-session.md).
+
+Do not run the old installer for a fresh deployment. `tools/register-standalone.py` intentionally pins a particular historical revision and manifest SHA; it does not accept a generic fresh current-main stage. Fresh registration of the latest baseline requires a newly approved manifest/registration qualification before distribution. Existing installed UnityQt is updated via its guarded shell-only transaction on the active native session.
+
+Source integration into main is not a system installation, stable release, or permission to reboot/logout. Recovery/unregistration procedures require the shell to be inactive and the route to be owned; see the same-account document. The following is historical, not runnable current deployment guidance.
+
+---
+
+## Historical record — superseded where inconsistent
+
+The material below is preserved as dated evidence. Do not execute old commands or interpret old pending/pass statements as current status. See [current status](status.md).
+
 # Experimental installation — retired dedicated-account candidate
 
 **Historical record only. Do not run the installation instructions below.** Operator rejected a separate account; install registration is disabled pending the [same-account session](same-account-session.md). Legacy uninstall is retained.

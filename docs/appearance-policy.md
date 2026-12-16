@@ -1,3 +1,17 @@
+# Appearance ownership — current policy
+
+Keep native Qt system/application styles, icon themes, fonts, cursor, decoration and display settings. Standard menus, buttons, fields, scrollbars and tooltips use native application styling. Only UnityQt-specific layout and shell-specific original artwork/composition are custom. Do not force an icon theme, desktop wallpaper, font installation, or historic application style.
+
+The native wallpaper picker writes only UnityQt's own configuration; it permits clear/fallback and does not alter Plasma wallpaper settings. The launcher and Dash use a conservative wallpaper-derived tint, with no claim to reproduce a historical color algorithm or live blur. HUD uses the same overlay and native controls. Physical wallpaper, tint and persistence passed; missing-image fallback remains unverified physically.
+
+Visual refinement remains operator-directed; use matched geometry, typography, native style and output/DPR captures before comparing specific details. No unmeasured fidelity score or complete visual-match claim.
+
+---
+
+## Historical record — superseded where inconsistent
+
+The material below is preserved as dated evidence. Do not execute old commands or interpret old pending/pass statements as current status. See [current status](status.md).
+
 # Appearance ownership and font qualification
 
 Operator scope: application icon theme remains native user/distro choice; no historical icon-theme integration. Wallpaper may be an optional customizable initial default. Ubuntu fonts may be initial defaults if installed already; do not install or require them or override existing preferences. Cursor, application colors/styles, decoration selection, pinned/default apps and display settings remain native/user-configurable. Preserve original Unity shell artwork (including Dash emblem, launcher markers/backplates and controls), layout, hierarchy, interaction and visual composition. Production session initialization remains unimplemented.

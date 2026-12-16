@@ -1,3 +1,21 @@
+# Standalone architecture — current implementation
+
+The native session runs an independent Qt 6 Wayland shell with KWin and KDE services retained. `standalone/shell-probe.cpp` is shared between isolated probe and release runtime. The installed release has no test command interface or fake-input authorization. UnityQt owns its own service name `org.unityqt.Shell`, not plasmashell.
+
+- Layers: independent panel/launcher and desktop wallpaper views, Dash and HUD share the native overlay. Current-output selection uses active application geometry with fallback. Docks reserve native work areas; screen topology rebuild exists, physical multi-output testing pending.
+- Native data: direct KWin window protocol, application catalog and KIO launch jobs, D-BusMenu global menu, native tray/indicator data, KWin virtual desktops. Generic controls/menus use Qt application style.
+- Native shortcuts: registered through KGlobalAccel. Super reuses the configured Plasma launcher action in the selected alternate session; Alt HUD is an independent action, no keyboard listener. HUD guards target/path/label and dispatches through existing native menu event. Native virtual desktop change dismisses both overlays and releases pinned HUD target.
+- Wallpaper: user-selected local image, UnityQt-only config, safe solid fallback, conservative tint for launcher and Dash. Saved settings persisted in physical tests; missing-image fallback is not independently tested.
+- Lifecycle: exact session-scoped systemd route, separate registration, native KWin and app preservation check, guarded payload staging/swapping/rollback. The fixed helper allowlist does not authorize arbitrary child applications.
+
+Last qualified runtime `fe76caf55ff7c8eb5a2df3ccf79d1cb5e36f6d00`; see [status](status.md) for the evidence and remaining limits. Do not treat the old contained applet approach, old API assumptions, or old pending statements below as the current architecture.
+
+---
+
+## Historical record — superseded where inconsistent
+
+The material below is preserved as dated evidence. Do not execute old commands or interpret old pending/pass statements as current status. See [current status](status.md).
+
 # Current status — functional baseline / handoff
 
 Latest preview evidence: revision d1ef46534a8d0f22ce838fe0311be5bb3bda471d, archive unityplasma-preview-upMPO6ic.zip (54 entries, CRC clean, outer/native/capture/geometry exit 0). See [preview results](preview-results.md). Prior two-output qualification ba6511c0f2e6e0475a4a7965d7c369bac608aded remains scoped to that revision. Physical pointer acceptance remains unconfirmed.

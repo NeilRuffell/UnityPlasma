@@ -1,3 +1,21 @@
+# Same-account session — current standalone route
+
+The installed experimental display manager entry is `UnityQt (Wayland, Standalone Experimental)`. It uses the existing user's normal KDE service stack and a session-scoped runtime drop-in for the shell service. The shell process is `unityqt-shell`, not plasmashell; the legacy Plasma-hosted entry and stock session remain separate.
+
+Installed runtime root: `/usr/local/share/unityqt-standalone`. Runtime drop-in: `$XDG_RUNTIME_DIR/systemd/user/plasma-plasmashell.service.d/99-unityqt-session.conf`. No change to the user's existing AirClassic override. Current shell bus name: `org.unityqt.Shell`.
+
+During active UnityQt development, use `bash update-standalone.sh` in a clean pulled checkout. This stages the payload, verifies route and process ownership, checks existing ordinary window identities, restarts only the selected shell service, verifies release readiness and original KWin, and rolls back if qualification fails. It allows only exact root-owned, package-verified KIO helpers besides the shell itself. Close shell-owned file dialogs beforehand. No application-window, KWin, user-service or automatic logout changes.
+
+Read-only audit: `bash /usr/local/share/unityqt-standalone/session-check.sh`. Stale owned route recovery: `/usr/local/share/unityqt-standalone/start-session --recover-route`, as the normal user, only when UnityQt is inactive. Do not bypass its refusal or remove the drop-in manually. Owned registration removal is `sudo python3 tools/register-standalone.py remove` from a non-UnityQt session after explicit agreement. A return to normal Plasma and clean session lifecycle after this latest baseline still need physical verification.
+
+See [installation limits](experimental-install.md) and [current status](status.md).
+
+---
+
+## Historical record — superseded where inconsistent
+
+The material below is preserved as dated evidence. Do not execute old commands or interpret old pending/pass statements as current status. See [current status](status.md).
+
 # Same-account session and live development (operator requirement)
 
 Supersedes the dedicated-account experimental installer from fcbbf55. Do not create a new account or convert a running stock Plasma session. Installation must register an independently selectable UnityPlasma Wayland entry; login directly with the existing account. Native apps, user data, chosen application styles, display settings, gestures and KDE services remain available. Initial login requires a normal session transition. During development, update the shell package and restart only plasmashell; retain the compositor and open application processes/windows. No automatic KWin restart, logout, reboot, or session conversion. Only startup/compositor changes may need an explicitly announced login transition.

@@ -1,3 +1,76 @@
+# Evidence index — 15 December 2026
+
+[Current status and per-revision archive hashes](status.md) is authoritative. Historical records listed below retain their original scope, results, failures and provenance; no historical checkpoint was altered to imply newer results.
+
+## Current physical checkpoints
+
+| Area | Revision | Evidence status |
+|---|---|---|
+| Direct standalone login and guarded live updates | fb7cc6f onward | Physical shell-only updates, KWin and window identities preserved |
+| Controlled rollback | b97ea54 | Exact previous runtime restored; spontaneous failures still open |
+| Pin reordering / global menu / window spread / file search | 525d4b5, c231cf1, 906ebfb, 0978ae6 | Scoped physical passes |
+| Virtual desktops | 8888554 | Selector and touchpad switching |
+| Native indicator menus | b8b0ac2 | Menu opens, Wi-Fi strength and audio/mic operations; detailed limits in status |
+| Wallpaper and launcher tint | 4cefa07 / 165ff89 | Selection, tint and persistence visually confirmed |
+| Native Super | 725b39a | Existing launcher action, unchanged saved binding |
+| Shell resource baseline | 725b39a | Short samples; not stock or GPU comparison |
+| HUD | e830b63 | Alt and native menu dispatch, operator-confirmed actual dialog |
+| Overlay dismissal | fe76caf | Dash/HUD dismissed by touchpad virtual desktop changes; original desktop restored |
+
+## Historical documents
+
+- [controls-results](controls-results.md)
+- [dash-baseline](dash-baseline.md)
+- [dash-geometry-results](dash-geometry-results.md)
+- [dash-results](dash-results.md)
+- [global-menu-baseline](global-menu-baseline.md)
+- [global-menu-first-results](global-menu-first-results.md)
+- [group-quicklist](group-quicklist.md)
+- [group-results](group-results.md)
+- [indicator-baseline](indicator-baseline.md)
+- [indicator-results](indicator-results.md)
+- [launcher-art-baseline](launcher-art-baseline.md)
+- [launcher-art-results](launcher-art-results.md)
+- [launcher-baseline](launcher-baseline.md)
+- [live-launcher](live-launcher.md)
+- [live-task-results](live-task-results.md)
+- [login-shell-first-results](login-shell-first-results.md)
+- [menu-export-checkpoint](menu-export-checkpoint.md)
+- [menu-export-results](menu-export-results.md)
+- [native-panel-results](native-panel-results.md)
+- [output-baseline](output-baseline.md)
+- [output-first-results](output-first-results.md)
+- [output-results](output-results.md)
+- [panel-background-qualified](panel-background-qualified.md)
+- [panel-baseline-results](panel-baseline-results.md)
+- [panel-phase-results](panel-phase-results.md)
+- [panel-raster-results](panel-raster-results.md)
+- [panel-theme-results](panel-theme-results.md)
+- [panel-typography-results](panel-typography-results.md)
+- [physical-login-results](physical-login-results.md)
+- [pin-results](pin-results.md)
+- [pinned-launch](pinned-launch.md)
+- [preview-evidence](preview-evidence.md)
+- [preview-results](preview-results.md)
+- [session-controls](session-controls.md)
+- [session-import-results](session-import-results.md)
+- [session-results](session-results.md)
+- [typography-candidate](typography-candidate.md)
+- [window-backend](window-backend.md)
+- [window-controls](window-controls.md)
+- [xenial-inventory-first-results](xenial-inventory-first-results.md)
+- [xenial-inventory-results](xenial-inventory-results.md)
+- [xenial-inventory-second-results](xenial-inventory-second-results.md)
+- [xenial-wallpaper-results](xenial-wallpaper-results.md)
+
+Architecture and routing history: [standalone architecture](standalone-architecture.md), [same-account session](same-account-session.md), [retired installation](experimental-install.md). Older historical content below may contain outdated stage directions; do not run them.
+
+---
+
+## Historical record — superseded where inconsistent
+
+The material below is preserved as dated evidence. Do not execute old commands or interpret old pending/pass statements as current status. See [current status](status.md).
+
 // Read-only independent KWin evidence for actual standalone layer surfaces.
 (function () {
     function rect(r) { return {x:r.x,y:r.y,w:r.width,h:r.height}; }

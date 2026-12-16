@@ -1,3 +1,21 @@
+# Development workflow — current phase
+
+Read [AGENTS.md](../AGENTS.md), [status](status.md), [handoff](handoff.md), and [roadmap](roadmap.md). The standalone Qt single-monitor functional baseline is now in main; subsequent engineering should use coherent candidate branches and explicit approval to merge.
+
+1. Inspect current installed evidence and exact installed KDE API; use the existing working backend rather than duplicating it.
+2. Make bounded coherent commits; use expected previous branch SHA, verify committed files and current head.
+3. For a runtime change, issue one copy-paste command from the active UnityQt session: `cd ~/Projects/UnityPlasma/source && git pull --ff-only && bash update-standalone.sh` plus focused qualification if needed. Close shell file dialogs, keep existing app windows open. Never modify the live stock Plasma session or restart KWin. Do not bypass the service-group guard.
+4. Review ZIP CRC, revision, exit status, relevant output and PNGs. Differentiate dispatch from actual user-visible result, fixture from nested/host results, and one successful run from full release readiness.
+5. Keep the living status and evidence index updated. For docs-only commits, do not request a build. Record known limitations rather than re-running unrelated gates.
+
+Use native Qt styles, owner/user settings and original licensed inputs where appropriate; no fidelity percentage without matched reference evidence. Test external output only when available. Stock Plasma fallback requires explicit operator-controlled logout. HUD implemented; next work listed in roadmap.
+
+---
+
+## Historical record — superseded where inconsistent
+
+The material below is preserved as dated evidence. Do not execute old commands or interpret old pending/pass statements as current status. See [current status](status.md).
+
 # Development workflow and current phase
 
 Current source of truth: [status](status.md), [roadmap](roadmap.md), [handoff](handoff.md), and [evidence index](evidence-index.md). Read these with [AGENTS.md](../AGENTS.md). This checkpoint supersedes earlier phase-specific pending lists, while preserving the complete historical notes below.
