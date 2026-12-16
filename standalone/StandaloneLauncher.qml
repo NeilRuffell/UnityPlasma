@@ -38,6 +38,26 @@ LauncherSurface {
     }
     readonly property var pinnedIds: unityNativeActions && unityApplications ? unityApplications.pinIds : []
     customPinMode: unityNativeActions
+    windowSpreadEnabled: unityNativeActions
+    property int pendingSpread: 0
+    property string pendingSpreadIdentity: ""
+    onWindowSpreadRequested: (identity,keys) => {
+        if (pendingSpread) return
+        const request=unityWindowBackend.spread(keys)
+        if (!request) { openGroup(identity); return }
+        pendingSpread=request
+        pendingSpreadIdentity=identity
+    }
+    Connections {
+        target: unityWindowBackend
+        function onSpreadFinished(requestId,accepted) {
+            if (requestId!==surface.pendingSpread) return
+            const identity=surface.pendingSpreadIdentity
+            surface.pendingSpread=0
+            surface.pendingSpreadIdentity=""
+            if (!accepted) surface.openGroup(identity)
+        }
+    }
     customPinRows: {
         if (!customPinMode || !unityApplications) return []
         const rows=[]

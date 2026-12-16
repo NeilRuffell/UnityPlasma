@@ -14,13 +14,15 @@ class WindowBackend final : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantList entries READ entries NOTIFY entriesChanged)
 public:
-    explicit WindowBackend(QObject *parent=nullptr);
+    explicit WindowBackend(QObject *parent=nullptr,bool nativeActions=false);
     ~WindowBackend() override;
     bool start();
     QVariantList entries() const;
     Q_INVOKABLE bool request(int key,const QString &action);
+    Q_INVOKABLE int spread(const QVariantList &keys);
 signals:
     void entriesChanged();
+    void spreadFinished(int requestId,bool accepted);
     void connectionFailed();
 private:
     struct Row {
@@ -41,6 +43,8 @@ private:
     org_kde_plasma_window_management *manager=nullptr;
     uint32_t managerName=0;
     int nextKey=1;
+    int nextSpread=1;
+    bool m_nativeActions=false;
     bool failed=false;
     QSocketNotifier *reader=nullptr,*writer=nullptr;
     std::map<int,std::unique_ptr<Row>> rows;

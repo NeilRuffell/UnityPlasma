@@ -156,7 +156,7 @@ int main(int argc, char **argv)
 #endif
     std::unique_ptr<WindowBackend> backend;
     if (live) {
-        backend=std::make_unique<WindowBackend>();
+        backend=std::make_unique<WindowBackend>(nullptr,nativeSession);
         if (!backend->start()) return 11;
         QObject::connect(backend.get(),&WindowBackend::connectionFailed,&app,[&]{app.exit(11);});
     }

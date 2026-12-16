@@ -3,6 +3,11 @@
 #include <QDebug>
 #include <QVariantMap>
 #include <QTimer>
+#include <QUuid>
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusPendingCallWatcher>
+#include <QStringList>
 #include <cerrno>
 #include <cstring>
 
@@ -18,7 +23,7 @@ constexpr uint32_t maximizable=ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_MAXIMIZABL
 constexpr uint32_t skipTaskbar=ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_SKIPTASKBAR;
 }
 
-WindowBackend::WindowBackend(QObject *parent):QObject(parent) {}
+WindowBackend::WindowBackend(QObject *parent,bool nativeActions):QObject(parent),m_nativeActions(nativeActions) {}
 WindowBackend::~WindowBackend()
 {
     if (reader) reader->setEnabled(false);
@@ -188,4 +193,40 @@ bool WindowBackend::request(int key,const QString &action)
     } else return false;
     flush();
     return !failed;
+}
+
+int WindowBackend::spread(const QVariantList &keys)
+{
+    // Only explicit native launcher gestures can invoke a physical KWin effect.
+    if (!m_nativeActions || failed || keys.size()<2 || keys.size()>256) return 0;
+    QStringList ids;
+    for (const auto &key:keys) {
+        bool ok=false;
+        const int number=key.toInt(&ok);
+        const auto it=rows.find(number);
+        if (!ok || it==rows.end()) return 0;
+        const auto &r=*it->second;
+        if (!r.initial || r.unmapped || r.transient || (r.state&skipTaskbar)
+            || r.geometry.isEmpty() || QUuid(r.uuid).isNull() || ids.contains(r.uuid)) return 0;
+        ids.append(r.uuid);
+    }
+    // WindowView accepts exact KWin internal window UUIDs (D-Bus array of strings).
+    // Do not enable/load effects or change compositor configuration.
+    auto message=QDBusMessage::createMethodCall(
+        "org.kde.KWin.Effect.WindowView1","/org/kde/KWin/Effect/WindowView1",
+        "org.kde.KWin.Effect.WindowView1","activate");
+    message.setAutoStartService(false);
+    message<<ids;
+    const int requestId=nextSpread++;
+    qInfo()<<"UNITYQT_WINDOW_SPREAD_REQUEST"<<requestId<<ids.size();
+    auto *watcher=new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message,1500),this);
+    connect(watcher,&QDBusPendingCallWatcher::finished,this,[this,requestId](QDBusPendingCallWatcher *w){
+        const auto reply=w->reply();
+        w->deleteLater();
+        const bool accepted=reply.type()==QDBusMessage::ReplyMessage;
+        if (accepted) qInfo()<<"UNITYQT_WINDOW_SPREAD_ACCEPTED"<<requestId;
+        else qWarning()<<"UNITYQT_WINDOW_SPREAD_FAILED"<<requestId<<reply.errorMessage();
+        emit spreadFinished(requestId,accepted);
+    });
+    return requestId;
 }

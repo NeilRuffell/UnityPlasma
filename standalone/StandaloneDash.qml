@@ -31,6 +31,13 @@ Item {
         function onVisibilityChanged() { if (unityDashWindow.visible) openDash() }
     }
     Keys.onEscapePressed: close()
+    function selectFirstResult() {
+        if (grid.count>0) {
+            grid.currentIndex=0
+            grid.positionViewAtIndex(0,GridView.Contain)
+        }
+    }
+    onQueryChanged: Qt.callLater(dash.selectFirstResult)
     function filterCatalog(list, text) {
         var terms=text.trim().toLowerCase().split(/\s+/).filter(t=>t.length>0)
         return list.filter(e=>terms.every(t=>(e.name+" "+e.description).toLowerCase().indexOf(t)>=0))
@@ -67,6 +74,13 @@ Item {
                         id: search
                         Layout.fillWidth: true
                         placeholderText: "Search applications"
+                        Keys.onDownPressed: {
+                            if (grid.count>0) {
+                                dash.selectFirstResult()
+                                grid.forceActiveFocus()
+                            }
+                        }
+                        Keys.onEscapePressed: dash.close()
                         onAccepted: {
                             if (dash.results.length>0) {
                                 var index=Math.max(0,Math.min(grid.currentIndex,dash.results.length-1))
@@ -100,6 +114,18 @@ Item {
                     keyNavigationEnabled: true
                     Keys.onReturnPressed: if (currentIndex>=0 && currentIndex<dash.results.length)
                         dash.activate(dash.results[currentIndex].identity)
+                    Keys.onEnterPressed: if (currentIndex>=0 && currentIndex<dash.results.length)
+                        dash.activate(dash.results[currentIndex].identity)
+                    Keys.onBacktabPressed: search.forceActiveFocus()
+                    Keys.onEscapePressed: dash.close()
+                    Keys.onPressed: event => {
+                        if (event.text && event.text.charCodeAt(0)>=32 &&
+                            !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
+                            search.forceActiveFocus()
+                            search.insert(search.cursorPosition,event.text)
+                            event.accepted=true
+                        }
+                    }
                     Controls.ScrollBar.vertical: Controls.ScrollBar {}
                     delegate: Item {
                         id: tile

@@ -14,6 +14,8 @@ Item {
     property var entries: []
     property var availablePins: []
     property bool customPinMode: false
+    property bool windowSpreadEnabled: false
+    signal windowSpreadRequested(string identity,var keys)
     property var customPinRows: []
     property var pinIdentityForApp: function(id) { return "" }
     property bool trashEnabled: false
@@ -113,10 +115,19 @@ Item {
         quicklist.open()
     }
     function openGroup(identity) {
-        for (var i=0;i<liveRepeater.count;++i) {
-            var tile=liveRepeater.itemAt(i)
-            if (tile && tile.groupIdentity===identity) { openQuicklist(identity,tile);return }
+        for (const repeater of [customRepeater,liveRepeater]) {
+            for (let i=0;i<repeater.count;++i) {
+                const tile=repeater.itemAt(i)
+                if (tile && tile.groupIdentity===identity) { openQuicklist(identity,tile);return }
+            }
         }
+    }
+    function requestGroup(identity,anchor) {
+        const group=entriesFor(identity)
+        if (windowSpreadEnabled && group.length>1) {
+            quicklist.close()
+            windowSpreadRequested(identity,group.map(e=>e.key))
+        } else openQuicklist(identity,anchor)
     }
     function chooseWindow(key) {
         if (!menuWindows.some(e => e.key===key)) return
@@ -198,7 +209,7 @@ Item {
             return
         }
         if (list.length>1 && anchor) {
-            openQuicklist("pin:"+id,anchor)
+            requestGroup("pin:"+id,anchor)
             return
         }
         var selected = list.find(e => e.active) || list[0]
@@ -334,8 +345,10 @@ Item {
                     if (mouse.button===Qt.LeftButton) root.trashRequested()
                     return
                 }
-                if (mouse.button===Qt.RightButton || (tile.liveTask && tile.groupWindows.length>1)) {
+                if (mouse.button===Qt.RightButton) {
                     root.openQuicklist(tile.groupIdentity,tile)
+                } else if (tile.liveTask && tile.groupWindows.length>1) {
+                    root.requestGroup(tile.groupIdentity,tile)
                 } else if (tile.liveTask) root.requestTask(tile.groupWindows[0].key)
                 else root.requestPin(tile.pinKey,tile)
             }
