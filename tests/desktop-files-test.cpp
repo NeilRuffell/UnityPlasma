@@ -16,6 +16,7 @@
 #include <QQuickItem>
 #include <QQuickView>
 #include <QSignalSpy>
+#include <QStyleHints>
 #include <QTemporaryDir>
 #include <QTest>
 #include <KIO/Paste>
@@ -34,6 +35,20 @@ static QQuickItem *findLabel(QQuickItem *item,const QString &name) {
     if(item->objectName()=="desktopFilename" && item->property("text").toString()==name)return item;
     for(auto *child:item->childItems())if(auto *label=findLabel(child,name))return label;
     return nullptr;
+}
+static QQuickItem *visibleItem(QQuickItem *item,const QString &name) {
+    if(item->isVisible() && item->objectName()==name)return item;
+    for(auto *child:item->childItems())if(auto *match=visibleItem(child,name))return match;
+    return nullptr;
+}
+static void visibleBounds(QQuickItem *item,const QRectF &area,int &icons,int &labels,bool &ok) {
+    if(!item->isVisible())return;
+    if(item->objectName()=="desktopIconImage" || item->objectName()=="desktopFilename") {
+        const auto b=item->mapRectToScene(QRectF(0,0,item->width(),item->height()));
+        ok=ok && area.adjusted(-0.01,-0.01,0.01,0.01).contains(b);
+        if(item->objectName()=="desktopIconImage")++icons;else ++labels;
+    }
+    for(auto *child:item->childItems())visibleBounds(child,area,icons,labels,ok);
 }
 static int slot(DesktopFiles *files,const QString &path) {
     for(const auto &entry:files->entries()) {
@@ -72,6 +87,7 @@ int main(int argc,char **argv) {
         view.show();
         return files;
     };
+    int persistedSlot=-1;
     {
         QQuickView view;
         auto *files=setup(view);
@@ -86,6 +102,35 @@ int main(int argc,char **argv) {
         auto point=[&](int index){return QPoint(64+index%cols*cw+cw/2,24+index/cols*ch+ch/3);};
         QTest::mouseClick(&view,Qt::LeftButton,Qt::NoModifier,point(slot(files,a)));
         check(files->selection()==QStringList{a},"pointer selects file");
+        auto labelClick=[&](const QString &name) {
+            auto *label=findLabel(root,name);
+            if(label)QTest::mouseClick(&view,Qt::LeftButton,Qt::NoModifier,label->mapToScene(QPointF(label->width()/2,label->height()/2)).toPoint());
+        };
+        const int renameDelay=QGuiApplication::styleHints()->mouseDoubleClickInterval()+150;
+        QTest::qWait(renameDelay);
+        check(!visibleItem(root,"desktopRenameEditor"),"initial selection does not rename");
+        labelClick("alpha.txt");
+        check(!visibleItem(root,"desktopRenameEditor"),"rename is delayed");
+        check(waitFor([&]{return visibleItem(root,"desktopRenameEditor");}),"selected filename click enters inline rename");
+        QTest::keyClick(&view,Qt::Key_Escape);
+        check(!visibleItem(root,"desktopRenameEditor") && QFile::exists(a),"Escape cancels rename");
+        labelClick("alpha.txt");
+        files->select(b,0);
+        QTest::qWait(renameDelay);
+        check(!visibleItem(root,"desktopRenameEditor"),"selection change cancels delayed rename");
+        files->select(a,0);
+        labelClick("alpha.txt");
+        check(waitFor([&]{return visibleItem(root,"desktopRenameEditor");}),"inline editor can reopen");
+        QTest::keyClick(&view,Qt::Key_A,Qt::ControlModifier);
+        if(auto *editor=visibleItem(root,"desktopRenameEditor"))editor->setProperty("text","alpha-inline.txt");
+        QTest::keyClick(&view,Qt::Key_Return);
+        const auto inlinePath=dir+"/alpha-inline.txt";
+        check(waitFor([&]{return slot(files,inlinePath)>=0 && !QFile::exists(a);}),"inline rename commits through KIO");
+        files->select(inlinePath,0);
+        check(files->renameInline(inlinePath,"alpha.txt") &&
+            waitFor([&]{return slot(files,a)>=0 && !QFile::exists(inlinePath);}),"rename back through native job");
+        files->select(a,0);
+
         QTest::mouseClick(&view,Qt::LeftButton,Qt::ControlModifier,point(slot(files,b)));
         check(files->selection().size()==2,"control selects multiple");
         files->clearSelection();
@@ -154,8 +199,9 @@ int main(int argc,char **argv) {
             const auto image=view.grabWindow();
             if(!image.isNull()) image.save(capture);
         }
-        files->reposition({a},12);
-        check(slot(files,a)==12 && slot(files,b)!=12,"reposition without overlap");
+        const int target=cols*root->property("iconRows").toInt()-1;
+        files->reposition({a},target);
+        check(slot(files,a)==target && slot(files,b)!=target,"reposition without overlap");
         check(write(incoming) && waitFor([&]{return slot(files,incoming)>=0;}),"external creation reflected");
         check(QFile::rename(incoming,renamed) && waitFor([&]{return slot(files,renamed)>=0&&slot(files,incoming)<0;}),"external rename reflected");
         check(QFile::rename(renamed,external+"/moved.txt") && waitFor([&]{return slot(files,renamed)<0;}),"external move reflected");
@@ -164,21 +210,55 @@ int main(int argc,char **argv) {
         files->paste();
         check(waitFor([&]{return slot(files,dir+"/paste.txt")>=0;}) && QFile::exists(outside),"KIO clipboard paste copies");
         check(QFile::remove(dir+"/paste.txt") && waitFor([&]{return slot(files,dir+"/paste.txt")<0;}),"external removal reflected");
-        check(slot(files,a)==12,"position survives directory changes");
+        check(slot(files,a)==target,"position survives directory changes");
         check(view.rootObject()->property("iconColumns").toInt()==cols && cols*cw<=view.width()-64,"usable geometry excludes launcher");
         files->setIconSize(48);
         check(files->iconSize()==48 && view.rootObject()->property("desktopIconSize").toInt()==48,"icon size setting applied");
+        QTest::qWait(100);persistedSlot=slot(files,a);
     }
     {
         QQuickView view;
         auto *files=setup(view);
-        check(waitFor([&]{return slot(files,a)==12 && slot(files,b)>=0;}),"position persists across view recreation");
+        check(waitFor([&]{return slot(files,a)==persistedSlot && slot(files,b)>=0;}),"position persists across view recreation");
         check(files->iconSize()==48 && !files->showHidden(),"desktop appearance preference persists");
         const QString longName="2026-12-11_0123456789-long-video-name.mp4";
         check(write(dir+"/"+longName) && waitFor([&]{return findLabel(view.rootObject(),longName);}),"long filename delegate");
         auto *label=findLabel(view.rootObject(),longName);
         check(label && label->property("lineCount").toInt()==2,"long filename wraps to two lines");
+        const int before=files->entries().size();
+        for(int i=0;i<20;++i)write(dir+"/overflow-"+QString::number(i)+".txt");
+        check(waitFor([&]{return files->entries().size()==before+20;}),"overflow files all listed");
+        view.resize(350,270);
+        auto *root=view.rootObject();
+        auto capacity=[&]{return root->property("pageCapacity").toInt();};
+        auto pages=[&]{return root->property("pageCount").toInt();};
+        auto positionsFit=[&]{
+            QSet<int> occupied;
+            for(const auto &entry:files->entries()) {
+                const int s=entry.toMap().value("slot").toInt();
+                if(s<0 || s>=capacity()*pages() || occupied.contains(s))return false;
+                occupied.insert(s);
+            }
+            return true;
+        };
+        check(waitFor([&]{return pages()>1 && positionsFit();}),"resize reflows distinct positions to reachable pages");
+        QTest::qWait(100);
+        int total=0,totalLabels=0;bool bounded=true;
+        const QRectF usable(root->property("usableLeft").toInt(),root->property("usableTop").toInt(),
+            root->property("usableWidth").toInt(),root->property("usableHeight").toInt()-root->property("footerHeight").toInt());
+        for(int page=0;page<pages();++page) {
+            root->setProperty("currentPage",page);QTest::qWait(30);
+            visibleBounds(root,usable,total,totalLabels,bounded);
+        }
+        check(bounded && total==files->entries().size() && totalLabels==total,"all complete icon and filename bounds on every page");
+        const int old=slot(files,a);files->reposition({a},capacity()*pages());
+        check(slot(files,a)==old,"out-of-range reposition rejected");
+        view.resize(1600,1000);
+        check(waitFor([&]{return pages()==1 && positionsFit();}),"larger output compacts overflow without losing files");
+        root->setProperty("currentPage",0);
 
+
+        label=findLabel(view.rootObject(),longName);
         // Actual rendered captures on sharply different wallpapers.
         for(const auto &tone:{QString("dark"),QString("light")}) {
             QImage wall(32,32,QImage::Format_RGB32);

@@ -60,6 +60,8 @@ public:
     Q_INVOKABLE void cutOrCopy(bool cut);
     Q_INVOKABLE void paste();
     Q_INVOKABLE void rename();
+    Q_INVOKABLE bool renameInline(const QString &path,const QString &name);
+    Q_INVOKABLE void setGrid(int columns,int rows);
     Q_INVOKABLE void trash();
     Q_INVOKABLE void trashUrls(const QList<QUrl> &items);
     Q_INVOKABLE bool lightWallpaperRegion(const QUrl &source,const QRectF &normalized);
@@ -87,7 +89,8 @@ private:
     void pasteInto(const QUrl &dir);
     void duplicateInto(const QList<QUrl> &sources,const QUrl &dir);
     void trackTransfer(KJob *job);
-    int availableSlot(const QSet<int> &used,int fallback=0) const;
+    int availableSlot(const QSet<int> &used) const;
+    void normalizePositions(const QStringList &ordered);
     void configureJob(KJob *job);
     QString pathAtSlot(int slot) const;
     QQuickView *m_window;
@@ -107,6 +110,7 @@ private:
     QString m_anchor;
     QString m_current;
     QStringList m_bandBase;
+    int m_columns=0,m_rows=0,m_positionColumns=0;
     int m_iconSize=64;
     bool m_showHidden=false;
     bool m_showPreviews=true;

@@ -140,6 +140,7 @@ DesktopFiles::DesktopFiles(QQuickView *window,WallpaperController *wallpaper,con
     m_lister->setShowHiddenFiles(m_showHidden);
     connect(QApplication::clipboard(),&QClipboard::dataChanged,this,&DesktopFiles::clipboardChanged);
     if(settings.value("Directory").toString()==m_directory.toLocalFile()) {
+        m_positionColumns=qMax(0,settings.value("PositionColumns",0).toInt());
         const auto positions=settings.value("Positions").toMap();
         QSet<int> occupied;
         for(auto it=positions.begin();it!=positions.end();++it) {
@@ -208,10 +209,14 @@ void DesktopFiles::persist() {
     settings.setValue("ShowHidden",m_showHidden);
     settings.setValue("ShowPreviews",m_showPreviews);
     settings.setValue("Positions",positions);
+    settings.setValue("PositionColumns",m_positionColumns);
     settings.sync();
     if(settings.status()!=QSettings::NoError) qWarning("UNITYQT_DESKTOP_POSITION_SAVE_FAILED");
 }
 void DesktopFiles::refresh() {
+    // Wait for the actual output grid and complete listing before migrating
+    // saved positions; a partially listed directory must not compact slots.
+    if(!m_columns || !m_rows || !m_lister->isFinished())return;
     m_items.clear();
     for(const auto &item:m_lister->items()) {
         const auto path=item.url().toLocalFile();
@@ -232,12 +237,7 @@ void DesktopFiles::refresh() {
         QCollator collator;collator.setNumericMode(true);collator.setCaseSensitivity(Qt::CaseInsensitive);
         return collator.compare(displayName(m_items.value(a)),displayName(m_items.value(b)))<0;
     });
-    QSet<int> used;
-    for(int slot:m_positions) used.insert(slot);
-    for(const auto &path:keys) if(!m_positions.contains(path)) {
-        const int slot=availableSlot(used);
-        m_positions.insert(path,slot); used.insert(slot);
-    }
+    normalizePositions(keys);
     // KDE's asynchronous preview worker, respecting its plugin and size policy.
     KFileItemList previews;
     if(m_showPreviews && m_lister->isFinished() && !m_items.isEmpty()) {
@@ -456,6 +456,36 @@ void DesktopFiles::rename() {
     dialog->winId();dialog->windowHandle()->setTransientParent(m_window);
     dialog->show();
 }
+bool DesktopFiles::renameInline(const QString &path,const QString &name) {
+    if(m_selection!=QStringList{path} || !m_items.contains(path) ||
+       !KFileItemListProperties(selectedItems()).supportsMoving())return false;
+    if(name==QFileInfo(path).fileName())return true;
+    if(name.isEmpty() || name=="." || name==".." || name.contains('/') || name.contains(QChar(u'\0'))) {
+        QMessageBox::warning(nullptr,tr("Rename"),tr("Enter a valid filename."));
+        return false;
+    }
+    const auto source=m_items.value(path).url();
+    const auto target=QUrl::fromLocalFile(QFileInfo(path).absoluteDir().filePath(name));
+    if(QFileInfo::exists(target.toLocalFile()) || QFileInfo(target.toLocalFile()).isSymLink()) {
+        QMessageBox::warning(nullptr,tr("Rename"),tr("A file or folder with that name already exists."));
+        return false;
+    }
+    auto *job=KIO::moveAs(source,target,KIO::HideProgressInfo);
+    configureJob(job);
+    KIO::FileUndoManager::self()->recordJob(KIO::FileUndoManager::Rename,{source},target,job);
+    const int oldSlot=m_positions.value(path,-1);
+    connect(job,&KJob::result,this,[this,path,target,oldSlot](KJob *finished) {
+        if(finished->error() || oldSlot<0)return;
+        const auto next=target.toLocalFile();
+        // KDirLister may already have processed the rename notification.
+        const auto occupant=pathAtSlot(oldSlot);
+        if(occupant.isEmpty() || occupant==path || occupant==next) {
+            m_positions.remove(path);m_positions.insert(next,oldSlot);
+        }
+        QTimer::singleShot(0,this,&DesktopFiles::refresh);
+    });
+    return true;
+}
 void DesktopFiles::properties() {
     const auto items=selectedItems();
     if(!items.isEmpty()) KPropertiesDialog::showDialog(items,nullptr,false);
@@ -542,20 +572,46 @@ void DesktopFiles::arrange(int mode) {
         const int cmp=collator.compare(displayName(first),displayName(second));
         return cmp==0?a<b:cmp<0;
     });
+    if(!m_columns || !m_rows)return;
     m_positions.clear();
     QSet<int> occupied;
     for(const auto &key:keys) {const int slot=availableSlot(occupied);occupied.insert(slot);m_positions.insert(key,slot);}
     persist();rebuild();
 }
-int DesktopFiles::availableSlot(const QSet<int> &used,int fallback) const {
-    const auto *root=m_window->rootObject();
-    const int cols=root?qMax(1,root->property("iconColumns").toInt()):1;
-    const int rows=root?qMax(1,root->property("iconRows").toInt()):1;
-    // Desktop convention: fill down the left column, then the next column.
-    for(int col=0;col<cols;++col)
-        for(int row=0;row<rows;++row) if(!used.contains(row*cols+col))return row*cols+col;
-    while(used.contains(fallback))++fallback;
-    return fallback;
+void DesktopFiles::setGrid(int columns,int rows) {
+    if(columns<1 || rows<1 || (columns==m_columns && rows==m_rows))return;
+    m_columns=columns;m_rows=rows;
+    refresh();
+}
+int DesktopFiles::availableSlot(const QSet<int> &used) const {
+    const int capacity=m_columns*m_rows;
+    // Fill each page down the left column before advancing right or to
+    // another page. No arbitrary off-screen slot or sparse overflow.
+    for(int page=0;;++page)
+        for(int col=0;col<m_columns;++col)
+            for(int row=0;row<m_rows;++row) {
+                const int slot=page*capacity+row*m_columns+col;
+                if(!used.contains(slot))return slot;
+            }
+}
+void DesktopFiles::normalizePositions(const QStringList &ordered) {
+    const int capacity=m_columns*m_rows;
+    const int limit=((ordered.size()+capacity-1)/capacity)*capacity;
+    const int oldCols=m_positionColumns>0?m_positionColumns:m_columns;
+    QSet<int> used;
+    QStringList displaced;
+    for(const auto &path:ordered) {
+        const int old=m_positions.value(path,-1);
+        const int col=old<0?-1:old%oldCols;
+        const qint64 slot=old<0?-1:qint64(old/oldCols)*m_columns+col;
+        if(col>=0 && col<m_columns && slot>=0 && slot<limit && !used.contains(int(slot))) {
+            m_positions[path]=int(slot);used.insert(int(slot));
+        } else displaced.append(path);
+    }
+    for(const auto &path:displaced) {
+        const int slot=availableSlot(used);m_positions[path]=slot;used.insert(slot);
+    }
+    m_positionColumns=m_columns;
 }
 void DesktopFiles::setIconSize(int size) {
     if(size<32 || size>96 || m_iconSize==size)return;
@@ -596,9 +652,13 @@ void DesktopFiles::keyboardMenu() {
     const auto root=m_window->rootObject();if(!root)return;
     const int cols=qMax(1,root->property("iconColumns").toInt());
     const int slot=m_positions.value(m_current,0);
-    menu(64+slot%cols*root->property("cellWidth").toInt()+16,
-         24+slot/cols*root->property("cellHeight").toInt()-int(root->property("iconScroll").toReal())+16,
-         m_selection.contains(m_current)?m_current:QString());
+    const int x=root->property("usableLeft").toInt(),y=root->property("usableTop").toInt();
+    const int capacity=cols*qMax(1,root->property("iconRows").toInt());
+    if(!m_selection.contains(m_current) || slot/capacity!=root->property("currentPage").toInt()) {
+        menu(x+16,y+16,{});return;
+    }
+    menu(x+slot%cols*root->property("cellWidth").toInt()+16,
+         y+slot/cols*root->property("cellHeight").toInt()-int(root->property("iconScroll").toReal())+16,m_current);
 }
 void DesktopFiles::menu(int x,int y,const QString &path) {
     if(!path.isEmpty() && !m_selection.contains(path))select(path,0);
@@ -679,31 +739,43 @@ void DesktopFiles::menu(int x,int y,const QString &path) {
     if(menu->isVisible()) qInfo(path.isEmpty()?"UNITYQT_WALLPAPER_MENU":"UNITYQT_DESKTOP_ITEM_MENU");
 }
 void DesktopFiles::reposition(const QStringList &paths,int slot) {
-    if(paths.isEmpty() || slot<0 || slot>=100000)return;
+    if(paths.isEmpty() || !m_columns || !m_rows || slot<0)return;
+    const int capacity=m_columns*m_rows;
+    const int pages=qMax(1,(int(m_items.size())+capacity-1)/capacity);
+    if(slot>=pages*capacity)return;
+    const int page=slot/capacity, first=page*capacity, end=first+capacity;
+    QStringList moving;
     QSet<int> used;
-    for(auto it=m_positions.begin();it!=m_positions.end();++it) if(!paths.contains(it.key()))used.insert(it.value());
-    const auto root=m_window->rootObject();
-    const int cols=root?qMax(1,root->property("iconColumns").toInt()):1;
-    const int anchor=m_positions.value(paths.first(),slot);
+    for(const auto &path:paths) if(m_items.contains(path) && !moving.contains(path))moving.append(path);
+    if(moving.isEmpty())return;
+    for(auto it=m_items.begin();it!=m_items.end();++it)
+        if(!moving.contains(it.key()))used.insert(m_positions.value(it.key()));
+    const int anchor=m_positions.value(moving.first(),slot);
     QHash<QString,int> proposed;
     bool fits=true;
-    for(const auto &path:paths) if(m_items.contains(path)) {
+    for(const auto &path:moving) {
         const int original=m_positions.value(path);
-        const int x=slot%cols+original%cols-anchor%cols;
-        const int y=slot/cols+original/cols-anchor/cols;
-        const int dest=y*cols+x;
-        if(x<0 || x>=cols || y<0 || dest>=100000 || used.contains(dest)) {fits=false;break;}
+        const int x=slot%m_columns+original%m_columns-anchor%m_columns;
+        const int y=slot/m_columns+original/m_columns-anchor/m_columns;
+        const int dest=y*m_columns+x;
+        if(x<0 || x>=m_columns || dest<first || dest>=end || used.contains(dest)) {fits=false;break;}
         proposed.insert(path,dest);
     }
-    if(fits)for(auto it=proposed.begin();it!=proposed.end();++it)m_positions.insert(it.key(),it.value());
-    else {
-        // If the shape cannot fit, keep all items visible without displacing
-        // another icon; follow the requested target with adjacent free slots.
-        for(const auto &path:paths) if(m_items.contains(path)) {
-            while(used.contains(slot))++slot;
-            m_positions.insert(path,slot);used.insert(slot++);
+    if(!fits) {
+        proposed.clear();
+        // Keep the entire group on the target page. If it cannot fit, do
+        // not move any of it; in particular do not create a phantom page.
+        for(const auto &path:moving) {
+            int free=-1;
+            for(int offset=0;offset<capacity;++offset) {
+                const int candidate=first+(slot-first+offset)%capacity;
+                if(!used.contains(candidate)) {free=candidate;break;}
+            }
+            if(free<0)return;
+            proposed.insert(path,free);used.insert(free);
         }
     }
+    for(auto it=proposed.begin();it!=proposed.end();++it)m_positions.insert(it.key(),it.value());
     persist();rebuild();
 }
 void DesktopFiles::startDrag(const QString &path) {
@@ -728,12 +800,13 @@ bool DesktopFiles::eventFilter(QObject *object,QEvent *event) {
     if(!drop->mimeData()->hasUrls())return false;
     const auto root=m_window->rootObject();
     const auto pos=drop->position();
-    if(pos.x()<64 || pos.y()<24)return false;
-    const int columns=root->property("iconColumns").toInt();
-    if(columns<=0)return false;
-    const int column=qBound(0,int((pos.x()-64)/root->property("cellWidth").toInt()),columns-1);
-    const int row=int((pos.y()-24+root->property("iconScroll").toReal())/root->property("cellHeight").toInt());
-    const int slot=row*columns+column;
+    const qreal left=root->property("usableLeft").toReal(),top=root->property("usableTop").toReal();
+    const qreal w=root->property("usableWidth").toReal(),h=root->property("usableHeight").toReal();
+    if(pos.x()<left || pos.y()<top || pos.x()>=left+w || pos.y()>=top+h || !m_columns || !m_rows)return false;
+    const int column=qBound(0,int((pos.x()-left)/root->property("cellWidth").toReal()),m_columns-1);
+    const int page=root->property("currentPage").toInt();
+    const int row=qBound(0,int((pos.y()-top)/root->property("cellHeight").toReal()),m_rows-1);
+    const int slot=(page*m_rows+row)*m_columns+column;
     if(type!=QEvent::Drop) {drop->acceptProposedAction();return true;}
     const auto path=pathAtSlot(slot);
     const bool folder=m_items.contains(path) && m_items.value(path).isDir() && !m_dragPaths.contains(path);

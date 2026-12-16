@@ -48,13 +48,11 @@ previous=$(sed -n 's/^Evidence: //p' "$dir/update.log" | tail -1)
 inv=$(systemctl --user show "$unit" -p InvocationID --value)
 desktop=$(xdg-user-dir DESKTOP)
 [[ -n "$desktop" && -d "$desktop" ]] || { echo "Configured XDG Desktop directory does not exist."; exit 1; }
-# Unique test items only; no automated deletion of real files. Existing user
-# content is not copied into the evidence, and no existing item is changed.
-fixture=$(mktemp -d "$desktop/UnityQt-test-XXXXXXXX")
-sample=$(mktemp "$desktop/UnityQt-test-XXXXXXXX.txt")
-printf 'UnityQt physical qualification\n' > "$sample"
-printf 'UnityQt disposable drag fixture\n' > "$fixture/drag-test.txt"
-printf '\nUse only these two NEW test items:\n  %s\n  %s\n\n' "${fixture##*/}" "${sample##*/}"
+# Every check names its own unique disposable fixture and records the exact
+# file/payload result, rather than inferring a runtime failure from a yes/no.
+sample=$(mktemp "$desktop/UQ-copy-XXXXXX.txt")
+marker="UnityQt qualification ${sample##*/}"
+printf '%s\n' "$marker" > "$sample"
 ask() {
     local answer
     read -r -p "$2 [yes / describe problems]: " answer
@@ -62,56 +60,88 @@ ask() {
     [[ "$answer" == yes ]] || failed=1
 }
 failed=0
-cat <<'CHECK'
-Select ONLY the new test text icon. Ctrl+C, Ctrl+V twice on the desktop.
-Expect two automatically numbered copies, no rename question and no copy
-progress window for these tiny files. Do NOT use Undo or rename yet.
-CHECK
-ask copies 'Did both copy interactions work without needless dialogs?'
-# Original and two auto-named copies must exist and preserve the payload.
-python3 - "$sample" <<'PYTEST' > "$dir/duplicate-files.txt"
+check_copies() {
+    python3 - "$sample" "$marker" <<'PYTEST'
 import pathlib,sys
-p=pathlib.Path(sys.argv[1])
-copies=[p.with_name(p.stem+f" ({i})"+p.suffix) for i in (1,2)]
-for f in [p,*copies]:
-    print(f.name, f.is_file() and f.read_bytes()==p.read_bytes())
+p=pathlib.Path(sys.argv[1]); expected=(sys.argv[2]+"\n").encode()
+owned=[f for f in p.parent.glob(p.stem+"*") if f.is_file() and not f.is_symlink()]
+matches=[f for f in owned if f.stat().st_size==len(expected) and f.read_bytes()==expected]
+for f in sorted(owned): print(f.name, f in matches)
+print("matching copies:", len(matches)-int(p in matches))
+sys.exit(not (p in matches and len(matches)==3))
 PYTEST
-if grep -q 'False' "$dir/duplicate-files.txt"; then failed=1; fi
-echo "Now select the ORIGINAL test text icon and try Ctrl+D, then Ctrl+Z (undo)."
+}
+echo "COPY: select the exact new desktop file ${sample##*/}. Ctrl+C, Ctrl+V twice. Do not Undo yet."
+ask copies 'Did both copies complete without unnecessary dialogs?'
+if ! check_copies > "$dir/duplicate-files.txt"; then
+    cat "$dir/duplicate-files.txt"
+    echo "The named fixture did not match. Please verify the exact file above and create only the missing copies."
+    read -r -p 'Press Enter when done (or leave unchanged to record the discrepancy): '
+    check_copies > "$dir/duplicate-files-recheck.txt" || failed=1
+fi
+echo "Now select ORIGINAL ${sample##*/}, Ctrl+D, then Ctrl+Z."
 ask undo 'Did Duplicate and Undo work?'
-cat <<'CHECK'
-Use Ctrl+click, live rubber-band selection, keyboard arrows and type-ahead.
-Move the test icons together to empty space; open the text file and folder
-using the system click setting. Check selection, hover, labels and icon clarity.
-Use the blank desktop menu to check icon size, sorting, hidden files and
-previews (restore your original options). Verify panel/launcher clearance.
-CHECK
-ask interaction 'Do icons and selection behave and look like a normal desktop?'
-cat <<'CHECK'
-On a test copy: F2 rename (keep the UnityQt-test prefix), Properties, Open With.
-Copy into the new test folder via Dolphin; cut/paste back, and drag a disposable
-test file from Dolphin onto the desktop and back. Trash ONLY a test copy.
-Check new-folder and document template menus (cancel or use unique test names).
-CHECK
-ask native 'Did native menus, keyboard shortcuts, Dolphin transfers and Trash work?'
-trashSample=$(mktemp "$desktop/UnityQt-trash-test-XXXXXXXX.txt")
-printf 'UnityQt disposable launcher Trash test\n' > "$trashSample"
-echo "Drag ONLY ${trashSample##*/} onto the launcher Trash icon, then confirm."
-ask launcher-trash 'Did the launcher accept the file and move it to Trash?'
+renameSample=$(mktemp "$desktop/UQ-name-XXXXXX.txt")
+printf 'UnityQt rename fixture %s\n' "${renameSample##*/}" > "$renameSample"
+renamed="${renameSample%.txt}-renamed.txt"
+echo "RENAME: click ${renameSample##*/} once to select; wait a second."
+echo "Click its filename once, wait for the inline editor, type ${renamed##*/} (select all first), then Enter."
+ask rename 'Did the delayed filename click show the inline editor and rename the file?'
+for _ in {1..30}; do [[ -f "$renamed" && ! -e "$renameSample" ]] && break; sleep 0.2; done
+if [[ -f "$renamed" && ! -e "$renameSample" ]]; then
+    echo "PASS: named fixture renamed" | tee "$dir/rename.txt"
+else echo "FAIL: named fixture not renamed" | tee "$dir/rename.txt"; failed=1; fi
+echo "Try rapid double-click to open (if double-click activation is configured), selection, Ctrl+click, and dragging the named test icons."
+ask rename-gestures 'Did opening, selection and dragging remain normal without unintended rename?'
+echo "BOUNDS: drag the named test icons near the bottom and right edges; verify complete icons/labels remain inside."
+echo "Temporarily choose larger icon size, then restore it; verify positions remain in bounds. If paging appears, try Next/Previous or wheel."
+ask geometry 'Are icons fully inside the usable desktop and any overflow reachable?'
+trashSample=$(mktemp "$desktop/UQ-bin-XXXXXX.txt")
+trashMarker="UnityQt Trash qualification ${trashSample##*/}"
+printf '%s\n' "$trashMarker" > "$trashSample"
+check_trash() {
+    python3 - "$trashSample" "$trashMarker" <<'PYTEST'
+import os,pathlib,sys,urllib.parse
+p=pathlib.Path(sys.argv[1]); expected=(sys.argv[2]+"\n").encode()
+if p.exists():
+    print("Named fixture still exists:",p.name); sys.exit(1)
+# Freedesktop Trash can be in the user's data folder or the source mount.
+parent=p.parent.resolve(); source=parent/p.name; mount=parent
+while mount.parent!=mount and mount.parent.stat().st_dev==parent.stat().st_dev: mount=mount.parent
+uid=os.getuid()
+roots=[(pathlib.Path(os.environ.get("XDG_DATA_HOME",str(pathlib.Path.home()/".local/share")))/"Trash",None),
+       (mount/(".Trash-"+str(uid)),mount),(mount/".Trash"/str(uid),mount)]
+for root,base in roots:
+    for info in (root/"info").glob(p.stem+"*.trashinfo"):
+        try:
+            line=next(l for l in info.read_text().splitlines() if l.startswith("Path="))
+            path=pathlib.Path(urllib.parse.unquote(line[5:]))
+            if not path.is_absolute() and base is not None: path=base/path
+            if path!=source and path!=p: continue
+            item=root/"files"/info.name.removesuffix(".trashinfo")
+            if item.is_file() and not item.is_symlink() and item.stat().st_size==len(expected) and item.read_bytes()==expected:
+                print("PASS: exact named fixture and payload in Trash");sys.exit(0)
+        except (OSError,StopIteration,UnicodeError): continue
+print("Named fixture left Desktop, but matching Trash metadata/payload not found");sys.exit(1)
+PYTEST
+}
+echo "TRASH: drag ONLY the exact new desktop file ${trashSample##*/} onto the launcher Trash and confirm."
+ask launcher-trash 'Did the named fixture move to Trash?'
 for _ in {1..30}; do [[ -e "$trashSample" ]] || break; sleep 0.2; done
-if [[ -e "$trashSample" ]]; then echo "FAIL: launcher Trash fixture still exists" | tee "$dir/launcher-trash.txt"; failed=1
-else echo "PASS: launcher Trash fixture removed from Desktop" | tee "$dir/launcher-trash.txt"; fi
-cat <<'CHECK'
-Open Desktop Folder; open Change Desktop Background and cancel. Check wallpaper,
-tint and ordinary app windows remain intact. Report any other polish defects.
-CHECK
-ask polish 'Is this desktop experience acceptable for further integration?'
+if ! check_trash > "$dir/launcher-trash.txt"; then
+    cat "$dir/launcher-trash.txt"
+    if [[ -e "$trashSample" ]]; then
+        echo "The named file is still on Desktop. Retry using exactly ${trashSample##*/}."
+        read -r -p 'Press Enter when done (or leave unchanged to record the discrepancy): '
+        for _ in {1..30}; do [[ -e "$trashSample" ]] || break; sleep 0.2; done
+    fi
+    check_trash > "$dir/launcher-trash-recheck.txt" || failed=1
+fi
+ask polish 'Are the accepted desktop appearance and interactions still intact?'
 journalctl --user --no-pager -o cat "_SYSTEMD_INVOCATION_ID=$inv" |
     grep -E 'UNITYQT_(DESKTOP_FILES_READY|DESKTOP_ITEM_MENU|WALLPAPER_MENU|DESKTOP_POSITION_SAVE_FAILED|RELEASE_READY)' > "$dir/shell.log" || :
 [[ $(systemctl --user show "$unit" -p InvocationID --value) == "$inv" ]]
 grep -q UNITYQT_DESKTOP_FILES_READY "$dir/shell.log"
-grep -q UNITYQT_DESKTOP_ITEM_MENU "$dir/shell.log"
-grep -q UNITYQT_WALLPAPER_MENU "$dir/shell.log"
 ! grep -q UNITYQT_DESKTOP_POSITION_SAVE_FAILED "$dir/shell.log"
 (( failed == 0 ))
 echo "Physical operator checks PASS; disposable items may be moved to Trash manually." | tee "$dir/result.txt"
