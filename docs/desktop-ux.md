@@ -2,7 +2,8 @@
 
 - Candidate branch: `codex/desktop-ux`
 - First UX runtime: `3f3abf6db88d7ddd61da52ccae77af108d9900e1`
-- Current refinement runtime: `a9edd20fd117160d5fb9673c2e70636d2df0eb29`
+- Adaptive-label/Trash refinement runtime: `a9edd20fd117160d5fb9673c2e70636d2df0eb29`
+- Current inline rename/bounds runtime: `08ceb310341fda5dd541a53644db6f448869e8f8`
 - Parent: `641a88a1c5268cabb67b7751575d5ea097730d8e` (functional desktop candidate); main remains `b93e5aae1055ba6564089366c2be7e1c86c5c4e5`.
 - The earlier functional desktop passed its scoped operator gate but was subsequently rejected for interaction quality, including unnecessary naming and transfer prompts. It is superseded, not merged. Prior evidence remains valid for the older revision only.
 
@@ -64,3 +65,71 @@ cd ~/Projects/UnityPlasma/source && git fetch origin codex/desktop-ux && git swi
 ```
 
 Expected one `~/unityplasma-standalone-desktop-ux-XXXXXXXX.zip`. Main remains unchanged; no merge without operator acceptance and explicit authorization.
+
+
+## Physical review of adaptive-label/Trash runtime
+
+Archive `unityplasma-standalone-desktop-ux-QJqqTwlX(1).zip` (SHA-256
+`35ad816f7e096628b60b4b22b64fa466195436c14453581eac9824b8395a2abc`):
+CRC clean for outer and guarded-update ZIP, runtime `a9edd20fd117160d5fb9673c2e70636d2df0eb29`.
+Host fixture 215/215; guarded update exit 0, unchanged KWin and window identities.
+Reviewed all 15 fixture PNGs. Operator confirmed native interactions and polish,
+and subsequently explicitly confirmed launcher Trash for single and multiple
+files/folders. The outer check was nonetheless exit 1: neither exact numbered
+copy of `UnityQt-test-nnrnBN1d.txt` existed at its checkpoint although operator
+answered yes; specifically named launcher Trash fixture still existed although
+operator answered yes; no item-menu log was collected. Those data establish a
+mismatch between the named checks and observations, not the cause (wrong
+fixture, operation on another file, or runtime failure cannot be distinguished).
+Do not modify the working Trash path on this basis. The revised qualifier uses
+short distinct names and unique payloads, checks copies before Undo, permits
+one explicit named-fixture recheck if discrepant, and verifies the matching
+Freedesktop Trash metadata and payload in the user's data or source-mount
+Trash. Removed the irrelevant item/wallpaper-menu telemetry gate from the
+focused test; guarded-update and exact runtime checks remain.
+
+## Inline rename and bounded desktop grid
+
+Runtime `08ceb310341fda5dd541a53644db6f448869e8f8`:
+- Delayed unmodified click on an *already singly selected filename* shows a
+  native Qt Quick TextField, selects basename (folder whole name), commits
+  with Enter, cancels with Escape or loss of editor focus. First selection,
+  icon body, modifiers, a second rapid click, drag, selection/page change
+  and keyboard operations do not initiate rename. Explicit Return handling
+  prevents a rename commit from subsequently opening the file. F2 and
+  multi-item rename retain native KDE dialog. Validate names and existing
+  targets, use KIO moveAs and native Rename undo/error handling; no silent overwrite.
+- Grid uses actual logical output view geometry minus the same 64px launcher
+  and 24px panel reservations. Full icon plus two-line label cells only;
+  compact reachable pages when overflowing, with native Previous/Next
+  controls, wheel and PageUp/PageDown. Page count derives from visible entry
+  count, not arbitrary coordinates. The backend uses current capacity,
+  remaps saved column/row positions when geometry changes, repairs duplicates
+  and out-of-range positions, never creates a new page via dragging into
+  an occupied edge, and refuses a group move if the whole group cannot fit.
+  Smaller outputs may rearrange positions; the saved column count permits
+  deterministic migration at restart. Files remain available via pages and
+  the native Desktop folder. Extremely small output geometries below one
+  complete filename/control row are not qualified; physical multi-output
+  remains deferred.
+- Cloud: 56/56 desktop fixture assertions at DPR 1, 1.25, 1.5, 1.75, 2 =
+  280/280. Includes delayed rename, Escape/cancellation, native commit and
+  rename back, previous selection/copy/cut/filesystem/persistence tests,
+  full icon and filename bounds across every page at 350x270 with 20 extra
+  disposable entries, 1600x1000 expansion, out-of-range drop rejection,
+  and adaptive light/dark wallpaper. Captures inspected. Initial test found
+  an Enter propagation defect; corrected and reran all five scales. Release and probe
+  linked against recovered Kubuntu 26.10 Qt 6.11.2 / KIO 6.29.0 sysroot; no
+  Plasma runtime dependency found. Nested private bus/KWin unavailable;
+  rapid double-click opening and actual drag remain physical checks.
+  Launcher code and native Trash are untouched; previous launcher regression
+  evidence remains scoped to its exact earlier revision (not rerun here).
+
+Run from active UnityQt:
+
+```bash
+cd ~/Projects/UnityPlasma/source && git fetch origin codex/desktop-ux && git switch --detach 08ceb310341fda5dd541a53644db6f448869e8f8 && bash qualify-standalone-desktop-ux.sh
+```
+
+Expected `~/unityplasma-standalone-desktop-ux-XXXXXXXX.zip`. New physical
+qualification pending; main untouched, no merge authorization.

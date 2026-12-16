@@ -6,7 +6,8 @@
 
 | Area | Branch | Evidence status |
 |---|---|---|
-| Desktop UX refinement | codex/desktop-ux | Runtime `a9edd20fd117160d5fb9673c2e70636d2df0eb29`; desktop 215/215; launcher 100/100; linked runtime/probe; new physical and nested pending. [Details](desktop-ux.md) |
+| Desktop UX rename/bounds refinement | codex/desktop-ux | Runtime `08ceb310341fda5dd541a53644db6f448869e8f8`; desktop 280/280; physical and nested pending. [Details](desktop-ux.md) |
+| Adaptive-label/Trash runtime | codex/desktop-ux | `a9edd20fd117160d5fb9673c2e70636d2df0eb29`; desktop cloud/host 215/215 and guarded update PASS; operator confirmed single/multi Trash; outer gate FAIL due named fixture mismatch. `unityplasma-standalone-desktop-ux-QJqqTwlX(1).zip`. |
 | First UX runtime (superseded) | codex/desktop-ux | `3f3abf6db88d7ddd61da52ccae77af108d9900e1`; host fixtures 195/195 and guarded update PASS, outer gate FAIL: label/Trash-drop defects and second copy absent at ambiguous post-Undo checkpoint. `unityplasma-standalone-desktop-ux-mIOHq7C0.zip`. |
 | Superseded functional desktop icons/file management | codex/functional-desktop | Runtime `7fb823d5fa7e5ce926350ee72815915f07fcf02e`; cloud/host fixtures 100/100 each; physical operator gate PASS, guarded update PASS; `unityplasma-standalone-functional-desktop-E3C8TTII.zip`. Nested Wayland and multi-output pending; superseded following operator UX feedback. [Details](functional-desktop.md) |
 
