@@ -27,13 +27,12 @@ Item {
     // Standalone historical fixture retains its pinned font trial.
     // Native shell text follows the current application font.
     property bool useSystemFonts: false
-    readonly property font nativeTitleFont: {
-        const base = Application.font
-        const options = {family: base.family, bold: true, italic: base.italic}
-        if (base.pointSize > 0) options.pointSize = base.pointSize
-        else options.pixelSize = Math.max(1, base.pixelSize)
-        return Qt.font(options)
-    }
+    // Unity 7.4.5 title: decoration title_font, Xenial titlebar-font
+    // 'Ubuntu Bold 11' (ubuntu-settings 15.10.8). Native family retained;
+    // size and weight are Unity's. See docs/clock-typography.md.
+    readonly property real titlePointSize: 11
+    readonly property font nativeTitleFont: Qt.font({family: Application.font.family,
+        pointSize: titlePointSize, weight: Font.Bold, italic: false})
     // Unity 7.4.5 clock: Xenial "Ubuntu 11" regular (ubuntu-settings
     // 15.10.8 font-name); native family preference retained.
     readonly property real clockPointSize: 11

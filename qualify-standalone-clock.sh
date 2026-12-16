@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Physical check of the panel clock typography (Unity 7.4.5 indicator label:
+# Physical check of the panel clock and title typography (title: native
+# family at Unity's Ubuntu Bold 11 size and weight) (Unity 7.4.5 indicator label:
 # native family at Unity's 11 pt regular, floor-centred, 1 px #333 outline; see
 # docs/clock-typography.md). Shares the panel fixture with the icon size
 # check, which must keep passing. Run inside a UnityQt
@@ -60,9 +61,10 @@ grep -h '^RESULT' "$dir"/fixture-*.log | tee "$dir/fixture-summary.txt"
 rm -rf "$fixture"
 (( fixture_rc == 0 )) || { echo "Offscreen fixture failed; see fixture-*.log" | tee "$dir/result.txt"; exit 1; }
 cat <<'EOF'
-Look at the clock on the right of the top panel. It should use your system
-font family at Unity's size and weight (11 pt regular, slightly larger than
-before), with a thin dark outline like the window title, vertically centred.
+Look at the clock on the right of the top panel and the window title on the
+left. Both use your system font family at Unity's sizes: clock 11 pt regular,
+title 11 pt bold (slightly larger than before). Both have a thin dark outline
+and sit vertically centred.
 EOF
 read -r -p 'Press Enter to capture the screen (Spectacle, no window changes): ' _
 if command -v spectacle >/dev/null; then
@@ -75,8 +77,9 @@ outline=$(ask 'Does the clock text have the same thin dark outline as the title,
 font=$(ask 'Does the clock size and regular weight now match Unity, in your system font family?')
 centre=$(ask 'Is it vertically centred, with icons and spacing unchanged?')
 controls=$(ask 'Does clicking the clock still open its calendar menu?')
-python3 - "$dir/operator.json" "$outline" "$font" "$centre" "$controls" <<'PY'
+title=$(ask 'Does the window title now match Unity (11 pt bold, your font family), not clipped?')
+python3 - "$dir/operator.json" "$outline" "$font" "$centre" "$controls" "$title" <<'PY'
 import json,sys
-json.dump(dict(zip(("outline","font","vertical-centre","controls"),sys.argv[2:])),open(sys.argv[1],"w"),indent=2)
+json.dump(dict(zip(("outline","font","vertical-centre","controls","title"),sys.argv[2:])),open(sys.argv[1],"w"),indent=2)
 PY
 echo "PASS fixture; operator answers recorded" | tee "$dir/result.txt"

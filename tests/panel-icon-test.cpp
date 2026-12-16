@@ -198,6 +198,17 @@ int main(int argc,char **argv)
         check(light>0 && dark>0,"clock-rendered-with-outline",QStringLiteral("light=%1 dark=%2").arg(light).arg(dark));
     }
 
+    // Title (Unity 7.4.5 titlebar-font 'Ubuntu Bold 11'): native family, 11 pt bold.
+    QQuickItem *title=nullptr;
+    { QList<QQuickItem*> todo{root}; while (!todo.isEmpty()) { auto *i=todo.takeFirst();
+        if (i->objectName()=="titleLabel") title=i; todo.append(i->childItems()); } }
+    check(title,"title-present");
+    if (title) {
+        const QFont f=title->property("font").value<QFont>(), app=QGuiApplication::font();
+        check(f.family()==app.family() && f.pointSizeF()==11 && f.weight()==QFont::Bold && !f.italic(),
+              "title-native-family-unity-11pt-bold",QStringLiteral("%1 %2pt w%3").arg(f.family()).arg(f.pointSizeF()).arg(f.weight()));
+    }
+
     // Changing the single property resizes every icon and nothing else.
     const QStringList before=layout();
     for (int size : {16,24,22}) {

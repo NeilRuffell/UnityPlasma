@@ -1,6 +1,6 @@
-# Panel clock typography
+# Panel clock and title typography
 
-Status: candidate on `claude/clock-typography`. Cloud offscreen fixture passes. Physical appearance is not yet accepted; do not merge before it is.
+Status: candidate on `claude/clock-typography`. The operator accepted the clock (11 pt regular, second candidate `d548893`) in a physical run on 16 December 2026. That acceptance is the operator's report; the archive was not uploaded. The title now follows the same rule and still needs physical acceptance. Do not merge before it has it.
 
 ## Historical source evidence
 
@@ -25,7 +25,7 @@ Result: the Unity 7 clock was the general UI font at its own size, regular weigh
 | Outline | 1 px `#333`, four sides | none | added, matching the title's existing outline |
 | Vertical | `floor((24 - h) / 2)` | anchor centre, which Qt already rounded to the same value in the fixture (y = 4 for h = 15) | explicit Unity formula, independent of Qt's anchor rounding |
 
-The first candidate (`cd0c08d`) only added the outline and kept the native size, reading Unity's rule as "use the system font". The operator directed that size and weight match Unity, and only the family stay native. The second candidate sets the clock to 11 pt regular in the native family. The fixture-only historical glyph path (`useSystemFonts: false`, Ubuntu 13 px) is unchanged. The panel title (native size, bold) is not part of this change.
+The first candidate (`cd0c08d`) only added the outline and kept the native size, reading Unity's rule as "use the system font". The operator directed that size and weight match Unity, and only the family stay native. The second candidate sets the clock to 11 pt regular in the native family. The fixture-only historical glyph path (`useSystemFonts: false`, Ubuntu 13 px) is unchanged. The operator then asked for the title to match as well; see the title section below.
 
 Not changed: icon size, spacing, slot widths, clock position in the row, the menu MouseArea and panel height. The outline copies are children drawn below the label (`z: -1`) and don't change its size.
 
@@ -51,4 +51,13 @@ Mutations: main's `PanelSurface.qml` fails the outline and rendered-outline chec
 
 Limits: fixture only. The fixture has no staged panel background, so the outline was checked against a blank background, and the fixture logs warn that `generated/panel-*.png` is missing. Physical check: `bash update-standalone.sh`, then `bash qualify-standalone-clock.sh`. That gives `~/unityplasma-standalone-clock-*.zip`.
 
-Follow-up, not in scope: Unity drew global-menu labels with the same `.unity-panel` outline and the 11 pt regular font, and drew the title in Ubuntu Bold 11. Here they still use the native size and have no outline.
+## Title
+
+- Unity 7.4.5 `panel/PanelMenuView.cpp` draws the title with `GetFontDescription(TITLE)`, which is `decoration::Style::title_font()`.
+- Xenial's `ubuntu-settings` 15.10.8 sets `titlebar-font='Ubuntu Bold 11'` and `titlebar-uses-system-font=false`.
+- The title is centred with `(height - text height) / 2`. The existing floor-centred `titleGroup` placement and its four-sided `#333` outline stay unchanged.
+- Before: `Application.font` family and size, bold (about 10 pt Ubuntu Bold on the host by capture measurement). After: native family, 11 pt, bold, not italic (`titlePointSize`).
+- `qualify-native.sh`, the historical containment hook, now checks native family plus Unity sizes instead of equality with the application font size.
+- Fixture: 24/24 PASS at DPR 1, 1.25, 1.5, 1.75 and 2, including `title-native-family-unity-11pt-bold`. The clock-only candidate `d548893` fails that check. `panel-drag-test` PASS at DPR 1 and 2.
+
+Follow-up, not in scope: Unity drew global-menu labels with the same `.unity-panel` outline and the 11 pt regular font. Here they still use the native size and have no outline.
