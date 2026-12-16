@@ -18,19 +18,46 @@ dir=$(mktemp -d "$PWD/evidence/standalone-live-update-XXXXXXXX")
 archive="$HOME/unityplasma-${dir##*/}.zip"
 prepared=0
 stopped=0
+# KIO workers are shell-owned helper processes, not independently launched apps.
+# Match the canonical system executable and ownership, never a process name alone.
+is_kio_worker() {
+    local child=$1 exe owner
+    exe=$(readlink -f "/proc/$child/exe") || return 1
+    [[ "$exe" =~ ^/usr/lib/[^/]+/libexec/kf6/kioworker$ || "$exe" == /usr/libexec/kf6/kioworker ]] || return 1
+    [[ -f "$exe" && ! -w "$exe" ]] || return 1
+    owner=$(stat -Lc '%u' "$exe") || return 1
+    [[ "$owner" == 0 && $(stat -Lc '%u' "/proc/$child") == "$(id -u)" ]] || return 1
+    dpkg-query -S "$exe" >/dev/null 2>&1
+}
 safe_stop() {
-    local pid cg pids
+    local pid cg pids child i
+    local -a unknown helpers
     pid=$(systemctl --user show "$unit" -p MainPID --value)
     cg=$(systemctl --user show "$unit" -p ControlGroup --value)
     if [[ "$pid" == 0 ]]; then
         [[ -z "$cg" || ! -d "/sys/fs/cgroup$cg" ]] && return 0
     fi
     [[ "$cg" == /user.slice/* && -d "/sys/fs/cgroup$cg" ]] || return 1
-    # Allow bounded native queries to finish; never stop with app children present.
-    for ((i=0;i<8;i++)); do
-        pids=$(find "/sys/fs/cgroup$cg" -name cgroup.procs -exec cat {} + | sort -nu)
-        [[ "$pids" == "$pid" || ( "$pid" == 0 && -z "$pids" ) ]] && return 0
+    # Permit only the exact shell PID and verified KDE KIO workers in this unit.
+    # Ordinary application or unrecognized processes still block the update.
+    for ((i=0;i<24;i++)); do
+        unknown=()
+        helpers=()
+        pids=$(find "/sys/fs/cgroup$cg" -name cgroup.procs -exec cat {} + | sort -nu) || return 1
+        while IFS= read -r child; do
+            [[ -z "$child" || "$child" == "$pid" ]] && continue
+            if is_kio_worker "$child"; then helpers+=("$child")
+            else unknown+=("$child"); fi
+        done <<< "$pids"
+        if (( ${#unknown[@]} == 0 )) && { [[ "$pid" == 0 ]] || grep -Fxq "$pid" <<< "$pids"; }; then
+            printf 'Shell PID %s; verified KIO worker PIDs: %s\n' "$pid" "${helpers[*]:-none}" | tee -a "$dir/cgroup-guard.log"
+            return 0
+        fi
         sleep .25
+    done
+    printf 'Blocked by unrecognized service-group PIDs: %s\n' "${unknown[*]:-none}" | tee -a "$dir/cgroup-guard.log" >&2
+    for child in "${unknown[@]}"; do
+        ps -p "$child" -o pid=,ppid=,comm= >> "$dir/cgroup-guard.log" 2>/dev/null || :
     done
     return 1
 }
