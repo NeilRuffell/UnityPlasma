@@ -1,5 +1,10 @@
 #include "window-backend.h"
 #include <QSocketNotifier>
+#include <QIcon>
+#include <QDataStream>
+#include <QByteArray>
+#include <unistd.h>
+#include <fcntl.h>
 #include <QDebug>
 #include <QVariantMap>
 #include <QTimer>
@@ -248,7 +253,7 @@ void WindowBackend::addWindow(const char *uuid)
         l.app_id_changed=[](void *p,W*,const char *v){auto *r=static_cast<Row*>(p);r->appId=QString::fromUtf8(v);r->owner->changed();};
         l.state_changed=[](void *p,W*,uint32_t v){auto *r=static_cast<Row*>(p);r->state=v;r->owner->changed();};
         l.virtual_desktop_changed=[](void*,W*,int32_t){}; // deprecated numeric form
-        l.themed_icon_name_changed=[](void *p,W*,const char *v){auto *r=static_cast<Row*>(p);r->icon=QString::fromUtf8(v);r->owner->changed();};
+        l.themed_icon_name_changed=[](void *p,W*,const char *v){auto *r=static_cast<Row*>(p);r->icon=QString::fromUtf8(v);++r->iconGeneration;r->windowIcon=QIcon();r->owner->changed();};
         l.unmapped=[](void *p,W*){
             auto *r=static_cast<Row*>(p);
             r->unmapped=true;
@@ -269,7 +274,58 @@ void WindowBackend::addWindow(const char *uuid)
         l.geometry=[](void *p,W*,int32_t x,int32_t y,uint32_t w,uint32_t h){
             auto *r=static_cast<Row*>(p);r->geometry=QRect(x,y,int(w),int(h));r->owner->changed();
         };
-        l.icon_changed=[](void*,W*){};
+        l.icon_changed=[](void *p,W *window){
+            auto *r=static_cast<Row*>(p);
+            auto *self=r->owner;
+            const int key=r->key;
+            const auto generation=++r->iconGeneration;
+            r->icon.clear();
+            r->windowIcon=QIcon();
+            self->changed();
+            int fds[2];
+            if (pipe2(fds,O_CLOEXEC|O_NONBLOCK)!=0) return;
+            // KWin writes a QDataStream QIcon. Keep its writer blocking, and
+            // drain our reader asynchronously without blocking Wayland dispatch.
+            if (fcntl(fds[1],F_SETFL,0)<0) {close(fds[0]);close(fds[1]);return;}
+            auto *job=new QObject(self);
+            const int fd=fds[0];
+            QObject::connect(job,&QObject::destroyed,[fd]{close(fd);});
+            auto *notifier=new QSocketNotifier(fd,QSocketNotifier::Read,job);
+            auto bytes=std::make_shared<QByteArray>();
+            QObject::connect(notifier,&QSocketNotifier::activated,job,[self,job,notifier,bytes,fd,key,generation]{
+                char buffer[16384];
+                for (;;) {
+                    const auto n=read(fd,buffer,sizeof(buffer));
+                    if (n>0) {
+                        bytes->append(buffer,n);
+                        if (bytes->size()>8*1024*1024) break;
+                        continue;
+                    }
+                    if (n<0 && errno==EINTR) continue;
+                    if (n<0 && (errno==EAGAIN || errno==EWOULDBLOCK)) return;
+                    if (n==0) {
+                        QDataStream stream(*bytes);
+                        QIcon icon;
+                        stream>>icon;
+                        const auto it=self->rows.find(key);
+                        if (stream.status()==QDataStream::Ok && !icon.isNull() &&
+                            it!=self->rows.end() && !it->second->unmapped &&
+                            it->second->iconGeneration==generation) {
+                            it->second->windowIcon=icon;
+                            self->changed();
+                            self->emitEntries();
+                            qInfo()<<"UNITYQT_WINDOW_ICON_RECEIVED"<<key;
+                        }
+                    }
+                    break;
+                }
+                notifier->setEnabled(false);
+                job->deleteLater();
+            });
+            QTimer::singleShot(3000,job,[job,notifier]{notifier->setEnabled(false);job->deleteLater();});
+            org_kde_plasma_window_get_icon(window,fds[1]);
+            close(fds[1]);
+        };
         l.pid_changed=[](void *p,W*,uint32_t v){auto *r=static_cast<Row*>(p);r->pid=v;r->owner->changed();};
         // KWin's per-window desktop membership; empty means all desktops.
         l.virtual_desktop_entered=[](void *p,W*,const char *id){
@@ -300,7 +356,8 @@ QVariantList WindowBackend::entries() const
         if (!r->initial || r->unmapped || r->transient || (r->state&skipTaskbar) || r->geometry.isEmpty()) continue;
         result.append(QVariantMap{
             {"key",key},{"uuid",r->uuid},{"caption",r->title},{"appId",r->appId},
-            {"icon",r->icon.isEmpty()?QStringLiteral("application-x-executable"):r->icon},
+            {"icon",!r->windowIcon.isNull()?QVariant::fromValue(r->windowIcon):QVariant(r->icon.isEmpty()?QStringLiteral("application-x-executable"):r->icon)},
+            {"iconQuality",!r->windowIcon.isNull()?2:(!r->icon.isEmpty() && r->icon!="application-x-executable" && (QIcon::hasThemeIcon(r->icon) || !QIcon(r->icon).isNull())?1:0)},
             {"geometry",r->geometry},{"pid",r->pid},{"pin",QString()},
             {"menuService",r->menuService},{"menuPath",r->menuPath},
             {"active",bool(r->state&active)},{"minimized",bool(r->state&minimized)},
