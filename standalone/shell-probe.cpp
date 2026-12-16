@@ -249,147 +249,149 @@ int main(int argc, char **argv)
         }
     }
     using L = LayerShellQt::Window;
-    for (auto *screen : screens) {
-        if (desktopGate) {
-            auto desktop=std::make_unique<QQuickView>();
-            desktop->setScreen(screen);
-            desktop->setFlags(Qt::FramelessWindowHint);
-            desktop->setTitle("UnityQt desktop "+screen->name());
-            desktop->setResizeMode(QQuickView::SizeRootObjectToView);
-            auto *layer=L::get(desktop.get());
-            layer->setScope(QStringLiteral("desktop"));
-            layer->setScreen(screen);
-            layer->setLayer(L::LayerBackground);
-            layer->setAnchors(L::Anchors(L::AnchorTop|L::AnchorBottom|L::AnchorLeft|L::AnchorRight));
-            // Negative zone covers the entire output, ignoring dock reservations,
-            // without consuming work area itself.
-            layer->setExclusiveZone(-1);
-            layer->setDesiredSize(QSize(0,0));
-            layer->setKeyboardInteractivity(L::KeyboardInteractivityNone);
-            layer->setActivateOnShow(false);
-            desktop->resize(screen->geometry().size());
-            desktop->rootContext()->setContextProperty("unityWallpaper",QUrl::fromLocalFile(wallpaper));
-            desktop->setSource(QUrl::fromLocalFile(launcher.filePath("StandaloneDesktop.qml")));
-            if (desktop->status()!=QQuickView::Ready || !desktop->rootObject()) {
-                qCritical()<<"UNITYQT_DESKTOP_QML_FAILED"<<desktop->errors(); return 13;
+    auto buildSurfaces = [&]() -> int {
+        for (auto *screen : app.screens()) {
+            if (desktopGate) {
+                auto desktop=std::make_unique<QQuickView>();
+                desktop->setScreen(screen);
+                desktop->setFlags(Qt::FramelessWindowHint);
+                desktop->setTitle("UnityQt desktop "+screen->name());
+                desktop->setResizeMode(QQuickView::SizeRootObjectToView);
+                auto *layer=L::get(desktop.get());
+                layer->setScope(QStringLiteral("desktop"));
+                layer->setScreen(screen);
+                layer->setLayer(L::LayerBackground);
+                layer->setAnchors(L::Anchors(L::AnchorTop|L::AnchorBottom|L::AnchorLeft|L::AnchorRight));
+                // Negative zone covers the entire output, ignoring dock reservations,
+                // without consuming work area itself.
+                layer->setExclusiveZone(-1);
+                layer->setDesiredSize(QSize(0,0));
+                layer->setKeyboardInteractivity(L::KeyboardInteractivityNone);
+                layer->setActivateOnShow(false);
+                desktop->resize(screen->geometry().size());
+                desktop->rootContext()->setContextProperty("unityWallpaper",QUrl::fromLocalFile(wallpaper));
+                desktop->setSource(QUrl::fromLocalFile(launcher.filePath("StandaloneDesktop.qml")));
+                if (desktop->status()!=QQuickView::Ready || !desktop->rootObject()) {
+                    qCritical()<<"UNITYQT_DESKTOP_QML_FAILED"<<desktop->errors(); return 13;
+                }
+                desktop->show();
+                desktops.push_back({"desktop",screen,std::move(desktop)});
             }
-            desktop->show();
-            desktops.push_back({"desktop",screen,std::move(desktop)});
+            QQuickView *dashWindow=nullptr;
+            if (appGate) {
+                auto dash=std::make_unique<QQuickView>();
+                dash->setScreen(screen);
+                dash->setFlags(Qt::FramelessWindowHint);
+                dash->setColor(Qt::transparent);
+                dash->setTitle("UnityQt Dash "+screen->name());
+                dash->setResizeMode(QQuickView::SizeRootObjectToView);
+                auto *layer=L::get(dash.get());
+                layer->setScreen(screen);
+                layer->setScope(QStringLiteral("dialog"));
+                layer->setLayer(L::LayerOverlay);
+                layer->setAnchors(L::Anchors(L::AnchorTop|L::AnchorLeft));
+                layer->setExclusiveZone(0);
+                layer->setKeyboardInteractivity(L::KeyboardInteractivityExclusive);
+                layer->setActivateOnShow(true);
+                const QSize size(qMin(900,screen->geometry().width()-64),
+                                 qMin(570,screen->geometry().height()-24));
+                layer->setDesiredSize(size);
+                dash->resize(size);
+                dash->rootContext()->setContextProperty("unityApplications",applications.get());
+                dash->rootContext()->setContextProperty("unityDashWindow",dash.get());
+                dash->setSource(QUrl::fromLocalFile(launcher.filePath("StandaloneDash.qml")));
+                if (dash->status()!=QQuickView::Ready || !dash->rootObject()) return 12;
+                // QML owns the rendering; native window owns visibility/focus.
+                dashWindow=dash.get();
+                dashes.push_back(std::move(dash));
+            }
+            for (const bool top : {true, false}) {
+                auto view = std::make_unique<QQuickView>();
+                const QString kind = top ? "panel" : "launcher";
+                view->setScreen(screen);
+                view->setFlags(Qt::FramelessWindowHint);
+                view->setTitle("UnityQt standalone " + kind + " " + screen->name());
+                view->setResizeMode(QQuickView::SizeRootObjectToView);
+                auto *layer = L::get(view.get());
+                if (!layer) return 3;
+                layer->setScope(QStringLiteral("dock"));
+                layer->setScreen(screen);
+                layer->setLayer(L::LayerTop);
+                layer->setAnchors(top ? L::Anchors(L::AnchorTop | L::AnchorLeft | L::AnchorRight)
+                                      : L::Anchors(L::AnchorLeft | L::AnchorTop | L::AnchorBottom));
+                layer->setExclusiveEdge(top ? L::AnchorTop : L::AnchorLeft);
+                layer->setExclusiveZone(top ? 24 : 64);
+                layer->setDesiredSize(top ? QSize(0,24) : QSize(64,0));
+                layer->setKeyboardInteractivity(L::KeyboardInteractivityNone);
+                layer->setActivateOnShow(false);
+                layer->setMargins(QMargins());
+                // KWin 6.7.5 processes horizontally anchored exclusive surfaces
+                // first within a layer; launcher uses the remaining work area.
+                view->resize(top ? QSize(screen->geometry().width(),24)
+                                 : QSize(64,screen->geometry().height()-24));
+                if (live) view->rootContext()->setContextProperty("unityWindowBackend",backend.get());
+                view->rootContext()->setContextProperty("unityDashWindow",dashWindow);
+                view->rootContext()->setContextProperty("unityMenuBackend",menus.get());
+                NativeMenu *native=nullptr;
+                if (top && menuGate) {
+                    native=new NativeMenu(menus.get(),view.get());
+                    nativeMenus.insert(view.get(),native);
+                }
+                view->rootContext()->setContextProperty("unityMenuPopup",native);
+                view->rootContext()->setContextProperty("unityTrayModel",trayModel.get());
+                TrayMenu *trayMenu=nullptr;
+                if (top && trayGate) {
+                    trayMenu=new TrayMenu(tray.get(),view.get());
+                    trayMenus.insert(view.get(),trayMenu);
+                }
+                view->rootContext()->setContextProperty("unityTrayMenu",trayMenu);
+                SessionMenu *sessionMenu=nullptr;
+                if (top && sessionControlsGate) {
+                    // Deliberately disable switch user in the mock capability set.
+                    // Never query or dispatch real system power in qualification.
+    #ifdef UNITYQT_RELEASE_RUNTIME
+                    sessionMenu=new SessionMenu(view.get(),{},false,nativeSession);
+    #else
+                    sessionMenu=new SessionMenu(view.get(),{"lock","logout","suspend","restart","shutdown"},true);
+    #endif
+                    sessionMenus.insert(view.get(),sessionMenu);
+                }
+                view->rootContext()->setContextProperty("unitySessionMenu",sessionMenu);
+                view->rootContext()->setContextProperty("unityIndicators",indicators.get());
+                IndicatorMenu *indicatorMenu=nullptr;
+                if (top && indicators) indicatorMenu=new IndicatorMenu(indicators.get(),view.get());
+                view->rootContext()->setContextProperty("unityIndicatorMenu",indicatorMenu);
+                view->rootContext()->setContextProperty("unityTrayPrimary",screen==app.primaryScreen());
+                view->setSource(QUrl::fromLocalFile(top ? panel.filePath(live ? "StandalonePanel.qml" : "PanelSurface.qml")
+                                                       : launcher.filePath(live ? "StandaloneLauncher.qml" : "LauncherSurface.qml")));
+                if (view->status() != QQuickView::Ready || !view->rootObject()) {
+                    qCritical() << "UNITYQT_QML_FAILED" << kind << screen->name()
+                                << view->status() << view->errors();
+                    return 4;
+                }
+                auto *item = view->rootObject();
+                if (live) {
+                    // Standalone wrappers own their bindings; do not overwrite them.
+                } else if (top) {
+                    if (!item->setProperty("useSystemFonts",true)
+                        || !item->setProperty("titleText","Ubuntu Desktop")
+                        || !item->setProperty("liveIndicators",true)
+                        || !item->setProperty("sessionEnabled",false)) return 4;
+                } else if (!item->setProperty("liveMode",false)) return 4;
+                view->show();
+                surfaces.push_back({kind, screen, std::move(view)});
+            }
         }
-        QQuickView *dashWindow=nullptr;
-        if (appGate) {
-            auto dash=std::make_unique<QQuickView>();
-            dash->setScreen(screen);
-            dash->setFlags(Qt::FramelessWindowHint);
-            dash->setColor(Qt::transparent);
-            dash->setTitle("UnityQt Dash "+screen->name());
-            dash->setResizeMode(QQuickView::SizeRootObjectToView);
-            auto *layer=L::get(dash.get());
-            layer->setScreen(screen);
-            layer->setScope(QStringLiteral("dialog"));
-            layer->setLayer(L::LayerOverlay);
-            layer->setAnchors(L::Anchors(L::AnchorTop|L::AnchorLeft));
-            layer->setExclusiveZone(0);
-            layer->setKeyboardInteractivity(L::KeyboardInteractivityExclusive);
-            layer->setActivateOnShow(true);
-            const QSize size(qMin(900,screen->geometry().width()-64),
-                             qMin(570,screen->geometry().height()-24));
-            layer->setDesiredSize(size);
-            dash->resize(size);
-            dash->rootContext()->setContextProperty("unityApplications",applications.get());
-            dash->rootContext()->setContextProperty("unityDashWindow",dash.get());
-            dash->setSource(QUrl::fromLocalFile(launcher.filePath("StandaloneDash.qml")));
-            if (dash->status()!=QQuickView::Ready || !dash->rootObject()) return 12;
-            // QML owns the rendering; native window owns visibility/focus.
-            dashWindow=dash.get();
-            dashes.push_back(std::move(dash));
-        }
-        for (const bool top : {true, false}) {
-            auto view = std::make_unique<QQuickView>();
-            const QString kind = top ? "panel" : "launcher";
-            view->setScreen(screen);
-            view->setFlags(Qt::FramelessWindowHint);
-            view->setTitle("UnityQt standalone " + kind + " " + screen->name());
-            view->setResizeMode(QQuickView::SizeRootObjectToView);
-            auto *layer = L::get(view.get());
-            if (!layer) return 3;
-            layer->setScope(QStringLiteral("dock"));
-            layer->setScreen(screen);
-            layer->setLayer(L::LayerTop);
-            layer->setAnchors(top ? L::Anchors(L::AnchorTop | L::AnchorLeft | L::AnchorRight)
-                                  : L::Anchors(L::AnchorLeft | L::AnchorTop | L::AnchorBottom));
-            layer->setExclusiveEdge(top ? L::AnchorTop : L::AnchorLeft);
-            layer->setExclusiveZone(top ? 24 : 64);
-            layer->setDesiredSize(top ? QSize(0,24) : QSize(64,0));
-            layer->setKeyboardInteractivity(L::KeyboardInteractivityNone);
-            layer->setActivateOnShow(false);
-            layer->setMargins(QMargins());
-            // KWin 6.7.5 processes horizontally anchored exclusive surfaces
-            // first within a layer; launcher uses the remaining work area.
-            view->resize(top ? QSize(screen->geometry().width(),24)
-                             : QSize(64,screen->geometry().height()-24));
-            if (live) view->rootContext()->setContextProperty("unityWindowBackend",backend.get());
-            view->rootContext()->setContextProperty("unityDashWindow",dashWindow);
-            view->rootContext()->setContextProperty("unityMenuBackend",menus.get());
-            NativeMenu *native=nullptr;
-            if (top && menuGate) {
-                native=new NativeMenu(menus.get(),view.get());
-                nativeMenus.insert(view.get(),native);
-            }
-            view->rootContext()->setContextProperty("unityMenuPopup",native);
-            view->rootContext()->setContextProperty("unityTrayModel",trayModel.get());
-            TrayMenu *trayMenu=nullptr;
-            if (top && trayGate) {
-                trayMenu=new TrayMenu(tray.get(),view.get());
-                trayMenus.insert(view.get(),trayMenu);
-            }
-            view->rootContext()->setContextProperty("unityTrayMenu",trayMenu);
-            SessionMenu *sessionMenu=nullptr;
-            if (top && sessionControlsGate) {
-                // Deliberately disable switch user in the mock capability set.
-                // Never query or dispatch real system power in qualification.
+        return 0;
+    };
+    if (const int rc=buildSurfaces()) return rc;
 #ifdef UNITYQT_RELEASE_RUNTIME
-                sessionMenu=new SessionMenu(view.get(),{},false,nativeSession);
-#else
-                sessionMenu=new SessionMenu(view.get(),{"lock","logout","suspend","restart","shutdown"},true);
-#endif
-                sessionMenus.insert(view.get(),sessionMenu);
-            }
-            view->rootContext()->setContextProperty("unitySessionMenu",sessionMenu);
-            view->rootContext()->setContextProperty("unityIndicators",indicators.get());
-            IndicatorMenu *indicatorMenu=nullptr;
-            if (top && indicators) indicatorMenu=new IndicatorMenu(indicators.get(),view.get());
-            view->rootContext()->setContextProperty("unityIndicatorMenu",indicatorMenu);
-            view->rootContext()->setContextProperty("unityTrayPrimary",screen==app.primaryScreen());
-            view->setSource(QUrl::fromLocalFile(top ? panel.filePath(live ? "StandalonePanel.qml" : "PanelSurface.qml")
-                                                   : launcher.filePath(live ? "StandaloneLauncher.qml" : "LauncherSurface.qml")));
-            if (view->status() != QQuickView::Ready || !view->rootObject()) {
-                qCritical() << "UNITYQT_QML_FAILED" << kind << screen->name()
-                            << view->status() << view->errors();
-                return 4;
-            }
-            auto *item = view->rootObject();
-            if (live) {
-                // Standalone wrappers own their bindings; do not overwrite them.
-            } else if (top) {
-                if (!item->setProperty("useSystemFonts",true)
-                    || !item->setProperty("titleText","Ubuntu Desktop")
-                    || !item->setProperty("liveIndicators",true)
-                    || !item->setProperty("sessionEnabled",false)) return 4;
-            } else if (!item->setProperty("liveMode",false)) return 4;
-            view->show();
-            surfaces.push_back({kind, screen, std::move(view)});
-        }
-    }
-    // First gate tests fixed initial topology only. Never touch a stale QScreen.
-    QObject::connect(&app,&QGuiApplication::screenRemoved,&app,[&](QScreen*){app.exit(7);});
-    QObject::connect(&app,&QGuiApplication::screenAdded,&app,[&](QScreen*){app.exit(7);});
-#ifdef UNITYQT_RELEASE_RUNTIME
-    // Readiness is emitted once; no test command files, fake input or
-    // qualification timeout are present in the release executable.
+    // Readiness is re-armed after each settled native topology rebuild.
     QTimer readiness;
     readiness.setInterval(200);
     QObject::connect(&readiness,&QTimer::timeout,&app,[&]{
+        const auto count=app.screens().size();
+        if (!count || surfaces.size()!=size_t(count)*2 || desktops.size()!=size_t(count)) return;
         for (const auto &surface:surfaces) {
             if (!surface.view->isExposed()) return;
             if (surface.kind=="launcher" &&
@@ -400,9 +402,67 @@ int main(int argc, char **argv)
                 !surface.view->rootObject()->property("wallpaperReady").toBool())) return;
         }
         readiness.stop();
-        qInfo()<<"UNITYQT_RELEASE_READY"<<screens.size()<<"nativeActions"<<nativeSession;
+        qInfo()<<"UNITYQT_RELEASE_READY"<<count<<"nativeActions"<<nativeSession;
     });
     readiness.start();
+    if (nativeSession) {
+        // Keep backend models, registrar and tray ownership alive. Only shell
+        // windows are replaced; KWin and ordinary application windows are untouched.
+        // Connections/timer live through app.exec(), and are destroyed before surfaces.
+        QTimer topologyTimer;
+        topologyTimer.setSingleShot(true);
+        topologyTimer.setInterval(350);
+        std::vector<QMetaObject::Connection> screenConnections;
+        unsigned topologyGeneration=0;
+        auto scheduleTopology=[&] { readiness.stop(); topologyTimer.start(); };
+        auto clearSurfaces=[&] {
+            nativeMenus.clear();
+            trayMenus.clear();
+            sessionMenus.clear();
+            // Launcher context refers to its Dash window: destroy launchers first.
+            surfaces.clear();
+            desktops.clear();
+            dashes.clear();
+        };
+        auto watchScreens=[&] {
+            for (const auto &connection:screenConnections) QObject::disconnect(connection);
+            screenConnections.clear();
+            for (auto *screen:app.screens()) {
+                screenConnections.push_back(QObject::connect(screen,&QScreen::geometryChanged,&topologyTimer,[&](const QRect&){scheduleTopology();}));
+                screenConnections.push_back(QObject::connect(screen,&QScreen::logicalDotsPerInchChanged,&topologyTimer,[&](qreal){scheduleTopology();}));
+                screenConnections.push_back(QObject::connect(screen,&QScreen::physicalDotsPerInchChanged,&topologyTimer,[&](qreal){scheduleTopology();}));
+            }
+        };
+        QObject::connect(&app,&QGuiApplication::screenRemoved,&topologyTimer,[&](QScreen*) {
+            // Qt emits this before moving windows off the removed output.
+            // Do not leave a Surface holding a removed QScreen.
+            clearSurfaces();
+            scheduleTopology();
+        });
+        QObject::connect(&app,&QGuiApplication::screenAdded,&topologyTimer,[&](QScreen*){scheduleTopology();});
+        QObject::connect(&app,&QGuiApplication::primaryScreenChanged,&topologyTimer,[&](QScreen*){scheduleTopology();});
+        QObject::connect(&topologyTimer,&QTimer::timeout,&app,[&] {
+            clearSurfaces();
+            watchScreens();
+            if (app.screens().isEmpty()) return; // Wait for a subsequent screenAdded.
+            if (const int rc=buildSurfaces()) {
+                qCritical()<<"UNITYQT_TOPOLOGY_BUILD_FAILED"<<rc;
+                app.exit(rc); // Existing service owns failed-shell recovery.
+                return;
+            }
+            qInfo()<<"UNITYQT_TOPOLOGY_REBUILT"<<++topologyGeneration<<app.screens().size();
+            for (auto *screen:app.screens())
+                qInfo()<<"UNITYQT_SCREEN"<<screen->name()<<screen->geometry()<<"screen DPR"<<screen->devicePixelRatio();
+            readiness.start();
+        });
+        watchScreens();
+        return app.exec();
+    }
+#endif
+    // Isolated qualification still requires its fixed starting topology.
+    QObject::connect(&app,&QGuiApplication::screenRemoved,&app,[&](QScreen*){app.exit(7);});
+    QObject::connect(&app,&QGuiApplication::screenAdded,&app,[&](QScreen*){app.exit(7);});
+#ifdef UNITYQT_RELEASE_RUNTIME
     return app.exec();
 #else
     bool captured = false;
