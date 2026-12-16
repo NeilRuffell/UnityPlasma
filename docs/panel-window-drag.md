@@ -170,7 +170,24 @@ All three are qualified in nested KWin (phases `unityqt`, `gate-off`, `stock`). 
 
 ## Physical qualification
 
-`qualify-standalone-panel-drag.sh` runs in a UnityQt login started after login maintenance and the guarded update. It first refuses unless the KWin drop-in bytes are exact, the running KWin process has `UNITYQT_KWIN_WINDOW_DRAG=1`, and `LoadedPlugins` contains the plugin. Then it runs: host offscreen fixture at five scales, then operator gestures (two drags, one Escape cancel, menu/indicator regression). Evidence: KWin plugin begin/end values, shell log, read-only KWin scripting snapshot, operator answers. `check-panel-drag.py` asserts: shell and KWin agree; pointer unchanged by the start call; restored size equals KWin's restore geometry; final position matches the proportional anchor within 24 px (snapping/confinement tolerance, exact deltas reported against the centre-warp model); cancel returns to maximized. Multi-output and mixed-DPI physical behaviour remain deferred.
+`qualify-standalone-panel-drag.sh` runs in a UnityQt login started after login maintenance and the guarded update. It first refuses unless the KWin drop-in bytes are exact, KWin is a direct child of the unit's `kwin_wayland_wrapper`, the wrapper's environment has `UNITYQT_KWIN_WINDOW_DRAG=1`, the plugin answers `Version()` = 1, and `LoadedPlugins` contains it. `kwin_wayland` itself has file capabilities (`cap_sys_nice`), so it is not dumpable and its `/proc` environ is unreadable. The wrapper passes its environment to KWin unchanged. Then it runs: host offscreen fixture at five scales, then operator gestures (two drags, one Escape cancel, menu/indicator regression). Evidence: KWin plugin begin/end values, shell log, read-only KWin scripting snapshot, operator answers. `check-panel-drag.py` asserts: shell and KWin agree; pointer unchanged by the start call; restored size equals KWin's restore geometry; final position matches the proportional anchor within 24 px (snapping/confinement tolerance, exact deltas reported against the centre-warp model); cancel returns to maximized. Multi-output and mixed-DPI physical behaviour remain deferred.
+
+## Physical results
+
+**Attempt 1, 16 December 2026, `5480f3a`.** Evidence: `unityplasma-standalone-panel-drag-DLFt2gqJ.zip`. All archives pass their CRC checks.
+
+- **Login maintenance: PASS.**
+  - Build dependencies were present.
+  - The project CMake build of the plugin found Libdrm and Vulkan, with 0 warnings.
+  - Routing tests (9) and maintenance tests (4) passed.
+  - Installed plugin sha256 `7767f237…`. `start-session` changed from the main baseline `4f61771…` to `b50f947…`; the baseline is retained.
+- **Guarded shell-only update: PASS.** KWin PID and window identities were preserved. As designed, the old login reported `UNITYQT_PANEL_DRAG_UNAVAILABLE`.
+- **After the controlled re-login:**
+  - The login log says `KWin window drag enabled`.
+  - The KWin unit's `DropInPaths` contains only the UnityQt drop-in, and its `Environment` has the session plugin path and gate.
+  - `LoadedPlugins` contains `unityqt-window-drag`.
+  - So session-exclusive activation worked on the physical host.
+- **Qualification: refused before any gesture, a false negative in the gate.** The gate read `/proc/<kwin_wayland>/environ`, which is unreadable because `kwin_wayland` has file capabilities. Fixed: the gate now checks the readable wrapper's environment, KWin's parentage and `Version()`. No gesture evidence yet.
 
 ## Deployment and qualification procedure
 

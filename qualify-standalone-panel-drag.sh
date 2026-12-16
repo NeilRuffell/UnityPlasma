@@ -36,22 +36,29 @@ cp "${XDG_STATE_HOME:-$HOME/.local/state}/unityqt/login.log" "$dir/login.log" 2>
 root=/usr/local/share/unityqt-standalone
 plugin="$root/kwin-plugins/kwin/plugins/unityqt-window-drag.so"
 kdrop="$XDG_RUNTIME_DIR/systemd/user/plasma-kwin_wayland.service.d/99-unityqt-window-drag.conf"
+# kwin_wayland carries file capabilities (cap_sys_nice), so it is not dumpable
+# and its /proc environ is unreadable. kwin_wayland_wrapper (the unit's main
+# process) is readable and passes its environment unchanged to kwin_wayland.
 kwin_pid=$(busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus GetConnectionUnixProcessID s org.kde.KWin | awk '{print $2}')
+wrapper_pid=$(systemctl --user show plasma-kwin_wayland.service -p MainPID --value)
 {
     git rev-parse HEAD; git status --porcelain --untracked-files=no
     cat "$root/revision"
     dpkg-query -W kwin-wayland kwin-dev 2>&1 || :
     python3 tools/login-maintenance.py status 2>&1 || :
     echo "== KWin unit"; systemctl --user show plasma-kwin_wayland.service -p DropInPaths -p Environment 2>&1 || :
-    echo "== KWin process $kwin_pid"; readlink "/proc/$kwin_pid/exe" 2>&1 || :
-    tr '\0' '\n' < "/proc/$kwin_pid/environ" 2>/dev/null | grep -E '^(QT_PLUGIN_PATH|UNITYQT_KWIN_WINDOW_DRAG)=' || echo "no UnityQt KWin environment"
+    echo "== KWin $kwin_pid, parent $(ps -o ppid= -p "$kwin_pid" 2>/dev/null | tr -d ' '), wrapper $wrapper_pid $(readlink "/proc/$wrapper_pid/exe" 2>&1)"
+    tr '\0' '\n' < "/proc/$wrapper_pid/environ" 2>/dev/null | grep -E '^(QT_PLUGIN_PATH|UNITYQT_KWIN_WINDOW_DRAG)=' || echo "no UnityQt KWin environment"
+    echo "== plugin Version"; busctl --user call org.kde.KWin /org/unityqt/WindowDrag org.unityqt.KWin.WindowDrag1 Version 2>&1 || :
     echo "== login"; grep 'KWin window drag' "${XDG_STATE_HOME:-$HOME/.local/state}/unityqt/login.log" 2>&1 || :
     sha256sum "$plugin" 2>&1 || :
     busctl --user get-property org.kde.KWin /Plugins org.kde.KWin.Plugins LoadedPlugins 2>&1 || :
 } > "$dir/environment.txt"
 # Session-exclusive activation must be live before any gesture is attempted.
 if ! cmp -s <(printf '# UnityQt standalone KWin plugin path v1\n[Service]\nEnvironment=QT_PLUGIN_PATH=%s/kwin-plugins\nEnvironment=UNITYQT_KWIN_WINDOW_DRAG=1\n' "$root") "$kdrop" \
-    || ! tr '\0' '\n' < "/proc/$kwin_pid/environ" | grep -qx UNITYQT_KWIN_WINDOW_DRAG=1 \
+    || [[ $(ps -o ppid= -p "$kwin_pid" | tr -d ' ') != "$wrapper_pid" ]] \
+    || ! tr '\0' '\n' < "/proc/$wrapper_pid/environ" | grep -qx UNITYQT_KWIN_WINDOW_DRAG=1 \
+    || [[ $(busctl --user call org.kde.KWin /org/unityqt/WindowDrag org.unityqt.KWin.WindowDrag1 Version) != "u 1" ]] \
     || ! busctl --user get-property org.kde.KWin /Plugins org.kde.KWin.Plugins LoadedPlugins | grep -q '"unityqt-window-drag"'; then
     echo "UnityQt KWin plugin is not active in this login; run login maintenance, then log out and back in. See environment.txt." | tee "$dir/result.txt"
     exit 1
