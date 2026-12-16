@@ -1,5 +1,6 @@
 #pragma once
 #include <QObject>
+#include <QIcon>
 #include <QVariantList>
 #include <QRect>
 #include <QStringList>
@@ -55,6 +56,8 @@ private:
         org_kde_plasma_window *proxy=nullptr;
         int key=0;
         QString uuid,title,appId,icon,menuService,menuPath;
+        QIcon windowIcon;
+        quint64 iconGeneration=0;
         QRect geometry;
         QStringList desktops;
         uint32_t state=0,pid=0;
