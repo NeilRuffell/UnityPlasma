@@ -28,6 +28,8 @@ LauncherSurface {
         const catalog=unityApplications.catalog
         const exact=catalog.find(e=>normalizeIdentity(e.identity)===name)
         if (exact) return exact.identity
+        const matches=catalog.filter(e=>normalizeIdentity(e.startupWMClass)===name)
+        if (matches.length===1) return matches[0].identity
         const role=roleForApp(id)
         if (!role) return ""
         // Match a known alias only when no exact desktop ID was published.
@@ -115,7 +117,13 @@ LauncherSurface {
             if (x>=sx && x<sx+sw && y>=sy && y<sy+sh) {
                 // Filter first, then associate with current pinned applications.
                 const id=identityForApp(row.appId)
-                result.push(unityNativeActions ? Object.assign({},row,{pin:pinnedIds.indexOf(id)>=0 ? id : ""}) : row)
+                const app=unityApplications && id ? unityApplications.catalog.find(e=>e.identity===id) : null
+                const useCatalog=app && app.iconValid && !(row.iconQuality>0)
+                result.push(unityNativeActions ? Object.assign({},row,{
+                    pin:pinnedIds.indexOf(id)>=0 ? id : "",
+                    icon:useCatalog ? app.icon : row.icon,
+                    iconQuality:useCatalog ? 1 : row.iconQuality
+                }) : row)
             }
         }
         return result
