@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""Checker for Unity launcher tooltip/quicklist popup evidence.
+
+  --nested OUT    cloud nested KWin run (tools/cloud-verify/nested-launcher-popups.sh)
+  --physical DIR  host qualification directory (qualify-standalone-launcher-popups.sh)
+
+Compositor geometry comes from KWin's own stacking order (a KWin script),
+independently of the shell's intended geometry logged as UNITYQT_LAUNCHER_TOOLTIP
+and UNITYQT_QUICKLIST_OPEN. Each popup must sit exactly where Unity's
+positioning places it, relative to the launcher dock KWin reports.
+"""
+import json, pathlib, re, sys
+
+failures = 0
+def check(ok, name, detail=""):
+    global failures
+    print(("PASS " if ok else "FAIL ") + name + ("" if ok else " " + str(detail)))
+    if not ok:
+        failures += 1
+
+def dumps(log):
+    out = {}
+    for line in log.splitlines():
+        m = re.search(r"UQPOPUP_DUMP (\S+) (\{.*\})", line)
+        if m:
+            out[m[1]] = json.loads(m[2])
+    return out
+
+def events(log, tag):
+    rows = []
+    for line in log.splitlines():
+        i = line.find(tag + " {")
+        if i >= 0:
+            rows.append(json.loads(line[i + len(tag) + 1:]))
+    return rows
+
+def launcher(d):
+    docks = [w for w in d["windows"] if w["dock"] and w["w"] == 64]
+    return docks[0] if docks else None
+
+def popups(d):
+    # Closed windows can stay in the stacking order during KWin's close effect.
+    return [w for w in d["windows"] if w["popup"] and not w.get("deleted")]
+
+def same_place(popup, dock, x, y, w, h):
+    # Position is exact (explicit xdg_positioner). KWin reports the size from the
+    # buffer, which at a fractional scale is the logical size rounded up to whole
+    # device pixels: allow less than one logical pixel.
+    return (popup["x"] == dock["x"] + x and popup["y"] == dock["y"] + y
+            and 0 <= popup["w"] - w < 1 and 0 <= popup["h"] - h < 1)
+
+def nested_phase(path, name, windows):
+    kwin = (path / "kwin.log").read_text(errors="replace")
+    shell = (path / "shell.log").read_text(errors="replace")
+    d = dumps(kwin)
+    steps = ["initial", "tooltip-dash-delayed", "tooltip-alpha-immediate", "tooltip-overlap", "tooltip-left-launcher",
+             "quicklist-open", "quicklist-keys", "quicklist-escape", "quicklist-window-activated"]
+    check(all(s in d for s in steps), name + " all compositor dumps present", [s for s in steps if s not in d])
+    if not all(s in d for s in steps):
+        return
+    dock = launcher(d["initial"])
+    screen = d["initial"]["screen"]
+    check(dock is not None, name + " launcher dock found")
+    if dock is None:
+        return
+    check(not popups(d["initial"]), name + " no popup before hover", popups(d["initial"]))
+    tips = events(shell, "UNITYQT_LAUNCHER_TOOLTIP")
+    dash = [t for t in tips if t["id"] == "dash"]
+    alpha = [t for t in tips if t["id"] == "app:org.unityqt.alpha"]
+    check(len(dash) == 1 and dash[0]["text"] == "Dash", name + " dash tooltip after the hover delay", dash)
+    p = popups(d["tooltip-dash-delayed"])
+    check(len(p) == 1 and dash and same_place(p[0], dock, dash[0]["x"], dash[0]["y"], dash[0]["w"], dash[0]["h"]),
+          name + " dash tooltip at Unity geometry (KWin)", (p, dash))
+    # Tip x = icon centre (32) + 48/2 + 1 = 57; window x = 57 - shadow padding 8.
+    check(bool(dash) and dash[0]["anchorX"] == 57 and dash[0]["x"] == 49, name + " tooltip anchor 57, window x 49 (not slid to 64)", dash)
+    p = popups(d["tooltip-alpha-immediate"])
+    check(len(alpha) == 1, name + " one alpha tooltip for the whole hover sequence (no oscillation)", alpha)
+    check(len(p) == 1 and alpha and same_place(p[0], dock, alpha[0]["x"], alpha[0]["y"], alpha[0]["w"], alpha[0]["h"]),
+          name + " alpha tooltip immediately after a shown tooltip, at Unity geometry (KWin)", (p, alpha))
+    if alpha:
+        check(alpha[0]["anchorY"] == 327 and alpha[0]["y"] == 327 - 21, name + " tooltip arrow centred on the icon", alpha[0])
+        check(alpha[0]["text"] == "UnityQt Popup Alpha 1", name + " tooltip text is the group's name", alpha[0])
+    p = popups(d["tooltip-overlap"])
+    check(len(p) == 1 and alpha and same_place(p[0], dock, alpha[0]["x"], alpha[0]["y"], alpha[0]["w"], alpha[0]["h"]),
+          name + " tooltip stays while the pointer is inside its window extent (input transparent)", p)
+    check(not popups(d["tooltip-left-launcher"]), name + " tooltip hidden after leaving the launcher", popups(d["tooltip-left-launcher"]))
+    opens = events(shell, "UNITYQT_QUICKLIST_OPEN")
+    check(len(opens) == 2, name + " quicklist opened twice by right click", len(opens))
+    if not opens:
+        return
+    q = opens[0]["quicklist"]
+    p = popups(d["quicklist-open"])
+    check(len(p) == 1 and same_place(p[0], dock, q["x"], q["y"], q["w"], q["h"]),
+          name + " quicklist at Unity geometry beside the clicked icon (KWin)", (p, q))
+    check(q["x"] == 49, name + " quicklist window x 49 (arrow overlaps the launcher like Unity)", q)
+    rows = q["rows"]
+    kinds = [r["kind"] for r in rows]
+    want = ["label", "separator"] + ["label"] * windows + ["separator", "label"]
+    active = [r for r in rows if r["key"].startswith("window:") and r["active"]]
+    check(len(kinds) == len(want) and kinds[0] == "label" and rows[0]["bold"] and rows[0]["key"] == "app"
+          and kinds[1] == "separator" and [r["key"].startswith("window:") for r in rows[2:2 + windows]] == [True] * windows
+          and kinds[2 + windows] == "separator" and rows[-1]["key"] == "quit" and rows[-1]["text"] == "Quit"
+          and len(active) <= 1 and all(r["kind"] == "radio" for r in active)
+          and all(r["kind"] == "label" for r in rows[2:2 + windows] if not r["active"]),
+          name + " rows: bold identity, separator, windows (active radio), separator, Quit", rows)
+    tip = dock["y"] + q["y"] + 8 + 4 + q["upperSize"] + 9
+    check(tip == dock["y"] + 327, name + " quicklist arrow tip on the icon centre", (tip, q))
+    bottom = dock["y"] + q["y"] + q["h"]
+    if name == "s15":
+        check(len(active) == 1, name + " the active window carries the radio marker", rows)
+    if name == "s15":
+        check(q["upperSize"] > 4 and bottom == dock["y"] + dock["h"] == screen["y"] + screen["h"],
+              name + " quicklist displaced to end at the output bottom, arrow moved down", (q, dock, screen))
+    else:
+        check(q["upperSize"] == 4 and bottom <= dock["y"] + dock["h"], name + " quicklist undisplaced away from the edge", q)
+    check(len(popups(d["quicklist-keys"])) == 1, name + " quicklist stays open during keyboard navigation")
+    check(not popups(d["quicklist-escape"]) and "UNITYQT_QUICKLIST_DISMISSED" in shell, name + " Escape dismisses the quicklist")
+    acts = re.findall(r'UNITYQT_QUICKLIST_ACTIVATE "[^"]*" "(window:\d+)"', shell)
+    final = d["quicklist-window-activated"]
+    actives = [w["caption"] for w in final["windows"] if w["active"]]
+    check(len(acts) == 1 and not popups(final) and actives == ["UnityQt Popup Alpha 1"],
+          name + " Down, Down, Return activates the first window entry through KWin", (acts, actives))
+    check("UNITYQT_ARGUMENT_OR_PLATFORM_REJECTED" not in shell and "qt.qpa.wayland: Failed to create grabbing popup" not in shell
+          and "Cannot attach popup" not in shell, name + " no Qt/LayerShellQt popup errors")
+
+def main():
+    a = sys.argv[1:]
+    if len(a) == 2 and a[0] == "--nested":
+        out = pathlib.Path(a[1])
+        nested_phase(out / "s1", "s1", 2)
+        nested_phase(out / "s15", "s15", 5)
+    elif len(a) == 2 and a[0] == "--physical":
+        physical(pathlib.Path(a[1]))
+    else:
+        print(__doc__)
+        return 2
+    print("RESULT", "PASS" if failures == 0 else "FAIL", failures)
+    return 1 if failures else 0
+
+def physical(path):
+    status = (path / "status.txt").read_text() if (path / "status.txt").exists() else ""
+    for line in status.splitlines():
+        k, _, v = line.partition("=")
+        check(v.strip() == "0", "status " + k.strip(), v)
+    log = (path / "journal.txt").read_text(errors="replace") if (path / "journal.txt").exists() else ""
+    check("UNITYQT_LAUNCHER_TOOLTIP" in log, "physical: a launcher tooltip was shown")
+    check("UNITYQT_QUICKLIST_OPEN" in log, "physical: a quicklist was opened")
+    for row in events(log, "UNITYQT_QUICKLIST_OPEN"):
+        q = row["quicklist"]
+        check(q["x"] == 49 and q["w"] > 0 and q["h"] > 0, "physical: quicklist geometry " + row["identity"], q)
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -37,11 +37,16 @@ public:
     Q_INVOKABLE void cancelFileSearch();
     Q_INVOKABLE bool openFile(const QString &identity);
     Q_INVOKABLE bool launch(const QString &identity);
+    // Desktop Entry "Actions" of an installed application, in file order:
+    // [{name, text, icon}]. Executed through KIO, never by parsing Exec.
+    Q_INVOKABLE QVariantList desktopActions(const QString &identity) const;
+    Q_INVOKABLE bool launchAction(const QString &identity,const QString &action);
 signals:
     void launchStatusChanged();
     void pinsChanged();
     void fileSearchChanged();
 private:
+    bool mayLaunch(const QString &identity,const KService::Ptr &service) const;
     bool savePins(const QStringList &ids);
     void drainFileSearch(QProcess *process);
     void finishFileSearch(QProcess *process,bool limited);

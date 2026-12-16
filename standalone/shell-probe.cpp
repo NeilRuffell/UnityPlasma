@@ -33,6 +33,7 @@
 #include "workspace-backend.h"
 #include "wallpaper-controller.h"
 #include "desktop-files.h"
+#include "launcher-popups.h"
 #include <QSet>
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
@@ -172,6 +173,9 @@ int main(int argc, char **argv)
 #endif
     std::unique_ptr<ApplicationCatalog> applications;
     if (appGate) applications=std::make_unique<ApplicationCatalog>(nullptr,nativeSession);
+    // com.canonical.Unity.LauncherEntry exporters (dynamic quicklists) on the session bus.
+    std::unique_ptr<LauncherEntryModel> launcherEntries;
+    if (live) launcherEntries=std::make_unique<LauncherEntryModel>();
 #ifdef UNITYQT_RELEASE_RUNTIME
     const bool menuGate=true;
 #else
@@ -354,6 +358,10 @@ int main(int argc, char **argv)
                 view->rootContext()->setContextProperty("unityNativeActions",nativeSession);
                 view->rootContext()->setContextProperty("unityWallpaperController",wallpaperController.get());
                 view->rootContext()->setContextProperty("unityWorkspaces",workspaces.get());
+                // Unity tooltips and quicklists: xdg_popups of this launcher surface.
+                LauncherPopupHost *launcherPopups=nullptr;
+                if (!top && live) launcherPopups=new LauncherPopupHost(view.get(),applications.get(),launcherEntries.get());
+                view->rootContext()->setContextProperty("unityLauncherPopups",launcherPopups);
                 WorkspaceMenu *workspaceMenu=nullptr;
                 if (!top && workspaces) workspaceMenu=new WorkspaceMenu(workspaces.get(),view.get());
                 view->rootContext()->setContextProperty("unityWorkspaceMenu",workspaceMenu);

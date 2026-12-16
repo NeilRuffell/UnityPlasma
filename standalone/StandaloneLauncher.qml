@@ -41,6 +41,13 @@ LauncherSurface {
     }
     readonly property var pinnedIds: unityNativeActions && unityApplications ? unityApplications.pinIds : []
     customPinMode: unityNativeActions
+    popupHost: typeof unityLauncherPopups !== "undefined" ? unityLauncherPopups : null
+    dashOpen: !!unityDashWindow && unityDashWindow.visible
+    applicationNameFor: function(id) {
+        if (!id || !unityApplications) return ""
+        const row=unityApplications.catalog.find(e=>e.identity===id)
+        return row ? row.name : ""
+    }
     windowSpreadEnabled: unityNativeActions
     property int pendingSpread: 0
     property string pendingSpreadIdentity: ""

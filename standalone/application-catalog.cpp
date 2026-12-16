@@ -1,5 +1,6 @@
 #include "application-catalog.h"
 #include <KApplicationTrader>
+#include <KServiceAction>
 #include <KIO/ApplicationLauncherJob>
 #include <KIO/OpenUrlJob>
 #include <QDir>
@@ -58,12 +59,12 @@ ApplicationCatalog::ApplicationCatalog(QObject *parent,bool nativeLaunch):QObjec
     }
 }
 
-bool ApplicationCatalog::launch(const QString &identity)
+bool ApplicationCatalog::mayLaunch(const QString &identity,const KService::Ptr &service) const
 {
-    const auto service=m_services.value(identity);
     if (!service || m_status=="pending") return false;
     if (!m_nativeLaunch) {
 #ifdef UNITYQT_RELEASE_RUNTIME
+    Q_UNUSED(identity);
     return false;
 #else
     // Qualification only permits the explicitly staged fixture.
@@ -78,6 +79,13 @@ bool ApplicationCatalog::launch(const QString &identity)
         || !QFileInfo(expected).isFile()) return false;
 #endif
     }
+    return true;
+}
+
+bool ApplicationCatalog::launch(const QString &identity)
+{
+    const auto service=m_services.value(identity);
+    if (!mayLaunch(identity,service)) return false;
     // KIO owns desktop-entry expansion and launching; no manual Exec parsing.
     auto *job=new KIO::ApplicationLauncherJob(service,this);
     m_status="pending";
@@ -89,6 +97,36 @@ bool ApplicationCatalog::launch(const QString &identity)
     });
     job->start();
     return true;
+}
+
+QVariantList ApplicationCatalog::desktopActions(const QString &identity) const
+{
+    QVariantList result;
+    const auto service=m_services.value(identity);
+    if (!service) return result;
+    for (const auto &action:service->actions()) {
+        if (action.isSeparator() || action.noDisplay() || action.name().isEmpty() || action.text().isEmpty()) continue;
+        result.append(QVariantMap{{"name",action.name()},{"text",action.text()},{"icon",action.icon()}});
+    }
+    return result;
+}
+
+bool ApplicationCatalog::launchAction(const QString &identity,const QString &actionName)
+{
+    const auto service=m_services.value(identity);
+    if (!mayLaunch(identity,service)) return false;
+    for (const auto &action:service->actions()) {
+        if (action.name()!=actionName || action.isSeparator() || action.noDisplay()) continue;
+        // Same KIO path as application launches, for the action's own Exec.
+        auto *job=new KIO::ApplicationLauncherJob(action,this);
+        connect(job,&KJob::result,this,[identity,actionName](KJob *result){
+            qInfo()<<"UNITYQT_APPLICATION_ACTION"<<identity<<actionName
+                   <<(result->error() ? "error: "+result->errorString() : QStringLiteral("started"));
+        });
+        job->start();
+        return true;
+    }
+    return false;
 }
 
 bool ApplicationCatalog::savePins(const QStringList &ids)
