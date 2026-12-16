@@ -11,6 +11,8 @@ Q=$S/usr/include/x86_64-linux-gnu/qt6
 P=$S/usr/share/plasma-wayland-protocols
 $R $S/usr/bin/wayland-scanner client-header $P/plasma-window-management.xml unity-window-protocol.h 2>/dev/null
 $R $S/usr/bin/wayland-scanner private-code $P/plasma-window-management.xml unity-window-protocol.c 2>/dev/null
+$R $S/usr/bin/wayland-scanner client-header $P/plasma-virtual-desktop.xml unity-desktop-protocol.h 2>/dev/null
+$R $S/usr/bin/wayland-scanner private-code $P/plasma-virtual-desktop.xml unity-desktop-protocol.c 2>/dev/null
 $R $S/usr/bin/wayland-scanner client-header $P/fake-input.xml unity-fake-input.h 2>/dev/null
 $R $S/usr/bin/wayland-scanner private-code $P/fake-input.xml unity-fake-input.c 2>/dev/null
 INC="-I$B -I$SRC/standalone -I$SRC/tests -I$Q"
@@ -33,6 +35,7 @@ build() { # name defines extra-sources
     done
     for m in moc_*.cpp; do [[ $name == probe && $m == moc_shell-actions.cpp ]] && continue; $CXX $defs -c $m -o $name/${m%.cpp}.o; objs="$objs $name/${m%.cpp}.o"; done
     gcc -fPIC -c unity-window-protocol.c -o $name/proto.o -idirafter $S/usr/include; objs="$objs $name/proto.o"
+    gcc -fPIC -c unity-desktop-protocol.c -o $name/desktop-proto.o -idirafter $S/usr/include; objs="$objs $name/desktop-proto.o"
     [[ $name == probe ]] && { gcc -fPIC -c unity-fake-input.c -o $name/fake.o -idirafter $S/usr/include; objs="$objs $name/fake.o"; }
     g++ -o $name/$name $objs $LIBS
     echo "LINKED $name/$name $(stat -c %s $name/$name) bytes"

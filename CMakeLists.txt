@@ -62,6 +62,15 @@ if(UNITY_STANDALONE_TEST)
         COMMAND "${WAYLAND_SCANNER}" client-header "${protocol_xml}" "${protocol_header}"
         COMMAND "${WAYLAND_SCANNER}" private-code "${protocol_xml}" "${protocol_code}"
         DEPENDS "${protocol_xml}" VERBATIM)
+    # Virtual desktop state (active desktop per output) on the same connection.
+    # Not a restricted KWin interface: no desktop-entry authorization change.
+    set(desktop_xml "${PLASMA_WAYLAND_PROTOCOLS_DIR}/plasma-virtual-desktop.xml")
+    set(desktop_header "${CMAKE_CURRENT_BINARY_DIR}/unity-desktop-protocol.h")
+    set(desktop_code "${CMAKE_CURRENT_BINARY_DIR}/unity-desktop-protocol.c")
+    add_custom_command(OUTPUT "${desktop_header}" "${desktop_code}"
+        COMMAND "${WAYLAND_SCANNER}" client-header "${desktop_xml}" "${desktop_header}"
+        COMMAND "${WAYLAND_SCANNER}" private-code "${desktop_xml}" "${desktop_code}"
+        DEPENDS "${desktop_xml}" VERBATIM)
     set(fake_input_xml "${PLASMA_WAYLAND_PROTOCOLS_DIR}/fake-input.xml")
     set(fake_input_header "${CMAKE_CURRENT_BINARY_DIR}/unity-fake-input.h")
     set(fake_input_code "${CMAKE_CURRENT_BINARY_DIR}/unity-fake-input.c")
@@ -79,7 +88,7 @@ if(UNITY_STANDALONE_TEST)
         standalone/indicator-backend.cpp standalone/indicator-backend.h
         standalone/workspace-backend.cpp standalone/workspace-backend.h
         standalone/wallpaper-controller.cpp standalone/wallpaper-controller.h
-        "${protocol_header}" "${protocol_code}")
+        "${protocol_header}" "${protocol_code}" "${desktop_header}" "${desktop_code}")
     set_target_properties(unityqt-shell-probe PROPERTIES AUTOMOC ON)
     target_include_directories(unityqt-shell-probe PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
     target_link_libraries(unityqt-shell-probe PRIVATE PkgConfig::WAYLAND_CLIENT KF6::Service KF6::KIOGui)
@@ -98,7 +107,7 @@ if(UNITY_STANDALONE_TEST)
         standalone/indicator-backend.cpp standalone/indicator-backend.h
         standalone/workspace-backend.cpp standalone/workspace-backend.h
         standalone/wallpaper-controller.cpp standalone/wallpaper-controller.h
-        "${protocol_header}" "${protocol_code}")
+        "${protocol_header}" "${protocol_code}" "${desktop_header}" "${desktop_code}")
     set_target_properties(unityqt-shell PROPERTIES AUTOMOC ON)
     target_compile_definitions(unityqt-shell PRIVATE UNITYQT_RELEASE_RUNTIME)
     target_include_directories(unityqt-shell PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
@@ -116,7 +125,14 @@ if(UNITY_STANDALONE_TEST)
         add_executable(panel-drag-test tests/panel-drag-test.cpp)
         set_target_properties(panel-drag-test PROPERTIES AUTOMOC ON)
         target_link_libraries(panel-drag-test PRIVATE Qt6::Quick Qt6::Test)
+        # Offscreen fixture for launcher virtual-desktop isolation (no KWin).
+        add_executable(launcher-desktop-test tests/launcher-desktop-test.cpp)
+        set_target_properties(launcher-desktop-test PROPERTIES AUTOMOC ON)
+        target_link_libraries(launcher-desktop-test PRIVATE Qt6::Quick Qt6::Test)
     endif()
+    # Plain windows with chosen app ids for launcher desktop qualification.
+    add_executable(unityqt-desktop-fixture tests/desktop-fixture.cpp)
+    target_link_libraries(unityqt-desktop-fixture PRIVATE Qt6::Widgets)
 endif()
 # The KWin panel-drag plugin is a separate project (kwin-plugin/), built only by
 # install-kwin-window-drag.sh against the exact installed kwin-dev.

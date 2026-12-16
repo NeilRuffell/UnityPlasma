@@ -86,11 +86,28 @@ LauncherSurface {
     onPinMoveRequested: (id,delta) => {
         if (unityNativeActions && unityApplications) unityApplications.movePin(id,delta)
     }
+    // KWin's desktop active on this launcher's output (per-output desktops), else
+    // KWin's active desktop. Empty when KWin offers no virtual desktop state,
+    // which leaves the launcher unfiltered.
+    readonly property string currentDesktop: {
+        const outputs=unityWindowBackend.outputDesktops || {}
+        const name=surface.Screen.name
+        return String((name && outputs[name]) || unityWindowBackend.activeDesktop || "")
+    }
+    // KWin's rule: on_all_desktops, or no desktop membership, means every desktop.
+    function onCurrentDesktop(row) {
+        const desktops=row.desktops || []
+        return !currentDesktop || row.onAllDesktops || desktops.length===0 ||
+            desktops.indexOf(currentDesktop)>=0
+    }
     readonly property var localWindows: {
         const result=[]
         const sx=surface.Screen.virtualX, sy=surface.Screen.virtualY
         const sw=surface.Screen.width, sh=surface.Screen.height
         for (const row of unityWindowBackend.entries) {
+            // Running indicators, counts, grouping and spread use only the windows
+            // of the current virtual desktop; pinned tiles stay regardless.
+            if (!onCurrentDesktop(row)) continue
             const g=row.geometry
             const x=g.x+g.width/2, y=g.y+g.height/2
             if (x>=sx && x<sx+sw && y>=sy && y<sy+sh) {
@@ -101,6 +118,27 @@ LauncherSurface {
         }
         return result
     }
+    // One evidence line per settled change of the indicators this launcher shows
+    // (journal on the host, shell log in nested runs). Window identities only.
+    function desktopEvidence() {
+        const groups={}
+        for (const row of localWindows) {
+            const id=row.pin ? "pin:"+row.pin :
+                row.appId ? "app:"+String(row.appId).toLowerCase().replace(/\.desktop$/,"") : "window:"+row.key
+            groups[id]=(groups[id]||0)+1
+        }
+        return JSON.stringify({output:String(surface.Screen.name||""),desktop:currentDesktop,
+            windows:localWindows.length,groups:groups})
+    }
+    property string loggedDesktopEvidence: ""
+    function logDesktopEvidence() {
+        const evidence=desktopEvidence()
+        if (evidence===loggedDesktopEvidence) return
+        loggedDesktopEvidence=evidence
+        console.info("UNITYQT_LAUNCHER_DESKTOP "+evidence)
+    }
+    onLocalWindowsChanged: Qt.callLater(logDesktopEvidence)
+    onCurrentDesktopChanged: Qt.callLater(logDesktopEvidence)
     function fixtureRow() {
         for (const row of localWindows)
             if (row.caption==="UnityQt Reload Fixture") return row
