@@ -19,16 +19,49 @@ Item {
     }
     readonly property var catalog: unityApplications.catalog
     property alias query: search.text
-    readonly property var results: filterCatalog(catalog,query)
+    property bool fileMode: false
+    readonly property bool fileQueryMatches: fileMode && unityApplications.fileQuery===query.trim()
+    readonly property var results: fileMode
+        ? (fileQueryMatches ? unityApplications.fileResults : [])
+        : filterCatalog(catalog,query)
+    function queueFileSearch() {
+        fileDebounce.stop()
+        if (unityApplications.nativeLauncher) {
+            unityApplications.cancelFileSearch()
+            if (fileMode && unityDashWindow.visible && query.trim().length>=2)
+                fileDebounce.restart()
+        }
+    }
+    Timer {
+        id: fileDebounce
+        interval: 275
+        onTriggered: if (dash.fileMode && unityDashWindow.visible)
+            unityApplications.searchFiles(dash.query)
+    }
+    onFileModeChanged: {
+        queueFileSearch()
+        Qt.callLater(dash.selectFirstResult)
+    }
     readonly property int appCount: catalog.length
     focus: true
     function openDash() {
+        fileMode=false
         query=""
         search.forceActiveFocus()
     }
     Connections {
         target: unityDashWindow
-        function onVisibilityChanged() { if (unityDashWindow.visible) openDash() }
+        function onVisibilityChanged() {
+            if (unityDashWindow.visible) openDash()
+            else if (dash.fileMode) dash.queueFileSearch()
+        }
+    }
+    Connections {
+        target: unityApplications
+        function onFileSearchChanged() {
+            if (dash.fileQueryMatches && !unityApplications.fileSearchPending)
+                Qt.callLater(dash.selectFirstResult)
+        }
     }
     Keys.onEscapePressed: close()
     function selectFirstResult() {
@@ -37,14 +70,17 @@ Item {
             grid.positionViewAtIndex(0,GridView.Contain)
         }
     }
-    onQueryChanged: Qt.callLater(dash.selectFirstResult)
+    onQueryChanged: {
+        if (fileMode) queueFileSearch()
+        Qt.callLater(dash.selectFirstResult)
+    }
     function filterCatalog(list, text) {
         var terms=text.trim().toLowerCase().split(/\s+/).filter(t=>t.length>0)
         return list.filter(e=>terms.every(t=>(e.name+" "+e.description).toLowerCase().indexOf(t)>=0))
     }
     function activate(identity) {
         if (!results.some(e=>e.identity===identity)) return false
-        const accepted=unityApplications.launch(identity)
+        const accepted=fileMode ? unityApplications.openFile(identity) : unityApplications.launch(identity)
         if (accepted) close()
         return accepted
     }
@@ -73,7 +109,7 @@ Item {
                     Controls.TextField {
                         id: search
                         Layout.fillWidth: true
-                        placeholderText: "Search applications"
+                        placeholderText: dash.fileMode ? "Search files by name" : "Search applications"
                         Keys.onDownPressed: {
                             if (grid.count>0) {
                                 dash.selectFirstResult()
@@ -94,9 +130,31 @@ Item {
                         Accessible.name: "Close Dash"
                     }
             }
+            RowLayout {
+                Layout.fillWidth: true
+                visible: unityApplications.nativeLauncher
+                Controls.ButtonGroup { id: lenses }
+                Controls.Button {
+                    text: "Applications"
+                    checkable: true
+                    checked: !dash.fileMode
+                    Controls.ButtonGroup.group: lenses
+                    onClicked: { dash.fileMode=false; search.forceActiveFocus() }
+                }
+                Controls.Button {
+                    text: "Files"
+                    checkable: true
+                    checked: dash.fileMode
+                    Controls.ButtonGroup.group: lenses
+                    onClicked: { dash.fileMode=true; search.forceActiveFocus() }
+                }
+            }
             Text {
                 Layout.fillWidth: true
-                text: dash.query.trim() ? "Applications — "+dash.results.length : "Applications"
+                text: dash.fileMode
+                    ? (dash.fileQueryMatches && unityApplications.fileSearchPending ? "Searching files…" :
+                       "Files — "+dash.results.length+(dash.fileQueryMatches && unityApplications.fileSearchLimited ? " (limited)" : ""))
+                    : dash.query.trim() ? "Applications — "+dash.results.length : "Applications"
                 color: "#f0ede8"
                 font: dash.roleFont(17/13, true)
             }
@@ -157,6 +215,7 @@ Item {
                             y: 61
                             height: 38
                             text: tile.modelData.name
+                            textFormat: Text.PlainText
                             color: "#ffffff"
                             font: dash.roleFont(1, false)
                             horizontalAlignment: Text.AlignHCenter
@@ -168,7 +227,7 @@ Item {
                             id: mouse
                             anchors.fill: parent
                             hoverEnabled: true
-                            acceptedButtons: unityApplications.nativeLauncher ? Qt.LeftButton | Qt.RightButton : Qt.LeftButton
+                            acceptedButtons: unityApplications.nativeLauncher && !dash.fileMode ? Qt.LeftButton | Qt.RightButton : Qt.LeftButton
                             onClicked: event => {
                                 if (event.button===Qt.RightButton) {
                                     pinMenu.x=event.x
@@ -177,13 +236,16 @@ Item {
                                 } else dash.activate(tile.modelData.identity)
                             }
                         }
+                        Controls.ToolTip.visible: dash.fileMode && mouse.containsMouse
+                        Controls.ToolTip.delay: 600
+                        Controls.ToolTip.text: (tile.modelData.description || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
                         Controls.Menu {
                             id: pinMenu
                             popupType: Controls.Popup.Window
                             Controls.MenuItem {
                                 readonly property bool pinned: unityApplications.pinIds.indexOf(tile.modelData.identity)>=0
                                 text: pinned ? "Unlock from Launcher" : "Keep in Launcher"
-                                enabled: unityApplications.nativeLauncher
+                                enabled: unityApplications.nativeLauncher && !dash.fileMode
                                 onTriggered: unityApplications.setPinned(tile.modelData.identity,!pinned)
                             }
                         }
@@ -192,7 +254,10 @@ Item {
                 Text {
                     anchors.centerIn: parent
                     visible: dash.results.length===0
-                    text: dash.appCount ? "No applications found" : "Loading applications…"
+                    text: dash.fileMode
+                        ? (dash.query.trim().length<2 ? "Enter at least two characters" :
+                           (!dash.fileQueryMatches || unityApplications.fileSearchPending) ? "Searching…" : "No files found")
+                        : dash.appCount ? "No applications found" : "Loading applications…"
                     color: "#dfdbd2"
                     font: dash.roleFont(16/13, false)
                 }

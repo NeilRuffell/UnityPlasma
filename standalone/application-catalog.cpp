@@ -1,7 +1,12 @@
 #include "application-catalog.h"
 #include <KApplicationTrader>
 #include <KIO/ApplicationLauncherJob>
+#include <KIO/OpenUrlJob>
 #include <QDir>
+#include <QFile>
+#include <QMimeDatabase>
+#include <QRegularExpression>
+#include <QTimer>
 #include <QFileInfo>
 #include <QStandardPaths>
 #include <QVariantMap>
@@ -137,6 +142,136 @@ bool ApplicationCatalog::openTrash()
     job->setUrls({QUrl(QStringLiteral("trash:/"))});
     connect(job,&KJob::result,this,[](KJob *result) {
         qInfo()<<"UNITYQT_TRASH_OPEN"<<(result->error() ? result->errorString() : QStringLiteral("started"));
+    });
+    job->start();
+    return true;
+}
+
+void ApplicationCatalog::cancelFileSearch()
+{
+    if (!m_nativeLaunch) return;
+    auto *old=m_fileProcess.data();
+    m_fileProcess=nullptr;
+    if (old) {old->kill();old->deleteLater();}
+    m_fileQuery.clear();
+    m_fileResults.clear();
+    m_filePaths.clear();
+    m_fileBuffer.clear();
+    m_fileSearchPending=false;
+    m_fileSearchLimited=false;
+    emit fileSearchChanged();
+}
+
+void ApplicationCatalog::searchFiles(const QString &query)
+{
+    if (!m_nativeLaunch) return;
+    cancelFileSearch();
+    m_fileQuery=query.trimmed();
+    const auto find=QStandardPaths::findExecutable("find");
+    if (m_fileQuery.size()<2 || m_fileQuery.size()>128 || find.isEmpty()) {
+        emit fileSearchChanged();
+        return;
+    }
+
+    // Only standard, real user directories under the canonical home.
+    // No symlinks, no hidden subtrees, no crossing into other mounted filesystems.
+    const QString home=QFileInfo(QDir::homePath()).canonicalFilePath();
+    QStringList roots;
+    for (const auto location:{QStandardPaths::DesktopLocation,QStandardPaths::DocumentsLocation,
+                              QStandardPaths::DownloadLocation,QStandardPaths::PicturesLocation,
+                              QStandardPaths::MusicLocation,QStandardPaths::MoviesLocation}) {
+        const QFileInfo info(QStandardPaths::writableLocation(location));
+        const auto path=info.canonicalFilePath();
+        if (!home.isEmpty() && info.isDir() && !info.isSymLink()
+            && path.startsWith(home+u'/') && !roots.contains(path)) roots.append(path);
+    }
+    if (roots.isEmpty()) {emit fileSearchChanged();return;}
+    QStringList args{"-P"};
+    args.append(roots);
+    args.append(QStringList{"-xdev","-name",".*","-prune","-o","-type","f"});
+    for (const auto &term:m_fileQuery.split(QRegularExpression("\\s+"),Qt::SkipEmptyParts)) {
+        QString pattern=QStringLiteral("*");
+        for (const auto ch:term) {
+            if (QStringLiteral("\\*?[]").contains(ch)) pattern+=u'\\';
+            pattern+=ch;
+        }
+        pattern+=u'*';
+        args.append(QStringList{"-iname",pattern});
+    }
+    args.append("-print0");
+
+    auto *process=new QProcess(this);
+    m_fileProcess=process;
+    m_fileSearchPending=true;
+    emit fileSearchChanged();
+    connect(process,&QProcess::readyReadStandardOutput,this,[this,process]{
+        drainFileSearch(process);
+    });
+    connect(process,&QProcess::readyReadStandardError,this,[process]{
+        process->readAllStandardError(); // Never log private file paths.
+    });
+    connect(process,&QProcess::finished,this,[this,process](int code,QProcess::ExitStatus status){
+        finishFileSearch(process,code!=0 || status!=QProcess::NormalExit);
+    });
+    connect(process,&QProcess::errorOccurred,this,[this,process](QProcess::ProcessError error){
+        if (error==QProcess::FailedToStart) finishFileSearch(process,true);
+    });
+    QTimer::singleShot(1500,process,[this,process]{
+        if (m_fileProcess==process && process->state()!=QProcess::NotRunning) {
+            m_fileSearchLimited=true;
+            process->kill();
+        }
+    });
+    // No shell expansion. Each escaped term is one literal find argument.
+    process->start(find,args);
+}
+
+void ApplicationCatalog::drainFileSearch(QProcess *process)
+{
+    if (m_fileProcess!=process) return;
+    m_fileBuffer.append(process->readAllStandardOutput());
+    while (m_fileResults.size()<80) {
+        const auto end=m_fileBuffer.indexOf('\0');
+        if (end<0) break;
+        const auto path=QFile::decodeName(m_fileBuffer.left(end));
+        m_fileBuffer.remove(0,end+1);
+        if (m_filePaths.contains(path)) continue;
+        m_filePaths.insert(path);
+        const QFileInfo info(path);
+        const auto mime=QMimeDatabase().mimeTypeForFile(path,QMimeDatabase::MatchExtension);
+        m_fileResults.append(QVariantMap{{"identity",path},{"name",info.fileName()},
+            {"description",QDir(QDir::homePath()).relativeFilePath(info.absolutePath())},
+            {"icon",mime.iconName()}});
+    }
+    if (m_fileResults.size()>=80) {
+        m_fileSearchLimited=true;
+        m_fileBuffer.clear();
+        if (process->state()!=QProcess::NotRunning) process->kill();
+    }
+}
+
+void ApplicationCatalog::finishFileSearch(QProcess *process,bool limited)
+{
+    if (m_fileProcess!=process) return;
+    drainFileSearch(process);
+    m_fileProcess=nullptr;
+    m_fileSearchPending=false;
+    m_fileSearchLimited=m_fileSearchLimited || limited;
+    process->deleteLater();
+    qInfo()<<"UNITYQT_FILE_SEARCH_COMPLETE"<<m_fileResults.size()<<"limited"<<m_fileSearchLimited;
+    emit fileSearchChanged();
+}
+
+bool ApplicationCatalog::openFile(const QString &identity)
+{
+    if (!m_nativeLaunch || m_fileSearchPending || !m_filePaths.contains(identity)) return false;
+    const QFileInfo info(identity);
+    if (!info.isFile() || info.isSymLink() || info.canonicalFilePath()!=identity) return false;
+    auto *job=new KIO::OpenUrlJob(QUrl::fromLocalFile(identity),this);
+    job->setRunExecutables(false);
+    job->setShowOpenOrExecuteDialog(false);
+    connect(job,&KJob::result,this,[](KJob *result){
+        qInfo()<<"UNITYQT_FILE_OPEN"<<(result->error() ? "error" : "started");
     });
     job->start();
     return true;

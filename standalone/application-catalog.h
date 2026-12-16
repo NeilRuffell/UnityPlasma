@@ -4,12 +4,20 @@
 #include <KService>
 #include <QHash>
 #include <QStringList>
+#include <QProcess>
+#include <QPointer>
+#include <QSet>
+#include <QByteArray>
 
 class ApplicationCatalog final : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantList catalog READ catalog CONSTANT)
     Q_PROPERTY(QStringList pinIds READ pinIds NOTIFY pinsChanged)
     Q_PROPERTY(bool nativeLauncher READ nativeLauncher CONSTANT)
+    Q_PROPERTY(QString fileQuery READ fileQuery NOTIFY fileSearchChanged)
+    Q_PROPERTY(QVariantList fileResults READ fileResults NOTIFY fileSearchChanged)
+    Q_PROPERTY(bool fileSearchPending READ fileSearchPending NOTIFY fileSearchChanged)
+    Q_PROPERTY(bool fileSearchLimited READ fileSearchLimited NOTIFY fileSearchChanged)
     Q_PROPERTY(QString launchStatus READ launchStatus NOTIFY launchStatusChanged)
 public:
     explicit ApplicationCatalog(QObject *parent=nullptr,bool nativeLaunch=false);
@@ -21,12 +29,28 @@ public:
     Q_INVOKABLE bool movePin(const QString &identity,int delta);
     Q_INVOKABLE bool movePinTo(const QString &identity,int index);
     Q_INVOKABLE bool openTrash();
+    QString fileQuery() const {return m_fileQuery;}
+    QVariantList fileResults() const {return m_fileResults;}
+    bool fileSearchPending() const {return m_fileSearchPending;}
+    bool fileSearchLimited() const {return m_fileSearchLimited;}
+    Q_INVOKABLE void searchFiles(const QString &query);
+    Q_INVOKABLE void cancelFileSearch();
+    Q_INVOKABLE bool openFile(const QString &identity);
     Q_INVOKABLE bool launch(const QString &identity);
 signals:
     void launchStatusChanged();
     void pinsChanged();
+    void fileSearchChanged();
 private:
     bool savePins(const QStringList &ids);
+    void drainFileSearch(QProcess *process);
+    void finishFileSearch(QProcess *process,bool limited);
+    QPointer<QProcess> m_fileProcess;
+    QString m_fileQuery;
+    QVariantList m_fileResults;
+    QSet<QString> m_filePaths;
+    QByteArray m_fileBuffer;
+    bool m_fileSearchPending=false,m_fileSearchLimited=false;
     QStringList m_pinIds;
     QVariantList m_catalog;
     QHash<QString,KService::Ptr> m_services;
