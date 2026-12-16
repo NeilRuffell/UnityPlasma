@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Physical check of the panel clock typography (Unity 7.4.5 indicator label:
-# native general font, regular weight, floor-centred, 1 px #333 outline; see
+# native family at Unity's 11 pt regular, floor-centred, 1 px #333 outline; see
 # docs/clock-typography.md). Shares the panel fixture with the icon size
 # check, which must keep passing. Run inside a UnityQt
 # login after `bash update-standalone.sh` at this revision. No input is
@@ -60,9 +60,9 @@ grep -h '^RESULT' "$dir"/fixture-*.log | tee "$dir/fixture-summary.txt"
 rm -rf "$fixture"
 (( fixture_rc == 0 )) || { echo "Offscreen fixture failed; see fixture-*.log" | tee "$dir/result.txt"; exit 1; }
 cat <<'EOF'
-Look at the clock on the right of the top panel. It should use your normal
-system font at its normal size and weight, with a thin dark outline like the
-window title on the left, and sit vertically centred in the panel.
+Look at the clock on the right of the top panel. It should use your system
+font family at Unity's size and weight (11 pt regular, slightly larger than
+before), with a thin dark outline like the window title, vertically centred.
 EOF
 read -r -p 'Press Enter to capture the screen (Spectacle, no window changes): ' _
 if command -v spectacle >/dev/null; then
@@ -72,7 +72,7 @@ else
 fi
 ask() { local a; read -r -p "$1 [yes / describe the problem]: " a; printf '%s' "$a"; }
 outline=$(ask 'Does the clock text have the same thin dark outline as the title, and look crisp?')
-font=$(ask 'Is it your system font family and size, in regular (not bold) weight?')
+font=$(ask 'Does the clock size and regular weight now match Unity, in your system font family?')
 centre=$(ask 'Is it vertically centred, with icons and spacing unchanged?')
 controls=$(ask 'Does clicking the clock still open its calendar menu?')
 python3 - "$dir/operator.json" "$outline" "$font" "$centre" "$controls" <<'PY'

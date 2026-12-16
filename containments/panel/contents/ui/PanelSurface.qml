@@ -34,6 +34,11 @@ Item {
         else options.pixelSize = Math.max(1, base.pixelSize)
         return Qt.font(options)
     }
+    // Unity 7.4.5 clock: Xenial "Ubuntu 11" regular (ubuntu-settings
+    // 15.10.8 font-name); native family preference retained.
+    readonly property real clockPointSize: 11
+    readonly property font nativeClockFont: Qt.font({family: Application.font.family,
+        pointSize: clockPointSize, weight: Font.Normal, italic: false})
     readonly property font renderedTitleFont: titleLabel.font
     readonly property font renderedClockFont: clockLabel.font
     property string titleText: "Ubuntu Desktop"
@@ -180,8 +185,9 @@ Item {
             height: root.height
         }
         // Unity 7.4.5 draws the clock as an indicator label
-        // (PanelIndicatorEntryView::DrawEntryContent): the general UI font,
-        // regular weight (native family and size kept here), top at
+        // (PanelIndicatorEntryView::DrawEntryContent) in the Xenial default
+        // font "Ubuntu 11": 11 pt, regular weight. The native family is kept;
+        // size and weight are Unity's. Top at
         // floor((panel height - text height) / 2) in logical pixels, and the
         // Ambiance `.unity-panel` text-shadow, a 1 px #333 outline on four
         // sides as already used by the title. See docs/clock-typography.md.
@@ -191,7 +197,7 @@ Item {
             y: Math.floor((root.height - height) / 2)
             text: root.clockText
             color: "#dfdbd2"
-            font: root.useSystemFonts ? Application.font :
+            font: root.useSystemFonts ? root.nativeClockFont :
                 Qt.font({family: "Ubuntu", pixelSize: 13})
             Repeater {
                 model: [{dx:1,dy:0},{dx:-1,dy:0},{dx:0,dy:1},{dx:0,dy:-1}]

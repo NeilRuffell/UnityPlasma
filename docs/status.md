@@ -2,7 +2,7 @@
 
 ## Panel clock typography — candidate, 2026-12-16
 
-Candidate branch `claude/clock-typography` (not in main). Unity 7.4.5 drew the clock as an indicator label: system general font, regular, `#dfdbd2`, Ambiance `.unity-panel` four-sided 1 px `#333` outline, floor-centred. The native clock already matched family, size and weight by following `Application.font`. It now adds the missing outline and uses Unity's explicit vertical formula. Icon sizing and geometry are unchanged. Cloud fixture 22/22 at DPR 1–2, with the mutation detected. **Outstanding:** physical acceptance via `qualify-standalone-clock.sh`. Details: [clock-typography.md](clock-typography.md).
+Candidate branch `claude/clock-typography` (not in main). Unity 7.4.5 drew the clock as an indicator label: system general font, regular, `#dfdbd2`, Ambiance `.unity-panel` four-sided 1 px `#333` outline, floor-centred. The clock keeps the native family, uses Unity's 11 pt regular (operator direction after the first physical run, where the clock was the host's 10 pt), adds the missing outline and uses Unity's explicit vertical formula. Icon sizing and geometry are unchanged. Cloud fixture 22/22 at DPR 1–2, with the mutations detected. First candidate `cd0c08d` physical run: exit 0, shell-only update preserved KWin and windows, outline visible; size rejected. **Outstanding:** physical acceptance via `qualify-standalone-clock.sh`. Details: [clock-typography.md](clock-typography.md).
 
 ## Shared top-panel icon size — integrated into main, 2026-12-16
 

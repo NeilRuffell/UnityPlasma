@@ -18,27 +18,37 @@ Result: the Unity 7 clock was the general UI font at its own size, regular weigh
 
 | Property | Unity 7.4.5 | Before | After |
 |---|---|---|---|
-| Family and size | System general font (Ubuntu 11 by default) | `Application.font` (native) | unchanged; native preference kept |
-| Weight | Regular | Regular | unchanged |
+| Family | System general font (Ubuntu by default) | `Application.font` family | unchanged; native family kept |
+| Size | 11 pt (Xenial `font-name="Ubuntu 11"`) | native size (10 pt on the host) | 11 pt (`clockPointSize`) |
+| Weight | Regular | native weight | explicit regular (`Font.Normal`) |
 | Colour | `#dfdbd2` | `#dfdbd2` | unchanged |
 | Outline | 1 px `#333`, four sides | none | added, matching the title's existing outline |
 | Vertical | `floor((24 - h) / 2)` | anchor centre, which Qt already rounded to the same value in the fixture (y = 4 for h = 15) | explicit Unity formula, independent of Qt's anchor rounding |
 
-So the one visible discrepancy was the missing outline. Size and weight already followed Unity's rule, which is "use the system font", by using the native font. Kubuntu's default size differs from Ubuntu's 11 pt, and that difference is a native preference under the appearance policy. The fixture-only historical glyph path (`useSystemFonts: false`, Ubuntu 13 px) is unchanged.
+The first candidate (`cd0c08d`) only added the outline and kept the native size, reading Unity's rule as "use the system font". The operator directed that size and weight match Unity, and only the family stay native. The second candidate sets the clock to 11 pt regular in the native family. The fixture-only historical glyph path (`useSystemFonts: false`, Ubuntu 13 px) is unchanged. The panel title (native size, bold) is not part of this change.
 
 Not changed: icon size, spacing, slot widths, clock position in the row, the menu MouseArea and panel height. The outline copies are children drawn below the label (`z: -1`) and don't change its size.
 
 ## Verification
 
-Cloud offscreen fixture: `tests/panel-icon-test.cpp`, which now also covers the clock, run on the 26.10 Qt 6.11 / Kirigami runtime at QT_SCALE_FACTOR 1, 1.25, 1.5, 1.75 and 2. 22/22 PASS at each scale:
-- the clock font equals the application font (family, point size, weight, not bold);
+### First candidate `cd0c08d`, physical run
+
+`unityplasma-standalone-clock-XGcKPbXi.zip` (8,480,519 bytes, SHA256 `ab482d01179f3e725b44152abe659b2a790462040d58566a62c9b30e12b898e5`, 20 entries, CRC clean, exit 0). Source and installed revision `cd0c08d…`. Host fixture PASS at all five scales. Shell-only update `unityplasma-standalone-live-update-W8c0Ieax.zip` (15,450 bytes, SHA256 `ad43117e2552b8cd3bb4dc04a6d41c2d686b40c582e7e19d0e0fbe6b4d4e25ae`, exit 0): KWin PID and owner unchanged, window identities identical. The host now has two outputs: eDP-2 at scale 1.5 and HDMI-A-1 at 1.75.
+- The capture shows the outline rendered and the clock centred.
+- Measured against Ubuntu 0.83 TTFs rasterised by PIL, so this is approximate, not a matched Unity capture: the clock digits are about 10 pt Ubuntu Regular (62 px wide at 2× against 67 for 10 pt and 73 for 11 pt). The title is about 10 pt Ubuntu Bold. So the host's general font is about 10 pt, one point under Unity's default.
+- Operator: menus PASS. Outline, font and centring: "match Unity" weight and size. This led to the second candidate.
+
+### Second candidate, cloud offscreen fixture
+
+`tests/panel-icon-test.cpp`, which now also covers the clock, run on the 26.10 Qt 6.11 / Kirigami runtime at QT_SCALE_FACTOR 1, 1.25, 1.5, 1.75 and 2. 22/22 PASS at each scale:
+- the clock font has the application's family at 11 pt, weight 400, not bold or italic;
 - top = floor-centred;
 - exactly four `#333` outline copies at ±1 px, with the same text and font, drawn below the label;
 - the rendered frame contains both label-colour and dark outline pixels in the clock area;
 - all 17 icon-size and layout-invariance checks still pass.
 
-Mutation: main's `PanelSurface.qml` fails 2 checks, the outline and the rendered outline. `panel-drag-test` PASS at DPR 1 and 2.
+Mutations: main's `PanelSurface.qml` fails the outline and rendered-outline checks. The first candidate `cd0c08d` fails the 11 pt check. `panel-drag-test` PASS at DPR 1 and 2.
 
 Limits: fixture only. The fixture has no staged panel background, so the outline was checked against a blank background, and the fixture logs warn that `generated/panel-*.png` is missing. Physical check: `bash update-standalone.sh`, then `bash qualify-standalone-clock.sh`. That gives `~/unityplasma-standalone-clock-*.zip`.
 
-Follow-up, not in scope: the same `.unity-panel` outline applied to global-menu labels in Unity, and they don't have it here yet.
+Follow-up, not in scope: Unity drew global-menu labels with the same `.unity-panel` outline and the 11 pt regular font, and drew the title in Ubuntu Bold 11. Here they still use the native size and have no outline.

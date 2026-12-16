@@ -167,14 +167,14 @@ int main(int argc,char **argv)
               QStringLiteral("%1 valid=%2 painted %3x%4").arg(i->property("source").toString()).arg(valid).arg(pw).arg(ph));
     }
 
-    // Clock typography (Unity 7.4.5 indicator label): native general font and
-    // regular weight, floor-centred top, four-sided 1 px #333 outline.
+    // Clock typography (Unity 7.4.5 indicator label): native family at Unity's
+    // 11 pt regular, floor-centred top, four-sided 1 px #333 outline.
     auto *clock=root->property("clockSlot").value<QQuickItem*>();
     check(clock,"clock-present");
     if (clock) {
         const QFont f=clock->property("font").value<QFont>(), app=QGuiApplication::font();
-        check(f.family()==app.family() && f.pointSizeF()==app.pointSizeF() && f.weight()==app.weight() && !f.bold(),
-              "clock-native-font-regular",QStringLiteral("%1 %2pt w%3 vs %4 %5pt w%6").arg(f.family()).arg(f.pointSizeF()).arg(f.weight())
+        check(f.family()==app.family() && f.pointSizeF()==11 && f.weight()==QFont::Normal && !f.bold() && !f.italic(),
+              "clock-native-family-unity-11pt-regular",QStringLiteral("%1 %2pt w%3 vs %4 %5pt w%6").arg(f.family()).arg(f.pointSizeF()).arg(f.weight())
                   .arg(app.family()).arg(app.pointSizeF()).arg(app.weight()));
         const qreal top=clock->mapToItem(root,QPointF()).y();
         check(top==std::floor((root->height()-clock->height())/2),"clock-top-floor-centred",
