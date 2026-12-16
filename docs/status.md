@@ -1,5 +1,10 @@
 # Remaining work and acceptance gates
 
+## Launcher icon correction — 2026-12-16
+
+Runtime candidate `086ba23d2a777b26384c9b74a63a162253d4dd1a`: asynchronous KWin QIcon transfer, desktop-entry StartupWMClass matching, catalog fallback and grouped icon quality selection. Operator confirmed corrected launcher icons on the physical laptop and approved merge. No application-specific exceptions added. Automated regression matrix and independent runtime event-path verification remain outstanding.
+
+
 **Functional desktop integrated into main — single-monitor physical acceptance:** runtime `86adfcc7a5b6e98488ed028933e8f700e8a1d6c9` (`codex/desktop-ux`). Cloud and host fixtures 315/315 each; guarded update PASS. Operator explicitly accepted all desktop functionality, second copy, rename editor and gestures. Raw physical archive exit 1 is retained as an inconclusive automated copy observation, not a demonstrated runtime defect; checker corrected without runtime changes. No repeat physical gate required. See [desktop UX](desktop-ux.md#final-physical-acceptance-and-integration).
 
 ## Launcher virtual-desktop isolation — integrated into main, 16 December 2026
