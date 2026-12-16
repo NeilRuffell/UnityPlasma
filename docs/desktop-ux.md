@@ -3,7 +3,8 @@
 - Candidate branch: `codex/desktop-ux`
 - First UX runtime: `3f3abf6db88d7ddd61da52ccae77af108d9900e1`
 - Adaptive-label/Trash refinement runtime: `a9edd20fd117160d5fb9673c2e70636d2df0eb29`
-- Current inline rename/bounds runtime: `08ceb310341fda5dd541a53644db6f448869e8f8`
+- Inline rename/bounds runtime: `08ceb310341fda5dd541a53644db6f448869e8f8`
+- Current multiline editor runtime: `86adfcc7a5b6e98488ed028933e8f700e8a1d6c9`
 - Parent: `641a88a1c5268cabb67b7751575d5ea097730d8e` (functional desktop candidate); main remains `b93e5aae1055ba6564089366c2be7e1c86c5c4e5`.
 - The earlier functional desktop passed its scoped operator gate but was subsequently rejected for interaction quality, including unnecessary naming and transfer prompts. It is superseded, not merged. Prior evidence remains valid for the older revision only.
 
@@ -133,3 +134,66 @@ cd ~/Projects/UnityPlasma/source && git fetch origin codex/desktop-ux && git swi
 
 Expected `~/unityplasma-standalone-desktop-ux-XXXXXXXX.zip`. New physical
 qualification pending; main untouched, no merge authorization.
+
+
+## Physical review of inline rename/bounds runtime
+
+Archive `unityplasma-standalone-desktop-ux-d5NH5KdC(1).zip` SHA-256
+`72c53e9a4b6a600699ba483166b0e18270cc5b12ff5afc78664a3cbdf709cde4`:
+outer and guarded-update CRCs clean, exact runtime
+`08ceb310341fda5dd541a53644db6f448869e8f8`. Host fixture 280/280
+and guarded update exit 0 (identical KWin and existing window identities).
+Inspected all 15 fixture captures and the supplied desktop/Dolphin comparison.
+Named rename and exact Trash metadata/payload both PASS; geometry and other
+polish operator answers yes. Operator explicitly confirmed on 16 December:
+selected filename click activates rename, double-click opens normally, Enter
+commits and Escape cancels. Blank `rename-gestures` in the ZIP was an omitted
+answer, **not a functional failure**; record it as operator-confirmed PASS.
+All three previously reported functional defects are operator-confirmed
+corrected (launcher Trash, click-to-rename gestures, bounds). Editor appearance
+remains rejected: single-line input and large selected-cell background.
+Do not repeat accepted launcher Trash or geometry physical gates for a
+presentation-only change.
+
+Outer archive exit remains 1; it cannot be rewritten as all checks PASS.
+Despite yes answers for copy/Undo, both named-copy checkpoints found the
+original `UQ-copy-5w1tdP.txt` and only `UQ-copy-5w1tdP (1).txt`, not two
+copies. The evidence does not establish why. This is a distinct unresolved
+exact-fixture discrepancy; do not infer a demonstrated duplicate/Undo runtime
+defect or claim exact two-copy physical proof. The next focused script asks
+that the first numbered copy complete before the second paste, and verifies
+the unique payload again. No duplication/Undo, Trash or grid code changed.
+
+## Native multiline rename editor refinement
+
+Runtime `86adfcc7a5b6e98488ed028933e8f700e8a1d6c9`: replaces the single-line Qt Quick TextField with
+native TextArea within ScrollView, with a native Frame (normal theme frame,
+not focused input bezel) over the editor palette base. Center-aligned
+filename wraps and selects basename (whole folder name) using native theme
+selection colours; the initial view shows the start of the wrapped name.
+The editor is label-width and fits within the existing cell; long names
+beyond the available two-line height are vertically scrollable rather than
+expanding the grid or hiding neighbouring icons. Suppress only the edited
+tile's selection/hover background; rest of the desktop unchanged. Preserve
+native delayed-click, Enter/Escape, focus-loss, and KIO rename path. No forced
+style, colours, fonts, widget dependency or new runtime dependency.
+
+Final cloud fixture 63/63 at each of DPR 1, 1.25, 1.5, 1.75 and 2 = 315/315.
+Added checks for native basename selection, suppressing icon-cell selection,
+centered multiline wrapping, native framed scroll editor geometry, and
+Escape preserving the file; repeat existing rename, copy/cut and bounds
+regressions. Captured real editor at each scale and inspected DPR 1; the
+native cloud palette differs from the operator's theme. Existing release
+and probe executables unchanged (QML-only runtime change); rebuilt only
+the desktop fixture. No nested or exact historical/physical theme match
+claim. Physical gate is targeted editor appearance/gestures and outstanding
+named-copy verification, with existing guarded shell update and one ZIP.
+
+Run from the active session:
+
+```bash
+cd ~/Projects/UnityPlasma/source && git fetch origin codex/desktop-ux && git switch --detach 86adfcc7a5b6e98488ed028933e8f700e8a1d6c9 && bash qualify-standalone-desktop-ux.sh
+```
+
+Expected `~/unityplasma-standalone-desktop-ux-XXXXXXXX.zip`. Main unchanged;
+no merge until physical editor acceptance and explicit authorization.

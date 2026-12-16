@@ -1,6 +1,6 @@
 # Remaining work and acceptance gates
 
-**Open desktop UX candidate (not merged):** `codex/desktop-ux`, runtime `08ceb310341fda5dd541a53644db6f448869e8f8`. Previous adaptive-label/Trash physical review: host 215/215 and guarded update PASS, operator Trash success for single/multiple files/folders; named-fixture evidence mismatch unresolved. Working Trash untouched; new delayed inline rename and bounds/paging cloud desktop 280/280. New physical and nested gates pending; no merge approval. See [desktop UX](desktop-ux.md).
+**Open desktop UX candidate (not merged):** `codex/desktop-ux`, runtime `86adfcc7a5b6e98488ed028933e8f700e8a1d6c9`. Prior a9edd20/08ceb310 functional desktop corrections operator-confirmed, host 280/280 and guarded update PASS; exact second copy missing at named checkpoint, outer ZIP exit 1 retained. Omitted rename-gestures answer explicitly confirmed PASS. Native multiline editor refinement cloud 315/315; focused physical appearance/gestures and copy checkpoint pending. See [desktop UX](desktop-ux.md).
 
 ## Launcher virtual-desktop isolation — integrated into main, 16 December 2026
 
