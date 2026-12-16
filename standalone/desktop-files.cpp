@@ -1,6 +1,18 @@
 #include "desktop-files.h"
 #include "wallpaper-controller.h"
 #include <KDirLister>
+#include <KDirModel>
+#include <KDesktopFile>
+#include <KFileUtils>
+#include <KUrlMimeData>
+#include <KIO/RenameFileDialog>
+#include <KIO/FileUndoManager>
+#include <KIO/PreviewJob>
+#include <QActionGroup>
+#include <QCollator>
+#include <QProgressDialog>
+#include <QKeySequence>
+#include <climits>
 #include <KFileItemActions>
 #include <KFileItemListProperties>
 #include <KNewFileMenu>
@@ -21,7 +33,7 @@
 #include <QFileSystemWatcher>
 #include <QStyle>
 #include <QIcon>
-#include <QInputDialog>
+#include <QDialog>
 #include <QLineEdit>
 #include <QDebug>
 #include <QMenu>
@@ -37,24 +49,73 @@
 #include <QSet>
 #include <algorithm>
 
+// Slot metadata adapter only; KDE's KDirModel owns the actual file model and
+// decoration data. Incremental Qt model updates avoid resetting every icon
+// and its hover/focus state whenever a file or preview changes.
+class DesktopEntryModel final : public QAbstractListModel {
+public:
+    explicit DesktopEntryModel(QObject *parent):QAbstractListModel(parent) {}
+    int rowCount(const QModelIndex &parent={}) const override {return parent.isValid()?0:m_rows.size();}
+    QVariant data(const QModelIndex &idx,int role) const override {
+        return idx.isValid() && idx.row()<m_rows.size() && role==Qt::UserRole+1 ? m_rows.at(idx.row()) : QVariant{};
+    }
+    QHash<int,QByteArray> roleNames() const override {return {{Qt::UserRole+1,"entry"}};}
+    void sync(const QVariantList &rows) {
+        QSet<QString> desired;
+        for(const auto &row:rows)desired.insert(row.toMap().value("path").toString());
+        for(int i=m_rows.size()-1;i>=0;--i)if(!desired.contains(m_rows.at(i).toMap().value("path").toString())) {
+            beginRemoveRows({},i,i);m_rows.removeAt(i);endRemoveRows();
+        }
+        for(int i=0;i<rows.size();++i) {
+            const auto key=rows.at(i).toMap().value("path").toString();
+            int found=-1;
+            for(int j=i;j<m_rows.size();++j)if(m_rows.at(j).toMap().value("path").toString()==key){found=j;break;}
+            if(found<0) {beginInsertRows({},i,i);m_rows.insert(i,rows.at(i));endInsertRows();}
+            else {
+                if(found!=i) {beginMoveRows({},found,found,{},i);m_rows.move(found,i);endMoveRows();}
+                if(m_rows.at(i)!=rows.at(i)) {m_rows[i]=rows.at(i);emit dataChanged(index(i),index(i),{Qt::UserRole+1});}
+            }
+        }
+    }
+private:
+    QVariantList m_rows;
+};
+
 namespace {
 QString settingsPath() {
     return QDir(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation))
         .filePath("unityqt-desktop-icons.ini");
 }
-class ThemeIcons final : public QQuickImageProvider {
+// KDirModel is the same public KDE directory/decoration model used by Folder
+// View. In particular it resolves custom icons and native overlay emblems.
+class NativeIcons final : public QQuickImageProvider {
 public:
-    ThemeIcons():QQuickImageProvider(QQuickImageProvider::Pixmap) {}
+    explicit NativeIcons(KDirModel *model):QQuickImageProvider(QQuickImageProvider::Pixmap),m_model(model) {}
     QPixmap requestPixmap(const QString &id,QSize *size,const QSize &requested) override {
-        const auto name=QUrl::fromPercentEncoding(id.toUtf8());
-        const bool directory=name=="inode-directory" || name.startsWith("folder");
-        const auto fallback=QApplication::style()->standardIcon(directory?QStyle::SP_DirIcon:QStyle::SP_FileIcon);
-        const auto pix=QIcon::fromTheme(name,fallback)
-            .pixmap(requested.isValid()?requested:QSize(96,96));
+        const auto path=QString::fromUtf8(QByteArray::fromBase64(id.section('/',0,0).toLatin1(),QByteArray::Base64UrlEncoding));
+        QIcon icon;
+        if(m_model) {
+            const auto index=m_model->indexForUrl(QUrl::fromLocalFile(path));
+            if(index.isValid()) icon=qvariant_cast<QIcon>(index.data(Qt::DecorationRole));
+        }
+        if(icon.isNull()) icon=QApplication::style()->standardIcon(QFileInfo(path).isDir()?QStyle::SP_DirIcon:QStyle::SP_FileIcon);
+        const auto pix=icon.pixmap(requested.isValid()?requested:QSize(96,96));
         if(size) *size=pix.size();
         return pix;
     }
+private:
+    QPointer<KDirModel> m_model;
 };
+QString displayName(const KFileItem &item) {
+    // Only present an application's trusted display name; untrusted shortcuts
+    // retain their actual filename and KDirModel's trust warning overlay.
+    if(item.isDesktopFile() && KDesktopFile::isAuthorizedDesktopFile(item.localPath())) {
+        const KDesktopFile file(item.localPath());
+        const auto name=file.readName();
+        if(!name.isEmpty()) return name;
+    }
+    return item.text();
+}
 bool canPaste() {
     const auto *data=QApplication::clipboard()->mimeData();
     return data && (data->hasUrls() || KIO::canPasteMimeData(data));
@@ -68,9 +129,14 @@ bool isShortcut(const KFileItem &item) {
 DesktopFiles::DesktopFiles(QQuickView *window,WallpaperController *wallpaper,const QString &directory)
     :QObject(window),m_window(window),m_wallpaper(wallpaper),
       m_directory(QUrl::fromLocalFile(QDir(directory).absolutePath())),
-      m_lister(new KDirLister(this)),m_newMenu(new KNewFileMenu(this))
+      m_entryModel(new DesktopEntryModel(this)),m_dirModel(new KDirModel(this)),m_lister(m_dirModel->dirLister()),m_newMenu(new KNewFileMenu(this))
 {
     QSettings settings(settingsPath(),QSettings::IniFormat);
+    m_iconSize=qBound(32,settings.value("IconSize",64).toInt(),96);
+    m_showHidden=settings.value("ShowHidden",false).toBool();
+    m_showPreviews=settings.value("ShowPreviews",true).toBool();
+    m_lister->setShowHiddenFiles(m_showHidden);
+    connect(QApplication::clipboard(),&QClipboard::dataChanged,this,&DesktopFiles::clipboardChanged);
     if(settings.value("Directory").toString()==m_directory.toLocalFile()) {
         const auto positions=settings.value("Positions").toMap();
         QSet<int> occupied;
@@ -82,7 +148,7 @@ DesktopFiles::DesktopFiles(QQuickView *window,WallpaperController *wallpaper,con
             }
         }
     }
-    window->engine()->addImageProvider("desktopicon",new ThemeIcons);
+    window->engine()->addImageProvider("desktopicon",new NativeIcons(m_dirModel));
     window->installEventFilter(this);
     m_newMenu->setWorkingDirectory(m_directory);
     m_lister->setAutoUpdate(true);
@@ -92,9 +158,14 @@ DesktopFiles::DesktopFiles(QQuickView *window,WallpaperController *wallpaper,con
     connect(m_lister,&KDirLister::refreshItems,this,[this](const QList<QPair<KFileItem,KFileItem>> &pairs){
         for(const auto &pair:pairs) {
             const auto old=pair.first.url().toLocalFile(), next=pair.second.url().toLocalFile();
+            m_previewRequested.remove(old);m_previewRequested.remove(next);
+            ++m_previewVersions[next];
             if(old!=next && m_positions.contains(old) && !m_positions.contains(next)) {
                 m_positions.insert(next,m_positions.take(old));
                 for(auto &selected:m_selection) if(selected==old)selected=next;
+                if(m_current==old)m_current=next;
+                if(m_anchor==old)m_anchor=next;
+                emit selectionChanged();
             }
         }
         QTimer::singleShot(0,this,&DesktopFiles::refresh);
@@ -122,6 +193,7 @@ DesktopFiles::DesktopFiles(QQuickView *window,WallpaperController *wallpaper,con
     qInfo("UNITYQT_DESKTOP_FILES_READY");
 }
 DesktopFiles::~DesktopFiles() { delete m_menu.data(); }
+QAbstractItemModel *DesktopFiles::entryModel() const {return m_entryModel;}
 int DesktopFiles::lastSlot() const {
     int slot=-1; for(const auto &entry:m_entries) slot=qMax(slot,entry.toMap().value("slot").toInt()); return slot;
 }
@@ -130,6 +202,9 @@ void DesktopFiles::persist() {
     for(auto it=m_positions.begin();it!=m_positions.end();++it) positions.insert(it.key(),it.value());
     QSettings settings(settingsPath(),QSettings::IniFormat);
     settings.setValue("Directory",m_directory.toLocalFile());
+    settings.setValue("IconSize",m_iconSize);
+    settings.setValue("ShowHidden",m_showHidden);
+    settings.setValue("ShowPreviews",m_showPreviews);
     settings.setValue("Positions",positions);
     settings.sync();
     if(settings.status()!=QSettings::NoError) qWarning("UNITYQT_DESKTOP_POSITION_SAVE_FAILED");
@@ -140,24 +215,50 @@ void DesktopFiles::refresh() {
         const auto path=item.url().toLocalFile();
         if(!path.isEmpty() && (QFileInfo::exists(path) || QFileInfo(path).isSymLink())) m_items.insert(path,item);
     }
+    for(auto it=m_previewRequested.begin();it!=m_previewRequested.end();) {
+        if(!m_items.contains(*it)) it=m_previewRequested.erase(it); else ++it;
+    }
     // Initial listing can arrive in batches. Retain stored slots until listing
     // completes; only discard absent entries once the lister is finished.
     if(m_lister->isFinished()) {
         for(auto it=m_positions.begin();it!=m_positions.end();) {
-            if(!m_items.contains(it.key())) it=m_positions.erase(it); else ++it;
+            if(!m_items.contains(it.key()) && !QFileInfo::exists(it.key()) && !QFileInfo(it.key()).isSymLink()) it=m_positions.erase(it); else ++it;
         }
     }
     auto keys=m_items.keys();
     std::sort(keys.begin(),keys.end(),[this](const auto &a,const auto &b){
-        return QString::localeAwareCompare(m_items.value(a).text(),m_items.value(b).text())<0;
+        QCollator collator;collator.setNumericMode(true);collator.setCaseSensitivity(Qt::CaseInsensitive);
+        return collator.compare(displayName(m_items.value(a)),displayName(m_items.value(b)))<0;
     });
     QSet<int> used;
     for(int slot:m_positions) used.insert(slot);
-    int slot=0;
     for(const auto &path:keys) if(!m_positions.contains(path)) {
-        while(used.contains(slot)) ++slot;
-        m_positions.insert(path,slot); used.insert(slot++);
+        const int slot=availableSlot(used);
+        m_positions.insert(path,slot); used.insert(slot);
     }
+    // KDE's asynchronous preview worker, respecting its plugin and size policy.
+    KFileItemList previews;
+    if(m_showPreviews && m_lister->isFinished() && !m_items.isEmpty()) {
+        for(const auto &path:keys) {
+            const auto item=m_items.value(path);
+            if(!item.isDir() && item.mimetype().startsWith("image/") && !m_previewRequested.contains(path)) {
+                previews.append(item);m_previewRequested.insert(path);
+            }
+        }
+        if(!previews.isEmpty() && !KIO::PreviewJob::defaultPlugins().isEmpty()) {
+            auto *job=KIO::filePreview(previews,QSize(192,192));
+            connect(job,&KIO::PreviewJob::gotPreview,this,[this](const KFileItem &item,const QPixmap &pix){
+                const auto path=item.localPath();
+                if(!m_showPreviews || !m_items.contains(path) || m_items.value(path).time(KFileItem::ModificationTime)!=item.time(KFileItem::ModificationTime))return;
+                const auto idx=m_dirModel->indexForUrl(item.url());
+                if(idx.isValid()) {
+                    m_dirModel->setData(idx,QIcon(pix),Qt::DecorationRole);
+                    ++m_previewVersions[path];rebuild();
+                }
+            });
+        }
+    }
+    if(!m_items.contains(m_current))m_current.clear();
     setSelection(m_selection);
     rebuild();
     if(m_lister->isFinished()) persist();
@@ -166,24 +267,26 @@ void DesktopFiles::rebuild() {
     QVariantList entries;
     for(auto it=m_items.begin();it!=m_items.end();++it) {
         const auto &item=it.value();
-        entries.append(QVariantMap{{"path",it.key()},{"name",item.text()},
-            {"icon",QString::fromLatin1(QUrl::toPercentEncoding(item.iconName()))},
+        entries.append(QVariantMap{{"path",it.key()},{"name",displayName(item)},
+            {"fileName",item.text()},{"type",item.mimeComment()},{"hidden",item.isHidden()},
+            {"icon",QString::fromLatin1(it.key().toUtf8().toBase64(QByteArray::Base64UrlEncoding|QByteArray::OmitTrailingEquals))+"/"+QString::number(m_previewVersions.value(it.key()))},
             {"slot",m_positions.value(it.key())},{"folder",item.isDir()}});
     }
     std::sort(entries.begin(),entries.end(),[](const auto &a,const auto &b){
         return a.toMap().value("slot").toInt()<b.toMap().value("slot").toInt();
     });
-    if(entries!=m_entries) {m_entries=entries; emit entriesChanged();}
+    if(entries!=m_entries) {m_entries=entries;m_entryModel->sync(entries); emit entriesChanged();}
 }
 void DesktopFiles::setSelection(const QStringList &paths) {
     QStringList result;
     for(const auto &path:paths) if(m_items.contains(path) && !result.contains(path)) result.append(path);
     if(result!=m_selection) {m_selection=result; emit selectionChanged();}
 }
-void DesktopFiles::clearSelection() {setSelection({});m_anchor.clear();}
+void DesktopFiles::clearSelection() {m_anchor.clear();m_current.clear();setSelection({});emit selectionChanged();}
 void DesktopFiles::selectAll() {setSelection(m_items.keys());}
 void DesktopFiles::select(const QString &path,int modifiers) {
     if(!m_items.contains(path)) return;
+    m_current=path;
     if((modifiers&Qt::ShiftModifier) && m_items.contains(m_anchor)) {
         const int first=qMin(m_positions.value(path),m_positions.value(m_anchor));
         const int last=qMax(m_positions.value(path),m_positions.value(m_anchor));
@@ -196,6 +299,7 @@ void DesktopFiles::select(const QString &path,int modifiers) {
         if(!paths.removeOne(path)) paths.append(path);
         setSelection(paths); m_anchor=path;
     } else {setSelection({path});m_anchor=path;}
+    emit selectionChanged();
 }
 void DesktopFiles::selectSlots(int left,int top,int right,int bottom,int columns,bool extend) {
     if(columns<=0)return;
@@ -213,11 +317,25 @@ QString DesktopFiles::pathAtSlot(int slot) const {
 }
 void DesktopFiles::navigate(int delta,bool extend) {
     if(m_entries.isEmpty())return;
-    int slot=m_selection.isEmpty()?m_entries.first().toMap().value("slot").toInt():m_positions.value(m_selection.last())+delta;
-    slot=qBound(0,slot,lastSlot());
-    auto path=pathAtSlot(slot);
-    while(path.isEmpty() && slot>=0 && slot<=lastSlot()) {slot+=delta<0?-1:1;path=pathAtSlot(slot);}
-    if(!path.isEmpty()) select(path,extend?Qt::ShiftModifier:Qt::NoModifier);
+    if(!m_items.contains(m_current)) {
+        select(m_entries.first().toMap().value("path").toString(),0);
+        return;
+    }
+    const int cols=qMax(1,m_window->rootObject()->property("iconColumns").toInt());
+    const int origin=m_positions.value(m_current);
+    QString best;
+    int bestPrimary=INT_MAX,bestSecondary=INT_MAX;
+    for(auto it=m_items.begin();it!=m_items.end();++it) {
+        const int slot=m_positions.value(it.key());
+        const int dx=slot%cols-origin%cols,dy=slot/cols-origin/cols;
+        const bool horizontal=qAbs(delta)==1;
+        const int primary=(horizontal?dx:dy)*(delta<0?-1:1);
+        const int secondary=qAbs(horizontal?dy:dx);
+        if(primary>0 && (secondary<bestSecondary || (secondary==bestSecondary && primary<bestPrimary))) {
+            best=it.key();bestPrimary=primary;bestSecondary=secondary;
+        }
+    }
+    if(!best.isEmpty())select(best,extend?Qt::ShiftModifier:Qt::NoModifier);
 }
 QList<QUrl> DesktopFiles::urls() const {
     QList<QUrl> result;
@@ -243,40 +361,117 @@ void DesktopFiles::openUrl(const QUrl &url) {
 void DesktopFiles::open() {for(const auto &url:urls()) openUrl(url);}
 void DesktopFiles::cutOrCopy(bool cut) {
     if(urls().isEmpty())return;
+    const KFileItemListProperties props(selectedItems());
+    if(cut ? !props.supportsMoving() : !props.supportsReading())return;
     auto *data=new QMimeData;
-    data->setUrls(urls());
+    KUrlMimeData::setUrls(urls(),urls(),data);
+    if(QGuiApplication::platformName().startsWith("wayland")) KUrlMimeData::exportUrlsToPortal(data);
     KIO::setClipboardDataCut(data,cut);
     QApplication::clipboard()->setMimeData(data);
 }
+// Show native Qt progress only for sustained transfers, and never while a
+// naming/conflict dialog is waiting for input. The KIO job remains cancellable.
+void DesktopFiles::trackTransfer(KJob *job) {
+    if(!job)return;
+    auto *timer=new QTimer(job);
+    timer->setInterval(1200);
+    auto create=[this,job,timer]() {
+        if(QApplication::activeModalWidget())return;
+        for(auto *widget:QApplication::topLevelWidgets())
+            if(widget->isVisible() && qobject_cast<QDialog*>(widget))return;
+        timer->stop();
+        auto *progress=new QProgressDialog(tr("Transferring files…"),tr("Cancel"),0,100);
+        progress->setWindowTitle(tr("File Transfer"));
+        progress->setAttribute(Qt::WA_DeleteOnClose);
+        progress->setWindowModality(Qt::NonModal);
+        progress->setMinimumDuration(0);
+        progress->setAutoClose(false);
+        progress->setAutoReset(false);
+        progress->setValue(int(job->percent()));
+        progress->winId();
+        progress->windowHandle()->setTransientParent(m_window);
+        connect(job,&KJob::percentChanged,progress,[progress](KJob *,unsigned long p){progress->setValue(int(p));});
+        connect(job,&KJob::finished,progress,[job,progress]{
+            QObject::disconnect(progress,nullptr,job,nullptr);progress->close();
+        });
+        connect(progress,&QProgressDialog::canceled,job,[job]{job->kill(KJob::EmitResult);});
+        progress->show();
+    };
+    connect(timer,&QTimer::timeout,this,create);timer->start();
+}
+void DesktopFiles::duplicateInto(const QList<QUrl> &sources,const QUrl &dir) {
+    for(const auto &src:sources) {
+        const auto name=KFileUtils::suggestName(dir,src.fileName());
+        const auto dest=QUrl::fromLocalFile(QDir(dir.toLocalFile()).filePath(name));
+        auto *job=KIO::copyAs(src,dest,KIO::HideProgressInfo);
+        job->setAutoRename(true); // race-safe: a concurrent new file must not be overwritten.
+        configureJob(job);
+        KIO::FileUndoManager::self()->recordJob(KIO::FileUndoManager::Copy,{src},dir,job);
+        trackTransfer(job);
+    }
+}
+void DesktopFiles::duplicate() {duplicateInto(urls(),m_directory);}
 void DesktopFiles::pasteInto(const QUrl &dir) {
     if(!QFileInfo(dir.toLocalFile()).isDir()) return;
     const auto *data=QApplication::clipboard()->mimeData();
-    if(data && canPaste()) configureJob(KIO::paste(data,dir));
+    if(!data || !canPaste())return;
+    if(data->hasUrls()) {
+        const auto source=KUrlMimeData::urlsFromMimeData(data,KUrlMimeData::PreferLocalUrls);
+        bool cut=KIO::isClipboardDataCut(data);
+        QList<QUrl> same,other;
+        const auto dest=QFileInfo(dir.toLocalFile()).canonicalFilePath();
+        for(const auto &url:source) {
+            if(url.isLocalFile() && QFileInfo(url.toLocalFile()).absoluteDir().canonicalPath()==dest) same.append(url);
+            else other.append(url);
+        }
+        if(!cut && !same.isEmpty())duplicateInto(same,dir);
+        if(other.isEmpty())return; // cut/paste in its own directory is a no-op
+        // Native KIO PasteJob retains clipboard updates and undo semantics.
+        // Use it unchanged for the ordinary case; mixed clipboard entries
+        // exclude the already-handled same-directory items.
+        if(same.isEmpty()) {
+            auto *job=KIO::paste(data,dir,KIO::HideProgressInfo);
+            configureJob(job);
+            connect(job,&KIO::PasteJob::copyJobStarted,this,[this](KIO::CopyJob *copy){trackTransfer(copy);});
+        } else {
+            // PasteJob stores a pointer to the mime data until its asynchronous start.
+            auto *jobData=new QMimeData;
+            KUrlMimeData::setUrls(other,other,jobData);KIO::setClipboardDataCut(jobData,cut);
+            auto *job=KIO::paste(jobData,dir,KIO::HideProgressInfo);
+            jobData->setParent(job);
+            configureJob(job);
+            connect(job,&KIO::PasteJob::copyJobStarted,this,[this](KIO::CopyJob *copy){trackTransfer(copy);});
+        }
+    } else {
+        configureJob(KIO::paste(data,dir,KIO::HideProgressInfo));
+    }
 }
 void DesktopFiles::paste() {pasteInto(m_directory);}
 void DesktopFiles::rename() {
     const auto items=selectedItems();
-    if(items.size()!=1)return;
-    const auto item=items.first();
-    bool ok=false;
-    const auto name=QInputDialog::getText(nullptr,tr("Rename"),tr("New name:"),QLineEdit::Normal,item.name(),&ok);
-    if(!ok || name==item.name())return;
-    if(name.isEmpty() || name=="." || name==".." || name.contains('/') || name.contains(QChar::Null)) {
-        QMessageBox::warning(nullptr,tr("Rename"),tr("Not a valid file name."));return;
-    }
-    const auto target=QUrl::fromLocalFile(QDir(m_directory.toLocalFile()).filePath(name));
-    if(QFileInfo::exists(target.toLocalFile()) || QFileInfo(target.toLocalFile()).isSymLink()) {
-        QMessageBox::warning(nullptr,tr("Rename"),tr("An item with that name already exists."));return;
-    }
-    configureJob(KIO::moveAs(item.url(),target));
+    if(items.isEmpty() || !KFileItemListProperties(items).supportsMoving())return;
+    auto *dialog=new KIO::RenameFileDialog(items,nullptr);
+    dialog->winId();dialog->windowHandle()->setTransientParent(m_window);
+    dialog->show();
+}
+void DesktopFiles::properties() {
+    const auto items=selectedItems();
+    if(!items.isEmpty()) KPropertiesDialog::showDialog(items,nullptr,false);
+}
+void DesktopFiles::undo() {
+    auto *manager=KIO::FileUndoManager::self();
+    if(manager->isUndoAvailable())manager->undo();
 }
 void DesktopFiles::trash() {
-    const auto selected=urls(); if(selected.isEmpty())return;
+    const auto selected=urls(); if(selected.isEmpty() || !KFileItemListProperties(selectedItems()).supportsDeleting())return;
     if(QMessageBox::question(nullptr,tr("Move to Trash"),tr("Move %n selected item(s) to Trash?",nullptr,selected.size()),
         QMessageBox::Yes|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Yes)return;
     // Deliberately no DeleteOrTrashJob: that class can offer permanent deletion
     // if no Trash exists. This operation must only ever trash.
-    configureJob(KIO::trash(selected));
+    auto *job=KIO::trash(selected,KIO::HideProgressInfo);
+    configureJob(job);
+    KIO::FileUndoManager::self()->recordJob(KIO::FileUndoManager::Trash,selected,QUrl("trash:/"),job);
+    trackTransfer(job);
 }
 void DesktopFiles::createFolder() {
     if(!QFileInfo(m_directory.toLocalFile()).isDir()) {
@@ -292,12 +487,67 @@ void DesktopFiles::arrange(int mode) {
         const auto first=m_items.value(a),second=m_items.value(b);
         if(mode==1 && first.isDir()!=second.isDir())return first.isDir();
         if(mode==2 && first.mimetype()!=second.mimetype())return first.mimetype()<second.mimetype();
-        const int cmp=QString::localeAwareCompare(first.text(),second.text());
+        QCollator collator;collator.setNumericMode(true);collator.setCaseSensitivity(Qt::CaseInsensitive);
+        const int cmp=collator.compare(displayName(first),displayName(second));
         return cmp==0?a<b:cmp<0;
     });
     m_positions.clear();
-    for(int i=0;i<keys.size();++i)m_positions.insert(keys[i],i);
+    QSet<int> occupied;
+    for(const auto &key:keys) {const int slot=availableSlot(occupied);occupied.insert(slot);m_positions.insert(key,slot);}
     persist();rebuild();
+}
+int DesktopFiles::availableSlot(const QSet<int> &used,int fallback) const {
+    const auto *root=m_window->rootObject();
+    const int cols=root?qMax(1,root->property("iconColumns").toInt()):1;
+    const int rows=root?qMax(1,root->property("iconRows").toInt()):1;
+    // Desktop convention: fill down the left column, then the next column.
+    for(int col=0;col<cols;++col)
+        for(int row=0;row<rows;++row) if(!used.contains(row*cols+col))return row*cols+col;
+    while(used.contains(fallback))++fallback;
+    return fallback;
+}
+void DesktopFiles::setIconSize(int size) {
+    if(size<32 || size>96 || m_iconSize==size)return;
+    m_iconSize=size;persist();emit appearanceChanged();
+}
+void DesktopFiles::setShowHidden(bool show) {
+    if(m_showHidden==show)return;
+    m_showHidden=show;m_lister->setShowHiddenFiles(show);m_lister->emitChanges();persist();emit appearanceChanged();
+}
+void DesktopFiles::refreshView(){m_lister->updateDirectory(m_directory);}
+QStringList DesktopFiles::cutPaths() const {
+    QStringList paths;const auto *data=QApplication::clipboard()->mimeData();
+    if(data && KIO::isClipboardDataCut(data))for(const auto &url:data->urls())if(url.isLocalFile())paths.append(url.toLocalFile());
+    return paths;
+}
+void DesktopFiles::beginBand(bool extend) {m_bandBase=extend?m_selection:QStringList{};if(!extend)clearSelection();}
+void DesktopFiles::updateBand(int left,int top,int right,int bottom,int columns) {
+    if(columns<=0)return;
+    QStringList paths=m_bandBase;
+    for(auto it=m_items.begin();it!=m_items.end();++it) {
+        const int slot=m_positions.value(it.key());
+        if(slot%columns>=left && slot%columns<=right && slot/columns>=top && slot/columns<=bottom)
+            paths.append(it.key());
+    }
+    setSelection(paths);
+}
+void DesktopFiles::endBand(){m_bandBase.clear();if(!m_selection.isEmpty() && !m_selection.contains(m_current)) {m_current=m_selection.first();m_anchor=m_current;emit selectionChanged();}}
+void DesktopFiles::selectByName(const QString &text) {
+    if(text.isEmpty())return;
+    for(const auto &entry:m_entries) {
+        auto row=entry.toMap();
+        if(row.value("name").toString().startsWith(text,Qt::CaseInsensitive)) {
+            select(row.value("path").toString(),0);return;
+        }
+    }
+}
+void DesktopFiles::keyboardMenu() {
+    const auto root=m_window->rootObject();if(!root)return;
+    const int cols=qMax(1,root->property("iconColumns").toInt());
+    const int slot=m_positions.value(m_current,0);
+    menu(64+slot%cols*root->property("cellWidth").toInt()+16,
+         24+slot/cols*root->property("cellHeight").toInt()-int(root->property("iconScroll").toReal())+16,
+         m_selection.contains(m_current)?m_current:QString());
 }
 void DesktopFiles::menu(int x,int y,const QString &path) {
     if(!path.isEmpty() && !m_selection.contains(path))select(path,0);
@@ -308,19 +558,37 @@ void DesktopFiles::menu(int x,int y,const QString &path) {
     menu->setScreen(m_window->screen());menu->winId();
     menu->windowHandle()->setTransientParent(m_window);
     if(path.isEmpty()) {
-        menu->addAction(tr("Create Folder…"),this,&DesktopFiles::createFolder);
+        menu->addAction(QIcon::fromTheme("folder-new"),tr("Create Folder…"),this,&DesktopFiles::createFolder,QKeySequence("Ctrl+Shift+N"));
         m_newMenu->checkUpToDate();
         // Native KDE templates, including any user-installed XDG templates.
-        auto *templates=menu->addAction(tr("Create Document"));
+        auto *templates=menu->addAction(QIcon::fromTheme("document-new"),tr("Create New"));
         templates->setMenu(m_newMenu->menu());
         templates->setEnabled(QFileInfo(m_directory.toLocalFile()).isDir());
-        auto *pasteAction=menu->addAction(tr("Paste"),this,&DesktopFiles::paste);
+        auto *pasteAction=menu->addAction(QIcon::fromTheme("edit-paste"),tr("Paste"),this,&DesktopFiles::paste,QKeySequence::Paste);
         pasteAction->setEnabled(canPaste());
+        auto *undoAction=menu->addAction(QIcon::fromTheme("edit-undo"),tr("Undo"),this,&DesktopFiles::undo,QKeySequence::Undo);
+        undoAction->setEnabled(KIO::FileUndoManager::self()->isUndoAvailable());
+        menu->addSeparator();
+        auto *sizeMenu=menu->addMenu(tr("Icon Size"));
+        auto *sizes=new QActionGroup(sizeMenu);sizes->setExclusive(true);
+        for(const auto size:{32,48,64,96}) {
+            auto *action=sizeMenu->addAction(tr("%1 px").arg(size),this,[this,size]{setIconSize(size);});
+            sizes->addAction(action);action->setCheckable(true);action->setChecked(m_iconSize==size);
+        }
+        auto *hidden=menu->addAction(tr("Show Hidden Files"),this,[this]{setShowHidden(!m_showHidden);},QKeySequence("Ctrl+H"));
+        hidden->setCheckable(true);hidden->setChecked(m_showHidden);
+        auto *previews=menu->addAction(tr("Show Previews"),this,[this]{
+            m_showPreviews=!m_showPreviews;m_previewRequested.clear();
+            m_dirModel->clearAllPreviews();for(auto &version:m_previewVersions)++version;
+            persist();refresh();
+        });
+        previews->setCheckable(true);previews->setChecked(m_showPreviews);
         auto *sort=menu->addMenu(tr("Arrange Icons"));
         sort->addAction(tr("By Name"),this,[this]{arrange(0);});
         sort->addAction(tr("Folders First"),this,[this]{arrange(1);});
         sort->addAction(tr("By Type"),this,[this]{arrange(2);});
-        menu->addAction(tr("Open Desktop Folder"),this,[this]{openUrl(m_directory);});
+        menu->addAction(tr("Refresh"),this,&DesktopFiles::refreshView,QKeySequence::Refresh);
+        menu->addAction(QIcon::fromTheme("folder-open"),tr("Open Desktop Folder"),this,[this]{openUrl(m_directory);});
         if(m_wallpaper) {
             menu->addSeparator();
             menu->addAction(tr("Change Desktop Background…"),m_wallpaper,&WallpaperController::choose);
@@ -328,8 +596,9 @@ void DesktopFiles::menu(int x,int y,const QString &path) {
             clear->setEnabled(!m_wallpaper->wallpaper().isEmpty());
         }
     } else {
-        menu->addAction(tr("Open"),this,&DesktopFiles::open);
+        menu->addAction(QIcon::fromTheme("document-open"),tr("Open"),this,&DesktopFiles::open);
         const auto items=selectedItems();
+        const KFileItemListProperties props(items);
         bool safeOpenWith=!items.isEmpty();
         for(const auto &item:items) if(item.isDir() || isShortcut(item))safeOpenWith=false;
         if(safeOpenWith) {
@@ -338,29 +607,51 @@ void DesktopFiles::menu(int x,int y,const QString &path) {
             actions->insertOpenWithActionsTo(nullptr,menu,{});
         }
         menu->addSeparator();
-        menu->addAction(tr("Cut"),this,[this]{cutOrCopy(true);});
-        menu->addAction(tr("Copy"),this,[this]{cutOrCopy(false);});
+        menu->addAction(QIcon::fromTheme("edit-cut"),tr("Cut"),this,[this]{cutOrCopy(true);},QKeySequence::Cut)->setEnabled(props.supportsMoving());
+        menu->addAction(QIcon::fromTheme("edit-copy"),tr("Copy"),this,[this]{cutOrCopy(false);},QKeySequence::Copy)->setEnabled(props.supportsReading());
+        menu->addAction(tr("Duplicate"),this,&DesktopFiles::duplicate,QKeySequence("Ctrl+D"))->setEnabled(props.supportsReading());
         if(items.size()==1 && items.first().isDir()) {
             auto *pasteAction=menu->addAction(tr("Paste"),this,[this,url=items.first().url()]{pasteInto(url);});
             pasteAction->setEnabled(canPaste());
         }
-        menu->addAction(tr("Rename…"),this,&DesktopFiles::rename)->setEnabled(items.size()==1);
-        menu->addAction(tr("Move to Trash"),this,&DesktopFiles::trash);
+        menu->addAction(tr("Rename…"),this,&DesktopFiles::rename,QKeySequence(Qt::Key_F2))->setEnabled(props.supportsMoving());
+        menu->addAction(QIcon::fromTheme("user-trash"),tr("Move to Trash"),this,&DesktopFiles::trash,QKeySequence(Qt::Key_Delete))->setEnabled(props.supportsDeleting());
         menu->addSeparator();
-        menu->addAction(tr("Properties"),this,[this]{KPropertiesDialog::showDialog(selectedItems(),nullptr,false);});
+        if(!items.isEmpty()) {
+            auto *nativeActions=new KFileItemActions(menu);
+            nativeActions->setItemListProperties(props);
+            nativeActions->addActionsTo(menu,KFileItemActions::MenuActionSource::Services);
+        }
+        menu->addAction(tr("Properties"),this,&DesktopFiles::properties,QKeySequence("Alt+Return"));
     }
     menu->popup(m_window->mapToGlobal(QPoint(x,y)));
     if(menu->isVisible()) qInfo(path.isEmpty()?"UNITYQT_WALLPAPER_MENU":"UNITYQT_DESKTOP_ITEM_MENU");
 }
 void DesktopFiles::reposition(const QStringList &paths,int slot) {
     if(paths.isEmpty() || slot<0 || slot>=100000)return;
-    // Keep the group together and never overlap another icon. If needed, find the
-    // next free slot for each dragged item.
     QSet<int> used;
     for(auto it=m_positions.begin();it!=m_positions.end();++it) if(!paths.contains(it.key()))used.insert(it.value());
+    const auto root=m_window->rootObject();
+    const int cols=root?qMax(1,root->property("iconColumns").toInt()):1;
+    const int anchor=m_positions.value(paths.first(),slot);
+    QHash<QString,int> proposed;
+    bool fits=true;
     for(const auto &path:paths) if(m_items.contains(path)) {
-        while(used.contains(slot))++slot;
-        m_positions.insert(path,slot);used.insert(slot++);
+        const int original=m_positions.value(path);
+        const int x=slot%cols+original%cols-anchor%cols;
+        const int y=slot/cols+original/cols-anchor/cols;
+        const int dest=y*cols+x;
+        if(x<0 || x>=cols || y<0 || dest>=100000 || used.contains(dest)) {fits=false;break;}
+        proposed.insert(path,dest);
+    }
+    if(fits)for(auto it=proposed.begin();it!=proposed.end();++it)m_positions.insert(it.key(),it.value());
+    else {
+        // If the shape cannot fit, keep all items visible without displacing
+        // another icon; follow the requested target with adjacent free slots.
+        for(const auto &path:paths) if(m_items.contains(path)) {
+            while(used.contains(slot))++slot;
+            m_positions.insert(path,slot);used.insert(slot++);
+        }
     }
     persist();rebuild();
 }
@@ -371,9 +662,9 @@ void DesktopFiles::startDrag(const QString &path) {
     m_dragPaths.removeOne(path);m_dragPaths.prepend(path);
     auto *drag=new QDrag(m_window);
     auto *mime=new QMimeData;
-    mime->setUrls(urls());
+    KUrlMimeData::setUrls(urls(),urls(),mime);
     drag->setMimeData(mime);
-    drag->setPixmap(QIcon::fromTheme(m_items.value(path).iconName()).pixmap(48,48));
+    drag->setPixmap(qvariant_cast<QIcon>(m_dirModel->indexForUrl(QUrl::fromLocalFile(path)).data(Qt::DecorationRole)).pixmap(m_iconSize,m_iconSize));
     drag->exec(Qt::CopyAction|Qt::MoveAction|Qt::LinkAction,Qt::MoveAction);
     drag->deleteLater();
     m_dragPaths.clear();
@@ -396,12 +687,17 @@ bool DesktopFiles::eventFilter(QObject *object,QEvent *event) {
     const auto path=pathAtSlot(slot);
     const bool folder=m_items.contains(path) && m_items.value(path).isDir() && !m_dragPaths.contains(path);
     if(!m_dragPaths.isEmpty() && !folder) {
+        if(drop->modifiers()&Qt::ControlModifier) {
+            duplicateInto(drop->mimeData()->urls(),m_directory);
+            drop->setDropAction(Qt::CopyAction);drop->accept();return true;
+        }
         reposition(m_dragPaths,slot);
         drop->setDropAction(Qt::MoveAction);drop->accept();return true;
     }
     const auto dest=folder?m_items.value(path).url():m_directory;
     if(!QFileInfo(dest.toLocalFile()).isDir())return false;
-    auto *job=KIO::drop(drop,dest);
+    auto *job=KIO::drop(drop,dest,KIO::HideProgressInfo);
+    connect(job,&KIO::DropJob::copyJobStarted,this,[this](KIO::CopyJob *copy){trackTransfer(copy);});
     configureJob(job);
     drop->acceptProposedAction();return true;
 }

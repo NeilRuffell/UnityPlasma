@@ -7,6 +7,9 @@
 #include <QFile>
 #include <QImage>
 #include <QMenu>
+#include <QDialog>
+#include <QProgressDialog>
+#include <KFileUtils>
 #include "../standalone/wallpaper-controller.h"
 #include <QMimeData>
 #include <QQmlContext>
@@ -60,6 +63,7 @@ int main(int argc,char **argv) {
         view.setResizeMode(QQuickView::SizeRootObjectToView);
         view.resize(640,480);
         view.setSource(QUrl::fromLocalFile(QString::fromLocal8Bit(argv[1])));
+        if(view.rootObject()) view.rootObject()->setProperty("singleClickActivation",false);
         view.show();
         return files;
     };
@@ -71,14 +75,28 @@ int main(int argc,char **argv) {
         check(waitFor([&]{return slot(files,a)>=0 && slot(files,b)>=0;}),"list initial file and folder");
         if(view.status()!=QQuickView::Ready || slot(files,a)<0)return 1;
         files->arrange(0);
-        auto point=[&](int index){return QPoint(64+index%5*104+50,24+index/5*100+45);};
+        const auto root=view.rootObject();
+        const int cols=root->property("iconColumns").toInt();
+        const int cw=root->property("cellWidth").toInt(), ch=root->property("cellHeight").toInt();
+        auto point=[&](int index){return QPoint(64+index%cols*cw+cw/2,24+index/cols*ch+ch/3);};
         QTest::mouseClick(&view,Qt::LeftButton,Qt::NoModifier,point(slot(files,a)));
         check(files->selection()==QStringList{a},"pointer selects file");
         QTest::mouseClick(&view,Qt::LeftButton,Qt::ControlModifier,point(slot(files,b)));
         check(files->selection().size()==2,"control selects multiple");
         files->clearSelection();
-        files->selectSlots(0,0,4,1,5,false);
+        files->selectSlots(0,0,cols-1,root->property("iconRows").toInt()-1,cols,false);
         check(files->selection().size()==2,"rubber-band cell selection");
+        files->beginBand(false);files->updateBand(0,0,0,0,cols);
+        check(files->selection().size()==1,"live rubber band selects first icon");
+        files->updateBand(0,0,0,1,cols);
+        check(files->selection().size()==2,"live rubber band extends");
+        files->updateBand(0,0,0,0,cols);
+        check(files->selection().size()==1,"live rubber band shrinks");
+        files->endBand();
+        files->selectByName("bet");
+        check(files->selection()==QStringList{b},"type-ahead selects matching file");
+        files->select(a,0);files->navigate(2,false);
+        check(files->current()==b,"keyboard vertical navigation follows layout");
         files->menu(320,250,{});
         QMenu *popup=nullptr;
         for(auto *widget:QApplication::topLevelWidgets()) if(auto *m=qobject_cast<QMenu*>(widget);m && m->isVisible()) {popup=m;break;}
@@ -96,8 +114,43 @@ int main(int argc,char **argv) {
         check(mime && mime->urls()==QList<QUrl>{QUrl::fromLocalFile(a)} && KIO::isClipboardDataCut(mime),"native cut clipboard");
         files->cutOrCopy(false);
         check(!KIO::isClipboardDataCut(QApplication::clipboard()->mimeData()),"native copy clipboard");
-        files->reposition({a},7);
-        check(slot(files,a)==7 && slot(files,b)!=7,"reposition without overlap");
+        check(files->cutPaths().isEmpty(),"cut marking cleared by copy");
+        auto dialogOpen=[] {
+            for(auto *w:QApplication::topLevelWidgets())
+                if(w->isVisible() && qobject_cast<QDialog*>(w))return true;
+            return false;
+        };
+        const auto original=QUrl::fromLocalFile(dir);
+        const auto copy1=dir+"/"+KFileUtils::suggestName(original,"alpha.txt");
+        files->paste();
+        check(waitFor([&]{return slot(files,copy1)>=0;}) && !dialogOpen(),"same desktop paste auto-names without dialog");
+        const auto copy2=dir+"/"+KFileUtils::suggestName(original,"alpha.txt");
+        files->paste();
+        check(waitFor([&]{return slot(files,copy2)>=0;}) && copy1!=copy2 && !dialogOpen(),"repeated duplicate allocates new name");
+        QFile originalFile(a);check(originalFile.open(QIODevice::ReadOnly) && originalFile.readAll()=="UnityQt test\n","original copy source unchanged");
+        check(QFile::exists(copy1) && QFile::exists(copy2),"both copies preserved");
+        check(write(b+"/inside.txt"),"seed nonempty directory");
+        files->select(b,0);const auto folderCopy=dir+"/"+KFileUtils::suggestName(original,"beta");
+        files->duplicate();
+        check(waitFor([&]{return QFile::exists(folderCopy+"/inside.txt") && slot(files,folderCopy)>=0;}) && !dialogOpen(),"native directory duplicate preserves contents");
+        files->select(a,0);files->cutOrCopy(true);
+        check(files->cutPaths()==QStringList{a},"native cut icon state");
+        auto count=files->entries().size();files->paste();QTest::qWait(100);
+        check(files->entries().size()==count && QFile::exists(a),"same-folder cut paste no-op");
+        check(write(dir+"/.hidden-test"),"seed hidden file");
+        files->setShowHidden(true);
+        check(waitFor([&]{return slot(files,dir+"/.hidden-test")>=0;}),"show hidden files");
+        files->setShowHidden(false);
+        check(waitFor([&]{return slot(files,dir+"/.hidden-test")<0;}),"hide hidden files");
+        // Capture the real disposable view, not screenshots of a mock-up.
+        files->clearSelection();QTest::qWait(100);
+        const auto capture=qEnvironmentVariable("UNITY_DESKTOP_CAPTURE");
+        if(!capture.isEmpty()) {
+            const auto image=view.grabWindow();
+            if(!image.isNull()) image.save(capture);
+        }
+        files->reposition({a},12);
+        check(slot(files,a)==12 && slot(files,b)!=12,"reposition without overlap");
         check(write(incoming) && waitFor([&]{return slot(files,incoming)>=0;}),"external creation reflected");
         check(QFile::rename(incoming,renamed) && waitFor([&]{return slot(files,renamed)>=0&&slot(files,incoming)<0;}),"external rename reflected");
         check(QFile::rename(renamed,external+"/moved.txt") && waitFor([&]{return slot(files,renamed)<0;}),"external move reflected");
@@ -106,13 +159,16 @@ int main(int argc,char **argv) {
         files->paste();
         check(waitFor([&]{return slot(files,dir+"/paste.txt")>=0;}) && QFile::exists(outside),"KIO clipboard paste copies");
         check(QFile::remove(dir+"/paste.txt") && waitFor([&]{return slot(files,dir+"/paste.txt")<0;}),"external removal reflected");
-        check(slot(files,a)==7,"position survives directory changes");
-        check(view.rootObject()->property("iconColumns").toInt()==5,"usable geometry excludes launcher");
+        check(slot(files,a)==12,"position survives directory changes");
+        check(view.rootObject()->property("iconColumns").toInt()==cols && cols*cw<=view.width()-64,"usable geometry excludes launcher");
+        files->setIconSize(48);
+        check(files->iconSize()==48 && view.rootObject()->property("desktopIconSize").toInt()==48,"icon size setting applied");
     }
     {
         QQuickView view;
         auto *files=setup(view);
-        check(waitFor([&]{return slot(files,a)==7 && slot(files,b)>=0;}),"position persists across view recreation");
+        check(waitFor([&]{return slot(files,a)==12 && slot(files,b)>=0;}),"position persists across view recreation");
+        check(files->iconSize()==48 && !files->showHidden(),"desktop appearance preference persists");
     }
     std::cout<<"RESULT "<<(fail?"FAIL":"PASS")<<" "<<pass<<" passed "<<fail<<" failed"<<std::endl;
     return fail?1:0;

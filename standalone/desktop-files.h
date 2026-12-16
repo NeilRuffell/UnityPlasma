@@ -1,12 +1,16 @@
 #pragma once
 #include <QObject>
 #include <QVariantList>
+#include <QAbstractListModel>
 #include <QStringList>
 #include <QHash>
+#include <QSet>
 #include <QPointer>
 #include <QUrl>
 #include <KFileItem>
+class DesktopEntryModel;
 class KDirLister;
+class KDirModel;
 class QQuickView;
 class QMenu;
 class KNewFileMenu;
@@ -17,14 +21,35 @@ class WallpaperController;
 class DesktopFiles final : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantList entries READ entries NOTIFY entriesChanged)
+    Q_PROPERTY(QAbstractItemModel* entryModel READ entryModel CONSTANT)
     Q_PROPERTY(QStringList selection READ selection NOTIFY selectionChanged)
     Q_PROPERTY(int lastSlot READ lastSlot NOTIFY entriesChanged)
+    Q_PROPERTY(int iconSize READ iconSize NOTIFY appearanceChanged)
+    Q_PROPERTY(QString current READ current NOTIFY selectionChanged)
+    Q_PROPERTY(QStringList cutPaths READ cutPaths NOTIFY clipboardChanged)
+    Q_PROPERTY(bool showHidden READ showHidden NOTIFY appearanceChanged)
 public:
     DesktopFiles(QQuickView *window, WallpaperController *wallpaper, const QString &directory);
     ~DesktopFiles() override;
     QVariantList entries() const { return m_entries; }
+    QAbstractItemModel *entryModel() const;
     QStringList selection() const { return m_selection; }
     int lastSlot() const;
+    int iconSize() const { return m_iconSize; }
+    QString current() const { return m_current; }
+    QStringList cutPaths() const;
+    bool showHidden() const { return m_showHidden; }
+    Q_INVOKABLE void setIconSize(int size);
+    Q_INVOKABLE void setShowHidden(bool show);
+    Q_INVOKABLE void refreshView();
+    Q_INVOKABLE void duplicate();
+    Q_INVOKABLE void properties();
+    Q_INVOKABLE void undo();
+    Q_INVOKABLE void beginBand(bool extend);
+    Q_INVOKABLE void updateBand(int left,int top,int right,int bottom,int columns);
+    Q_INVOKABLE void endBand();
+    Q_INVOKABLE void selectByName(const QString &text);
+    Q_INVOKABLE void keyboardMenu();
     Q_INVOKABLE void select(const QString &path, int modifiers);
     Q_INVOKABLE void selectSlots(int left, int top, int right, int bottom, int columns, bool extend);
     Q_INVOKABLE void clearSelection();
@@ -43,6 +68,8 @@ public:
 signals:
     void entriesChanged();
     void selectionChanged();
+    void clipboardChanged();
+    void appearanceChanged();
 protected:
     bool eventFilter(QObject *object, QEvent *event) override;
 private:
@@ -54,11 +81,16 @@ private:
     KFileItemList selectedItems() const;
     void openUrl(const QUrl &url);
     void pasteInto(const QUrl &dir);
+    void duplicateInto(const QList<QUrl> &sources,const QUrl &dir);
+    void trackTransfer(KJob *job);
+    int availableSlot(const QSet<int> &used,int fallback=0) const;
     void configureJob(KJob *job);
     QString pathAtSlot(int slot) const;
     QQuickView *m_window;
     WallpaperController *m_wallpaper;
     QUrl m_directory;
+    DesktopEntryModel *m_entryModel;
+    KDirModel *m_dirModel;
     KDirLister *m_lister;
     KNewFileMenu *m_newMenu;
     QPointer<QMenu> m_menu;
@@ -67,5 +99,12 @@ private:
     QVariantList m_entries;
     QStringList m_selection;
     QString m_anchor;
+    QString m_current;
+    QStringList m_bandBase;
+    int m_iconSize=64;
+    bool m_showHidden=false;
+    bool m_showPreviews=true;
+    QHash<QString,int> m_previewVersions;
+    QSet<QString> m_previewRequested;
     QStringList m_dragPaths;
 };

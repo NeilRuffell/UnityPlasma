@@ -5,8 +5,12 @@ Rectangle {
     id: desktop
     color: "#30242d"
     readonly property var files: unityDesktopFiles
-    readonly property int cellWidth: 104
-    readonly property int cellHeight: 100
+    readonly property int desktopIconSize: files ? files.iconSize : 64
+    readonly property int cellWidth: Math.max(desktopIconSize + 44, Math.ceil(desktopFont.averageCharacterWidth * 15))
+    readonly property int cellHeight: desktopIconSize + Math.ceil(desktopFont.height * 2) + 18
+    readonly property int iconRows: Math.max(1, Math.floor((height - 24) / cellHeight))
+    property bool singleClickActivation: Qt.styleHints.singleClickActivation
+    FontMetrics { id: desktopFont; font: Qt.application.font }
     readonly property int iconColumns: Math.max(1, Math.floor((width - 64) / cellWidth))
     readonly property real iconScroll: icons.contentY
     readonly property bool wallpaperReady: unityWallpaperController
@@ -55,11 +59,31 @@ Rectangle {
                 event.accepted = true
             }
         }
+        property string typeAhead: ""
+        Timer { id: typeAheadReset; interval: 950; onTriggered: icons.typeAhead="" }
+        Connections {
+            target: desktop.files
+            function onSelectionChanged() {
+                if (!desktop.files || !desktop.files.current) return
+                const entry=desktop.files.entries.find(row => row.path===desktop.files.current)
+                if (!entry) return
+                const y=Math.floor(entry.slot/desktop.iconColumns)*desktop.cellHeight
+                if (y < icons.contentY) icons.contentY=y
+                else if (y+desktop.cellHeight > icons.contentY+icons.height)
+                    icons.contentY=Math.min(icons.contentHeight-icons.height,y+desktop.cellHeight-icons.height)
+            }
+        }
         Keys.onPressed: event => {
             if (!desktop.files) return
             const ctrl = event.modifiers & Qt.ControlModifier
             const shift = event.modifiers & Qt.ShiftModifier
-            if (ctrl && event.key === Qt.Key_A) desktop.files.selectAll()
+            if (event.key===Qt.Key_Menu || (shift && event.key===Qt.Key_F10)) desktop.files.keyboardMenu()
+            else if ((event.modifiers & Qt.AltModifier) && (event.key===Qt.Key_Return || event.key===Qt.Key_Enter)) desktop.files.properties()
+            else if (ctrl && event.key===Qt.Key_D) desktop.files.duplicate()
+            else if (ctrl && event.key===Qt.Key_Z) desktop.files.undo()
+            else if (ctrl && event.key===Qt.Key_H) desktop.files.setShowHidden(!desktop.files.showHidden)
+            else if (event.key===Qt.Key_F5) desktop.files.refreshView()
+            else if (ctrl && event.key === Qt.Key_A) desktop.files.selectAll()
             else if (ctrl && event.key === Qt.Key_C) desktop.files.cutOrCopy(false)
             else if (ctrl && event.key === Qt.Key_X) desktop.files.cutOrCopy(true)
             else if (ctrl && event.key === Qt.Key_V) desktop.files.paste()
@@ -70,9 +94,13 @@ Rectangle {
             else if (event.key === Qt.Key_Escape) desktop.files.clearSelection()
             else if (event.key === Qt.Key_Left) desktop.files.navigate(-1, !!shift)
             else if (event.key === Qt.Key_Right) desktop.files.navigate(1, !!shift)
-            else if (event.key === Qt.Key_Up) desktop.files.navigate(-desktop.iconColumns, !!shift)
-            else if (event.key === Qt.Key_Down) desktop.files.navigate(desktop.iconColumns, !!shift)
-            else return
+            else if (event.key === Qt.Key_Up) desktop.files.navigate(-2, !!shift)
+            else if (event.key === Qt.Key_Down) desktop.files.navigate(2, !!shift)
+            else if (!ctrl && !(event.modifiers & Qt.AltModifier) && event.text && event.text.trim().length > 0) {
+                icons.typeAhead += event.text
+                typeAheadReset.restart()
+                desktop.files.selectByName(icons.typeAhead)
+            } else return
             event.accepted = true
         }
 
@@ -93,98 +121,118 @@ Rectangle {
                 }
                 startX = event.x; startY = event.y
                 extending = !!(event.modifiers & Qt.ControlModifier)
-                if (!extending) desktop.files.clearSelection()
+                desktop.files.beginBand(extending)
             }
             onPositionChanged: event => {
                 if (!(pressedButtons & Qt.LeftButton)) return
                 band.x = Math.min(startX,event.x); band.y = Math.min(startY,event.y)
                 band.width = Math.abs(startX-event.x); band.height = Math.abs(startY-event.y)
                 band.visible = band.width > 3 || band.height > 3
+                if (band.visible) desktop.files.updateBand(Math.floor(band.x/desktop.cellWidth),
+                    Math.floor(band.y/desktop.cellHeight),
+                    Math.floor((band.x+band.width)/desktop.cellWidth),
+                    Math.floor((band.y+band.height)/desktop.cellHeight), desktop.iconColumns)
             }
-            onReleased: event => {
-                if (band.visible) {
-                    desktop.files.selectSlots(Math.floor(band.x/desktop.cellWidth),
-                        Math.floor(band.y/desktop.cellHeight),
-                        Math.floor((band.x+band.width)/desktop.cellWidth),
-                        Math.floor((band.y+band.height)/desktop.cellHeight),
-                        desktop.iconColumns, extending)
-                }
-                band.visible = false
-            }
-            onCanceled: band.visible = false
+            onReleased: { desktop.files.endBand(); band.visible = false }
+            onCanceled: { desktop.files.endBand(); band.visible = false }
         }
         Repeater {
-            model: desktop.files ? desktop.files.entries : []
+            model: desktop.files ? desktop.files.entryModel : null
             delegate: Item {
                 id: tile
-                required property var modelData
-                readonly property bool selected: desktop.files.selection.indexOf(modelData.path) >= 0
-                x: (modelData.slot % desktop.iconColumns) * desktop.cellWidth
-                y: Math.floor(modelData.slot / desktop.iconColumns) * desktop.cellHeight
+                required property var entry
+                readonly property bool selected: desktop.files.selection.indexOf(entry.path) >= 0
+                readonly property bool current: desktop.files.current === entry.path
+                readonly property bool cut: desktop.files.cutPaths.indexOf(entry.path) >= 0
+                x: (entry.slot % desktop.iconColumns) * desktop.cellWidth
+                y: Math.floor(entry.slot / desktop.iconColumns) * desktop.cellHeight
                 width: desktop.cellWidth
                 height: desktop.cellHeight
-                Rectangle {
+                Accessible.role: Accessible.ListItem
+                Accessible.name: entry.name
+                Accessible.description: entry.type
+                // Native ItemDelegate handles hover/selection/focus appearance;
+                // a transparent desktop label avoids an opaque rectangle on
+                // every icon. Palette comes exclusively from the native style.
+                ItemDelegate {
+                    id: nativeTile
                     anchors.fill: parent
-                    anchors.margins: 3
-                    radius: 3
-                    color: colors.highlight
-                    opacity: tile.selected ? 0.8 : 0
-                }
-                Image {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    y: 6
-                    width: 48; height: 48
-                    sourceSize.width: 96; sourceSize.height: 96
-                    source: "image://desktopicon/" + tile.modelData.icon
-                    fillMode: Image.PreserveAspectFit
-                }
-                Label {
-                    anchors.left: parent.left; anchors.right: parent.right
                     anchors.margins: 5
-                    y: 58
-                    height: 38
-                    text: tile.modelData.name
-                    textFormat: Text.PlainText
-                    color: tile.selected ? colors.highlightedText : colors.windowText
-                    background: Rectangle {
-                        color: colors.window
-                        opacity: tile.selected ? 0 : 0.85
-                        radius: 2
-                    }
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignTop
-                    wrapMode: Text.Wrap
-                    maximumLineCount: 2
-                    elide: Text.ElideRight
-                }
-                MouseArea {
-                    anchors.fill: parent
-                    acceptedButtons: Qt.LeftButton | Qt.RightButton
-                    property real pressX
-                    property real pressY
-                    property bool dragged: false
-                    onPressed: event => {
-                        icons.forceActiveFocus()
-                        pressX=event.x; pressY=event.y; dragged=false
-                        if (event.button === Qt.RightButton) {
-                            let p=mapToItem(desktop,event.x,event.y)
-                            desktop.files.menu(Math.round(p.x),Math.round(p.y),tile.modelData.path)
-                        } else if (!tile.selected || event.modifiers)
-                            desktop.files.select(tile.modelData.path,event.modifiers)
-                    }
-                    onPositionChanged: event => {
-                        if (!dragged && pressedButtons & Qt.LeftButton &&
-                            Math.hypot(event.x-pressX,event.y-pressY) >= Qt.styleHints.startDragDistance) {
-                            dragged=true
-                            desktop.files.startDrag(tile.modelData.path)
+                    highlighted: tile.selected
+                    Binding { target: nativeTile.background; property: "visible"; value: tile.selected || hit.containsMouse }
+                    hoverEnabled: true
+                    text: tile.entry.name
+                    padding: 3
+                    focusPolicy: Qt.NoFocus
+                    contentItem: Item {
+                        Image {
+                            id: fileIcon
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: 2
+                            width: desktop.desktopIconSize
+                            height: width
+                            sourceSize: Qt.size(Math.ceil(desktop.desktopIconSize * Screen.devicePixelRatio), Math.ceil(desktop.desktopIconSize * Screen.devicePixelRatio))
+                            source: "image://desktopicon/" + tile.entry.icon
+                            fillMode: Image.PreserveAspectFit
+                            opacity: tile.cut || tile.entry.hidden ? 0.48 : 1
+                        }
+                        Label {
+                            id: filename
+                            anchors.left: parent.left; anchors.right: parent.right
+                            anchors.top: fileIcon.bottom
+                            anchors.topMargin: 4
+                            anchors.bottom: parent.bottom
+                            text: tile.entry.name
+                            textFormat: Text.PlainText
+                            color: tile.selected ? colors.highlightedText : colors.windowText
+                            style: tile.selected ? Text.Normal : Text.Outline
+                            styleColor: colors.window
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignTop
+                            wrapMode: Text.Wrap
+                            maximumLineCount: 2
+                            elide: Text.ElideRight
                         }
                     }
-                    onClicked: event => {
-                        if (event.button===Qt.LeftButton && !dragged && !event.modifiers)
-                            desktop.files.select(tile.modelData.path,0)
-                    }
-                    onDoubleClicked: event => {
-                        if (event.button===Qt.LeftButton) desktop.files.open()
+                    ToolTip.visible: hit.containsMouse && !hit.pressed && !hit.dragged
+                    ToolTip.delay: 750
+                    ToolTip.text: tile.entry.fileName + "\n" + tile.entry.type
+                    MouseArea {
+                        id: hit
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: desktop.singleClickActivation ? Qt.PointingHandCursor : Qt.ArrowCursor
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        property real pressX
+                        property real pressY
+                        property bool dragged: false
+                        onPressed: event => {
+                            icons.forceActiveFocus()
+                            pressX=event.x; pressY=event.y; dragged=false
+                            if (event.button === Qt.RightButton) {
+                                let p=mapToItem(desktop,event.x,event.y)
+                                desktop.files.menu(Math.round(p.x),Math.round(p.y),tile.entry.path)
+                            } else if (!tile.selected || event.modifiers)
+                                desktop.files.select(tile.entry.path,event.modifiers)
+                        }
+                        onPositionChanged: event => {
+                            if (!dragged && (pressedButtons & Qt.LeftButton) &&
+                                Math.hypot(event.x-pressX,event.y-pressY) >= Qt.styleHints.startDragDistance) {
+                                dragged=true
+                                desktop.files.startDrag(tile.entry.path)
+                            }
+                        }
+                        onClicked: event => {
+                            if (event.button===Qt.LeftButton && !dragged && !event.modifiers) {
+                                desktop.files.select(tile.entry.path,0)
+                                if (desktop.singleClickActivation) desktop.files.open()
+                            }
+                        }
+                        onDoubleClicked: event => {
+                            if (event.button===Qt.LeftButton && !desktop.singleClickActivation && !event.modifiers)
+                                desktop.files.open()
+                        }
+                        onExited: if (!pressed) dragged=false
                     }
                 }
             }
