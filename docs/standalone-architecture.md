@@ -1,6 +1,6 @@
 # Standalone architecture — current implementation
 
-**Open desktop UX candidate (not merged):** `codex/desktop-ux`, runtime `3f3abf6db88d7ddd61da52ccae77af108d9900e1`. Supersedes the earlier functional desktop after operator UX rejection; cloud five-scale fixture 195/195, release/probe linked. Physical and nested Wayland qualification pending (cloud private D-Bus unavailable); no merge approval. See [desktop UX](desktop-ux.md).
+**Open desktop UX candidate (not merged):** `codex/desktop-ux`, refinement runtime `a9edd20fd117160d5fb9673c2e70636d2df0eb29`. Prior UX runtime physical gate failed (labels, launcher Trash drop, ambiguous duplicate check); guarded update and host 195/195 passed. Refinement cloud desktop 215/215 and launcher 100/100, release/probe linked. New physical UX and nested Wayland gates pending; no merge approval. See [desktop UX](desktop-ux.md).
 
 The native session runs an independent Qt 6 Wayland shell with KWin and KDE services retained. `standalone/shell-probe.cpp` is shared between isolated probe and release runtime. The installed release has no test command interface or fake-input authorization. UnityQt owns its own service name `org.unityqt.Shell`, not plasmashell.
 

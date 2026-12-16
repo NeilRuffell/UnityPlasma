@@ -1,7 +1,8 @@
 # Desktop interaction refinement — 16 December 2026
 
 - Candidate branch: `codex/desktop-ux`
-- Exact runtime: `3f3abf6db88d7ddd61da52ccae77af108d9900e1`
+- First UX runtime: `3f3abf6db88d7ddd61da52ccae77af108d9900e1`
+- Current refinement runtime: `a9edd20fd117160d5fb9673c2e70636d2df0eb29`
 - Parent: `641a88a1c5268cabb67b7751575d5ea097730d8e` (functional desktop candidate); main remains `b93e5aae1055ba6564089366c2be7e1c86c5c4e5`.
 - The earlier functional desktop passed its scoped operator gate but was subsequently rejected for interaction quality, including unnecessary naming and transfer prompts. It is superseded, not merged. Prior evidence remains valid for the older revision only.
 
@@ -15,13 +16,13 @@ Same-directory copy/paste and Duplicate choose unique names using KDE's native n
 
 Qt Quick Controls uses the platform style, system icon/font/palette, transparent unselected icon tiles, selected/hover backgrounds, wrapped labels with contrast outline, icon size and preview controls, cut dimming, tooltips, configurable hidden files, column-first layout with natural name sorting, current selection and type-ahead, spatial navigation, live rubber-band and relative multi-icon repositioning. A stable incremental model avoids unnecessary delegate recreation. Positions and desktop-only view preferences persist. Native single/double click activation is respected. Wallpaper and shell tint paths were not changed. Preview support is currently image-only, dependent on installed KIO preview plugins and native size policy.
 
-## Cloud qualification
+## First UX runtime cloud qualification
 
 - Exact source linked incrementally into both release and probe against the retained Kubuntu 26.10 libraries (Qt 6.11.2, KIO 6.29.0). Dynamic dependency list contained no Plasma runtime library or missing dependency.
 - Final disposable desktop fixture: 39/39 at each of DPR 1, 1.25, 1.5, 1.75 and 2 (195/195). Includes wallpaper load, model/file events, multiple selection, live band, keyboard navigation/type-ahead, context action presence, cut/copy flags, repeated native auto-named copy and recursive directory duplicate, original preservation, cut no-op, hidden-file toggle, geometry, persistence and native external paste. Five rendered captures produced; inspected the DPR 1 capture and corrected opaque unselected tiles. No claim of exact Unity historical styling.
 - Cloud executor cannot bind private D-Bus sockets; fixture used an intentionally absent D-Bus address, not the user's bus. Native nested Wayland could not be run here (no nested KWin/private bus); real Wayland clipboard, drag/drop, executable trust, native click preference, long transfer, multi-monitor and overall interaction acceptance remain physical gates. No unrelated launcher or panel milestones reopened.
 
-## Physical gate
+## First UX runtime physical gate
 
 Run from the active UnityQt session:
 
@@ -29,4 +30,37 @@ Run from the active UnityQt session:
 git fetch origin codex/desktop-ux && git checkout --detach 3f3abf6db88d7ddd61da52ccae77af108d9900e1 && bash qualify-standalone-desktop-ux.sh
 ```
 
-The script runs the five-scale fixture, includes disposable screenshots and the existing guarded update ZIP, checks exact deployed revision, then makes uniquely named test items only. It records four independent operator answers, checks the original/two numbered copies, and preserves the existing user's files. Output: `~/unityplasma-standalone-desktop-ux-XXXXXXXX.zip`. Physical status pending; do not merge without satisfactory physical evidence and explicit authorization. Future polish should address any concrete operator defects rather than assuming that test counts establish subjective quality.
+The script runs the five-scale fixture, includes disposable screenshots and the existing guarded update ZIP, checks exact deployed revision, then makes uniquely named test items only. It records four independent operator answers, checks the original/two numbered copies, and preserves the existing user's files. Output: `~/unityplasma-standalone-desktop-ux-XXXXXXXX.zip`. This first UX runtime was subsequently rejected (see physical review below). Do not merge without satisfactory physical evidence and explicit authorization. Future polish should address any concrete operator defects rather than assuming that test counts establish subjective quality.
+
+## Physical review of first UX runtime
+
+Archive `unityplasma-standalone-desktop-ux-mIOHq7C0.zip` (SHA-256
+`1bd1cd38e2270335f38129c00da78745477dc094e9539ff0a296375bfb66e518`):
+outer and guarded-update ZIP CRCs clean; exact runtime `3f3abf6db88d7ddd61da52ccae77af108d9900e1`.
+Host fixture PASS 195/195 across all five scales, and guarded update exit 0
+with unchanged KWin and ordinary-window identities. Overall evidence exit 1:
+operator reported poorly rendered labels on different wallpapers and no
+launcher Trash drop; native interactions and ordinary copy reported working.
+The automatic check found original and copy (1) intact, but copy (2) absent.
+The old script asked for Duplicate/Undo before measuring the two copies;
+the cause of the absent copy is not established. The new script checks copies
+before Duplicate/Undo. Reviewed all five fixture screenshots and both physical
+wallpaper screenshots, which show truncation and prominent outlines.
+
+
+## Adaptive-label and Trash refinement
+
+Runtime `a9edd20fd117160d5fb9673c2e70636d2df0eb29`:
+- The original palette foreground plus opposite outline produced hollow-looking labels. Native Qt Text now has solid foreground determined by the *local* cropped wallpaper sample, with a subtle raised-text shadow instead of an outline. A cached 128x128 sample and bounded reader reuse Qt image handling; this does not modify the wallpaper controller, stored preference or tint. Relative luminance chooses dark/white foreground. Selected text still uses native highlight palette. Mixed/complex photographic regions and actual style-dependent hover remain operator visual gates.
+- Two lines of native-font filename text are allocated explicitly; long unbroken filenames wrap, with elision only after two lines. Cell height grows to fit; this can remap grid positions as the number of rows changes.
+- Standalone primary launcher Trash accepts local file URL Move drops (including the desktop and Dolphin), with native highlight feedback, and calls the same validated, confirmed KIO Trash + native undo path as the desktop context menu. The source is not permanently deleted and remote/copy-only drops are rejected. Other outputs remain unqualified; the drop target is enabled where the desktop file backend exists. No launcher workspace logic or appearance artwork changed.
+- Cloud: 43/43 desktop fixtures at each of five DPRs = 215/215, including both contrasting wallpapers, same-image regional contrast and two-line filenames. Inspected the dark/light captures at DPR 1.25. Launcher fixture 20/20 at each DPR = 100/100, including native local move dispatch to a mock, remote/copy-only rejection and unchanged workspace/pin regressions; existing five mutations detected. Both release/probe linked and no Plasma runtime dependency or unresolved dynamic dependency found. Cloud private D-Bus/nested KWin remains unavailable; actual launcher-to-KIO Trash and multi-output behaviour require physical evidence. No historical fidelity claim.
+- Physical gate pending on the new runtime. Qualification now verifies both copy filenames before Undo and creates a unique disposable launcher Trash file, checking it leaves Desktop. No existing user files modified by the script.
+
+Run in the active UnityQt session:
+
+```bash
+cd ~/Projects/UnityPlasma/source && git fetch origin codex/desktop-ux && git switch --detach a9edd20fd117160d5fb9673c2e70636d2df0eb29 && bash qualify-standalone-desktop-ux.sh
+```
+
+Expected one `~/unityplasma-standalone-desktop-ux-XXXXXXXX.zip`. Main remains unchanged; no merge without operator acceptance and explicit authorization.

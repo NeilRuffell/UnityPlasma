@@ -17,7 +17,7 @@ Working on the operator's single-monitor laptop:
 
 Remaining: visual refinements, external/mixed-DPI displays and hotplug, clean logout / stock Plasma return, longer performance tests, and release packaging/qualification. This is an experimental development baseline, not a production release.
 
-**Open candidate:** [desktop UX refinement](docs/desktop-ux.md), branch `codex/desktop-ux`; cloud fixtures 195/195, physical UX gate pending. Supersedes the functional desktop; not merged.
+**Open candidate:** [desktop UX refinement](docs/desktop-ux.md), branch `codex/desktop-ux`; adaptive labels and launcher Trash drop, cloud desktop 215/215 and launcher 100/100, new physical gate pending. Not merged.
 
 ## Existing development installation
 
