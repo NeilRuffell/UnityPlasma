@@ -3,6 +3,9 @@
 #include <KIO/ApplicationLauncherJob>
 #include <KIO/OpenUrlJob>
 #include <QDir>
+#include <QIcon>
+#include <KDesktopFile>
+#include <KConfigGroup>
 #include <QFile>
 #include <QMimeDatabase>
 #include <QRegularExpression>
@@ -29,7 +32,9 @@ ApplicationCatalog::ApplicationCatalog(QObject *parent,bool nativeLaunch):QObjec
         if (id.isEmpty() || m_services.contains(id)) continue;
         m_services.insert(id,s);
         m_catalog.append(QVariantMap{{"identity",id},{"name",s->name()},
-            {"description",s->genericName()+" "+s->comment()},{"icon",s->icon()}});
+            {"description",s->genericName()+" "+s->comment()},{"icon",s->icon()},
+            {"startupWMClass",s->property<QString>(QStringLiteral("StartupWMClass"))},
+            {"iconValid",!s->icon().isEmpty() && (QIcon::hasThemeIcon(s->icon()) || !QIcon(s->icon()).isNull())}});
     }
     qInfo()<<"UNITYQT_APPLICATION_COUNT"<<m_catalog.size();
     if (m_nativeLaunch) {
