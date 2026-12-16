@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path("/usr/local/share/unityqt-standalone")
 UNIT = "plasma-plasmashell.service"
 DROP_BYTES = (
-    "# UnityQt standalone runtime route v1\n[Service]\nType=exec\nBusName=\nExecStart=\n"
+    "# UnityQt standalone runtime route v2\n[Service]\nType=exec\nBusName=org.unityqt.Shell\nExecStart=\n"
     "ExecStart=/usr/local/share/unityqt-standalone/start-session --shell\n"
 ).encode()
 STOCK = ["/usr/bin/plasmashell", "--no-respawn"]
@@ -192,16 +192,19 @@ def login():
         try:
             ctl("daemon-reload")
             require(str(drop) in prop("DropInPaths").split()
-                    and prop("Type") == "exec" and not prop("BusName")
+                    and prop("Type") == "exec" and prop("BusName") == "org.unityqt.Shell"
                     and "argv[]=" + str(ROOT / "start-session") + " --shell ;" in prop("ExecStart"),
                     "Runtime routing did not take precedence")
+            print("UnityQt: runtime route accepted; starting native Wayland session",flush=True)
             proc = subprocess.Popen(["/usr/bin/startplasma-wayland"])
             def forward(sig, frame):
                 if proc.poll() is None:
                     proc.send_signal(sig)
             signal.signal(signal.SIGTERM, forward)
             signal.signal(signal.SIGINT, forward)
-            return proc.wait()
+            result = proc.wait()
+            print("UnityQt: native session exited",result,flush=True)
+            return result
         finally:
             verify_drop(drop)
             drop.unlink()
@@ -232,6 +235,13 @@ def main():
         print("Stale UnityQt route removed; no service restarted.")
         return 0
     require(not mode, "Unsupported argument")
+    # Keep login wrapper output across reboots, including early guard failures.
+    state = Path(os.environ.get("XDG_STATE_HOME") or Path.home()/".local/state")/"unityqt"
+    state.mkdir(mode=0o700,parents=True,exist_ok=True)
+    require(not state.is_symlink() and state.stat().st_uid==os.getuid(), "Unsafe diagnostics directory")
+    fd = os.open(state/"login.log",os.O_WRONLY|os.O_CREAT|os.O_TRUNC|os.O_NOFOLLOW,0o600)
+    os.dup2(fd,1); os.dup2(fd,2); os.close(fd)
+    print("UnityQt: standalone route v2 starting",flush=True)
     return login()
 
 

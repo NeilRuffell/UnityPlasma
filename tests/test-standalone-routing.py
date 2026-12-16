@@ -18,7 +18,7 @@ class Routing(unittest.TestCase):
             p=pathlib.Path(tmp)/"drop.conf"
             p.write_bytes(route.DROP_BYTES)
             route.verify_drop(p)
-            self.assertIn(b"Type=exec\nBusName=\n",p.read_bytes())
+            self.assertIn(b"Type=exec\nBusName=org.unityqt.Shell\n",p.read_bytes())
             p.write_bytes(b"foreign")
             with self.assertRaises(RuntimeError): route.verify_drop(p)
     def test_fallback_dispatch(self):
