@@ -1,5 +1,9 @@
 # Remaining work and acceptance gates
 
+## Shared top-panel icon size — candidate, 2026-12-16
+
+Candidate branch `claude/project-thread-m0ljmx` (not in main). One property, `PanelSurface.panelIconSize`, default 22 DIP from Unity 7.4.5 `PanelIndicatorEntryView.cpp` (`RawPixel(22).CP(dpi_scale)` for every indicator entry), now sizes the session, native indicator and tray icons, replacing the hardcoded 16 and 20. Hit cells, spacing and panel height unchanged. Cloud offscreen fixture 17/17 at DPR 1–2 with mutation detected; panel-drag regression PASS. **Outstanding:** physical appearance acceptance via `qualify-standalone-panel-icons.sh` after a shell-only update. Details: [panel-icon-size.md](panel-icon-size.md).
+
 ## Launcher icon correction — 2026-12-16
 
 Runtime candidate `086ba23d2a777b26384c9b74a63a162253d4dd1a`: asynchronous KWin QIcon transfer, desktop-entry StartupWMClass matching, catalog fallback and grouped icon quality selection. Operator confirmed corrected launcher icons on the physical laptop and approved merge. No application-specific exceptions added. Automated regression matrix and independent runtime event-path verification remain outstanding.

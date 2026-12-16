@@ -6,6 +6,7 @@ Item {
     id: root
     width: 24
     height: 24
+    property int iconSize: 0 // bound to PanelSurface.panelIconSize
     readonly property bool backendReady: backend.ready
     readonly property var actions: backend.actions
     readonly property bool menuOpen: menu.visible
@@ -36,7 +37,8 @@ Item {
     }
     Kirigami.Icon {
         anchors.centerIn: parent
-        width: 16; height: 16
+        objectName: "unityPanelIcon"
+        width: root.iconSize; height: root.iconSize
         source: "system-shutdown-symbolic"
         fallback: "system-shutdown"
     }

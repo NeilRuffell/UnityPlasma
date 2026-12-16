@@ -134,6 +134,10 @@ if(UNITY_STANDALONE_TEST)
         add_executable(panel-drag-test tests/panel-drag-test.cpp)
         set_target_properties(panel-drag-test PROPERTIES AUTOMOC ON)
         target_link_libraries(panel-drag-test PRIVATE Qt6::Quick Qt6::Test)
+        # Offscreen fixture for the shared top-panel icon size (no KWin).
+        add_executable(panel-icon-test tests/panel-icon-test.cpp)
+        set_target_properties(panel-icon-test PROPERTIES AUTOMOC ON)
+        target_link_libraries(panel-icon-test PRIVATE Qt6::Quick Qt6::Test)
         # Offscreen fixture for launcher virtual-desktop isolation (no KWin).
         add_executable(launcher-desktop-test tests/launcher-desktop-test.cpp)
         set_target_properties(launcher-desktop-test PROPERTIES AUTOMOC ON)

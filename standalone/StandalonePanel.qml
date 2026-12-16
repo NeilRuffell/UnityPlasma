@@ -15,7 +15,8 @@ PanelSurface {
         anchors.fill: parent
         Kirigami.Icon {
             anchors.centerIn: parent
-            width: 16; height: 16
+            objectName: "unityPanelIcon"
+            width: surface.panelIconSize; height: surface.panelIconSize
             source: "system-shutdown"
         }
         Accessible.role: Accessible.Button
@@ -52,7 +53,8 @@ PanelSurface {
                 height: 24
                 Kirigami.Icon {
                     anchors.centerIn: parent
-                    width: 16; height: 16
+                    objectName: "unityPanelIcon"
+                    width: surface.panelIconSize; height: surface.panelIconSize
                     source: indicator.modelData.icon
                 }
                 Accessible.role: Accessible.Button
@@ -143,14 +145,16 @@ PanelSurface {
                 Image {
                     id: pixmap
                     anchors.centerIn: parent
-                    width: 20; height: 20
+                    objectName: "unityPanelIcon"
+                    width: surface.panelIconSize; height: surface.panelIconSize
                     source: parent.modelData.source
                     fillMode: Image.PreserveAspectFit
                     visible: !!parent.modelData.source
                 }
                 Kirigami.Icon {
                     anchors.centerIn: parent
-                    width: 20; height: 20
+                    objectName: "unityPanelIcon"
+                    width: surface.panelIconSize; height: surface.panelIconSize
                     source: parent.modelData.iconName
                     visible: !parent.modelData.source && !!parent.modelData.iconName
                 }

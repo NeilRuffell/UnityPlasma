@@ -61,3 +61,8 @@ sysroot Qt6Widgets) and `key-driver` (`key-driver.c` + build-shell's
 
 Checked by `tools/check-launcher-desktops.py`. Window placement goes through
 `tools/live-desktop-fixture.py`, the helper the physical script uses.
+
+## Shared top-panel icon size
+
+Additionally extract `breeze-icon-theme` and `qt6-svg-plugins` with `dpkg-deb -x` into the sysroot, then
+`SCALES="1 1.25 1.5 1.75 2" tools/cloud-verify/run-icon-test.sh`. See [panel-icon-size.md](../../docs/panel-icon-size.md).

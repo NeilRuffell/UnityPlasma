@@ -5,6 +5,14 @@ Item {
     id: root
     implicitWidth: 1366
     implicitHeight: 24
+    // Single source of truth for every top-panel indicator, tray and session
+    // icon, in device-independent pixels. Unity 7.4.5
+    // panel/PanelIndicatorEntryView.cpp (Refresh) requests
+    // RawPixel(22).CP(dpi_scale) from the icon theme for every indicator entry,
+    // including application indicators (StatusNotifierItems), with aspect
+    // preserved. Hit areas, spacing and the 24 px panel height do not depend on
+    // it. See docs/panel-icon-size.md.
+    property int panelIconSize: 22
     // The generated physical strip combines gradient and frame into one texture,
     // avoiding separate Rectangle geometry snapping in the software scene graph.
     readonly property int physicalHeight: Math.max(1, Math.min(192, Math.round(height * root.Screen.devicePixelRatio)))
@@ -194,6 +202,7 @@ Item {
             height: root.height
             source: active ? "SessionControls.qml" : ""
         }
+        Binding { target: sessionLoader.item; property: "iconSize"; value: root.panelIconSize; when: sessionLoader.status === Loader.Ready }
         Text {
             // Preserve the original deterministic fixture glyph.
             visible: !root.liveIndicators
