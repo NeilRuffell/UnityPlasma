@@ -179,14 +179,34 @@ Item {
             width: 0
             height: root.height
         }
+        // Unity 7.4.5 draws the clock as an indicator label
+        // (PanelIndicatorEntryView::DrawEntryContent): the general UI font,
+        // regular weight (native family and size kept here), top at
+        // floor((panel height - text height) / 2) in logical pixels, and the
+        // Ambiance `.unity-panel` text-shadow, a 1 px #333 outline on four
+        // sides as already used by the title. See docs/clock-typography.md.
         Text {
             id: clockLabel
             objectName: "unityClock"
-            anchors.verticalCenter: parent.verticalCenter
+            y: Math.floor((root.height - height) / 2)
             text: root.clockText
             color: "#dfdbd2"
             font: root.useSystemFonts ? Application.font :
                 Qt.font({family: "Ubuntu", pixelSize: 13})
+            Repeater {
+                model: [{dx:1,dy:0},{dx:-1,dy:0},{dx:0,dy:1},{dx:0,dy:-1}]
+                Text {
+                    required property var modelData
+                    objectName: "unityClockOutline"
+                    z: -1
+                    x: modelData.dx
+                    y: modelData.dy
+                    text: clockLabel.text
+                    font: clockLabel.font
+                    renderType: clockLabel.renderType
+                    color: "#333333"
+                }
+            }
         }
         Item {
             id: standaloneSessionHost

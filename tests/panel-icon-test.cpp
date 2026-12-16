@@ -4,6 +4,7 @@
 // PanelSurface.panelIconSize (default 22 DIP, Unity 7.4.5
 // PanelIndicatorEntryView.cpp), keep its aspect ratio and DPI scaling, and
 // changing the size must not move hit areas, spacing or the panel height.
+// Also checks the clock typography (docs/clock-typography.md).
 // Evidence level: offscreen fixture, not a compositor or physical capture.
 // Usage: panel-icon-test PANEL_UI_DIR [OUTPUT.png]
 #include <QGuiApplication>
@@ -15,6 +16,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 #include <QVariantMap>
+#include <cmath>
 #include <cstdio>
 
 class MockMenu : public QObject {
@@ -163,6 +165,37 @@ int main(int argc,char **argv)
         const bool valid=i->property("valid").toBool();
         check(!valid || (pw<=def+0.5 && ph<=def+0.5 && pw>0 && ph>0),"themed-icon-within-box",
               QStringLiteral("%1 valid=%2 painted %3x%4").arg(i->property("source").toString()).arg(valid).arg(pw).arg(ph));
+    }
+
+    // Clock typography (Unity 7.4.5 indicator label): native general font and
+    // regular weight, floor-centred top, four-sided 1 px #333 outline.
+    auto *clock=root->property("clockSlot").value<QQuickItem*>();
+    check(clock,"clock-present");
+    if (clock) {
+        const QFont f=clock->property("font").value<QFont>(), app=QGuiApplication::font();
+        check(f.family()==app.family() && f.pointSizeF()==app.pointSizeF() && f.weight()==app.weight() && !f.bold(),
+              "clock-native-font-regular",QStringLiteral("%1 %2pt w%3 vs %4 %5pt w%6").arg(f.family()).arg(f.pointSizeF()).arg(f.weight())
+                  .arg(app.family()).arg(app.pointSizeF()).arg(app.weight()));
+        const qreal top=clock->mapToItem(root,QPointF()).y();
+        check(top==std::floor((root->height()-clock->height())/2),"clock-top-floor-centred",
+              QStringLiteral("y=%1 h=%2").arg(top).arg(clock->height()));
+        QStringList outline;
+        for (auto *c : clock->childItems())
+            if (c->objectName()=="unityClockOutline" && c->property("color").value<QColor>()==QColor("#333333")
+                && c->property("text")==clock->property("text") && c->property("font")==clock->property("font") && c->z()<0)
+                outline << QStringLiteral("%1,%2").arg(c->x()).arg(c->y());
+        outline.sort();
+        check(outline==QStringList({"-1,0","0,-1","0,1","1,0"}),"clock-outline-four-sides",outline.join(" "));
+        // Rendered: light glyph pixels and dark outline pixels both present.
+        const QRectF r=clock->mapRectToItem(root,QRectF(-1,-1,clock->width()+2,clock->height()+2));
+        int light=0,dark=0;
+        for (int y=qMax(0,qFloor(r.top()*dpr));y<qMin(frame.height(),qCeil(r.bottom()*dpr));++y)
+            for (int x=qMax(0,qFloor(r.left()*dpr));x<qMin(frame.width(),qCeil(r.right()*dpr));++x) {
+                const QColor c=frame.pixelColor(x,y);
+                if (qAbs(c.red()-0xdf)<12 && qAbs(c.green()-0xdb)<12 && qAbs(c.blue()-0xd2)<12) ++light;
+                if (c.red()<0x50 && c.green()<0x50 && c.blue()<0x50) ++dark;
+            }
+        check(light>0 && dark>0,"clock-rendered-with-outline",QStringLiteral("light=%1 dark=%2").arg(light).arg(dark));
     }
 
     // Changing the single property resizes every icon and nothing else.

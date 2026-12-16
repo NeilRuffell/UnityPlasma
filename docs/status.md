@@ -1,5 +1,9 @@
 # Remaining work and acceptance gates
 
+## Panel clock typography — candidate, 2026-12-16
+
+Candidate branch `claude/clock-typography` (not in main). Unity 7.4.5 drew the clock as an indicator label: system general font, regular, `#dfdbd2`, Ambiance `.unity-panel` four-sided 1 px `#333` outline, floor-centred. The native clock already matched family, size and weight by following `Application.font`. It now adds the missing outline and uses Unity's explicit vertical formula. Icon sizing and geometry are unchanged. Cloud fixture 22/22 at DPR 1–2, with the mutation detected. **Outstanding:** physical acceptance via `qualify-standalone-clock.sh`. Details: [clock-typography.md](clock-typography.md).
+
 ## Shared top-panel icon size — integrated into main, 2026-12-16
 
 Merged from `claude/project-thread-m0ljmx`. One property, `PanelSurface.panelIconSize`, default 22 DIP from Unity 7.4.5 `PanelIndicatorEntryView.cpp` (`RawPixel(22).CP(dpi_scale)` for every indicator entry), now sizes the session, native indicator and tray icons, replacing the hardcoded 16 and 20. Hit cells, spacing and panel height unchanged. Cloud offscreen fixture 17/17 at DPR 1–2 with mutation detected; panel-drag regression PASS. Physically accepted at runtime `a9d8d2c` (host fixture five scales PASS, shell-only update preserved KWin and windows; operator report). Fixture limitation: missing generated panel background PNG warning in fixture logs, not a runtime defect. Details: [panel-icon-size.md](panel-icon-size.md).
