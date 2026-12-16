@@ -339,7 +339,7 @@ bool TrayBackend::subscribe(const Item &item)
     auto bus=QDBusConnection::sessionBus();
     // Native KDE v6.29 signals plus the standard NewTitle signal. Match
     // the authenticated unique owner and exact object path.
-    for (const auto &name:QStringList{"NewIcon","NewTitle","NewToolTip","NewMenu",
+    for (const auto &name:QStringList{"NewIcon","NewTitle","NewMenu",
                                     "NewOverlayIcon","NewAttentionIcon"}) {
         if (!bus.connect(item.owner,item.path,itemInterface,name,
                          this,SLOT(itemChanged(QDBusMessage)))) {
@@ -357,7 +357,7 @@ bool TrayBackend::subscribe(const Item &item)
 void TrayBackend::unsubscribe(const Item &item)
 {
     auto bus=QDBusConnection::sessionBus();
-    for (const auto &name:QStringList{"NewIcon","NewTitle","NewToolTip","NewMenu",
+    for (const auto &name:QStringList{"NewIcon","NewTitle","NewMenu",
                                     "NewOverlayIcon","NewAttentionIcon"})
         bus.disconnect(item.owner,item.path,itemInterface,name,
                        this,SLOT(itemChanged(QDBusMessage)));
@@ -430,24 +430,9 @@ void TrayBackend::fetch(const QString &key)
             QBuffer buffer(&png);buffer.open(QIODevice::WriteOnly);
             if (!image.save(&buffer,"PNG")) png.clear();
         }
-        QString tooltipTitle,tooltipText;
-        const auto tip=props.value("ToolTip");
-        if (tip.userType()==qMetaTypeId<QDBusArgument>()) {
-            const auto arg=tip.value<QDBusArgument>();
-            if (arg.currentSignature()==QStringLiteral("(sa(iiay)ss)")) {
-                QString icon;arg.beginStructure();arg>>icon;
-                // Skip the optional image list: the panel already has its icon.
-                arg.beginArray();
-                while (!arg.atEnd()) {
-                    int w,h;QByteArray bytes;
-                    arg.beginStructure();arg>>w>>h>>bytes;arg.endStructure();
-                }
-                arg.endArray();arg>>tooltipTitle>>tooltipText;arg.endStructure();
-            }
-        }
         const auto menuPath=props.value("Menu").value<QDBusObjectPath>().path();
         const QVariantMap model{{"key",key},{"pid",it->pid},{"title",props.value("Title").toString()},
-            {"menuPath",menuPath},{"tooltipTitle",tooltipTitle.left(512)},{"tooltipText",tooltipText.left(2048)},
+            {"menuPath",menuPath},
             {"status",status},{"iconName",props.value("IconName").toString()},
             {"menuOnly",props.value("ItemIsMenu",false).toBool()},
             {"source",png.isEmpty()?QString():QStringLiteral("data:image/png;base64,")+QString::fromLatin1(png.toBase64())},

@@ -66,7 +66,7 @@ void check(bool ok,const char *name,const QString &detail=QString())
 QVariantMap trayRow(const QString &key,int pid,const QString &icon,const QString &source)
 {
     return {{"key",key},{"pid",pid},{"iconName",icon},{"source",source},{"title",key},
-        {"tooltipTitle",key},{"tooltipText",""},{"menuOnly",false},{"status","Active"}};
+        {"menuOnly",false},{"status","Active"}};
 }
 }
 
@@ -86,8 +86,8 @@ int main(int argc,char **argv)
     windows.rows={QVariantMap{{"key",1},{"caption","Fixture"},{"pid",1001},{"geometry",QRect(64,24,200,150)},
         {"active",true},{"minimized",false},{"maximized",false},{"closable",true},{"minimizable",true},
         {"maximizable",true},{"fullscreen",false},{"movable",true}}};
-    indicators.rows={QVariantMap{{"id","network"},{"icon","network-wired"},{"tip","Network"}},
-                     QVariantMap{{"id","sound"},{"icon","audio-volume-high"},{"tip","Sound"}}};
+    indicators.rows={QVariantMap{{"id","network"},{"icon","network-wired"},{"accessibleName","Network"}},
+                     QVariantMap{{"id","sound"},{"icon","audio-volume-high"},{"accessibleName","Sound"}}};
     tray.rows={trayRow("themed",11,"preferences-system",""),
                trayRow("pixmap",12,"",QUrl::fromLocalFile(wide).toString())};
     QQuickView view;
