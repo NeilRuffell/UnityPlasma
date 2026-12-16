@@ -1,6 +1,6 @@
 # Panel typography: clock, title and global menu
 
-Status: candidate on `claude/clock-typography`. The operator accepted the clock (11 pt regular, second candidate `d548893`) in a physical run on 16 December 2026. That acceptance is the operator's report; the archive was not uploaded. The title and global-menu labels now follow the same rules and still need physical acceptance. Do not merge before it has it.
+Status: physically accepted by the operator on 16 December 2026; integrated into main. Clock, title and global menu accepted by operator report; no additional physical archive supplied for final candidate `8eb85817fdab13770bc5dadccb320a5f47f2ffbf`.
 
 ## Historical source evidence
 
