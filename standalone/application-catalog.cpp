@@ -6,6 +6,8 @@
 #include <QStandardPaths>
 #include <QVariantMap>
 #include <QDebug>
+#include <QSettings>
+#include <QUrl>
 #include <algorithm>
 
 ApplicationCatalog::ApplicationCatalog(QObject *parent,bool nativeLaunch):QObject(parent),m_nativeLaunch(nativeLaunch)
@@ -25,6 +27,25 @@ ApplicationCatalog::ApplicationCatalog(QObject *parent,bool nativeLaunch):QObjec
             {"description",s->genericName()+" "+s->comment()},{"icon",s->icon()}});
     }
     qInfo()<<"UNITYQT_APPLICATION_COUNT"<<m_catalog.size();
+    if (m_nativeLaunch) {
+        QStringList defaults;
+        const QList<QStringList> choices={
+            {"org.kde.dolphin.desktop","dolphin.desktop"},
+            {"firefox.desktop","org.mozilla.firefox.desktop","firefox_firefox.desktop"},
+            {"org.kde.konsole.desktop","konsole.desktop"},
+            {"systemsettings.desktop","org.kde.systemsettings.desktop"}
+        };
+        for (const auto &aliases:choices) {
+            for (const auto &id:aliases) if (m_services.contains(id)) {
+                defaults.append(id); break;
+            }
+        }
+        QSettings settings(QDir(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation))
+                               .filePath("unityqt-launcher.ini"),QSettings::IniFormat);
+        for (const auto &id:settings.value("Launcher/Pins",defaults).toStringList())
+            if (m_services.contains(id) && !m_pinIds.contains(id)) m_pinIds.append(id);
+        qInfo()<<"UNITYQT_LAUNCHER_PINS"<<m_pinIds;
+    }
 }
 
 bool ApplicationCatalog::launch(const QString &identity)
@@ -55,6 +76,59 @@ bool ApplicationCatalog::launch(const QString &identity)
         m_status=result->error() ? "error: "+result->errorString() : "started";
         qInfo()<<"UNITYQT_APPLICATION_LAUNCH"<<m_status;
         emit launchStatusChanged();
+    });
+    job->start();
+    return true;
+}
+
+bool ApplicationCatalog::savePins(const QStringList &ids)
+{
+    if (!m_nativeLaunch) return false;
+    QSettings settings(QDir(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation))
+                           .filePath("unityqt-launcher.ini"),QSettings::IniFormat);
+    settings.setValue("Launcher/Pins",ids);
+    settings.sync();
+    if (settings.status()!=QSettings::NoError) {
+        qWarning()<<"UNITYQT_LAUNCHER_PIN_WRITE_FAILED";
+        return false;
+    }
+    m_pinIds=ids;
+    qInfo()<<"UNITYQT_LAUNCHER_PINS"<<m_pinIds;
+    emit pinsChanged();
+    return true;
+}
+
+bool ApplicationCatalog::setPinned(const QString &identity,bool pinned)
+{
+    if (!m_nativeLaunch || !m_services.contains(identity)) return false;
+    auto ids=m_pinIds;
+    if (pinned && !ids.contains(identity)) ids.append(identity);
+    else if (!pinned) ids.removeAll(identity);
+    if (ids==m_pinIds) return true;
+    return savePins(ids);
+}
+
+bool ApplicationCatalog::movePin(const QString &identity,int delta)
+{
+    if (!m_nativeLaunch || (delta!=1 && delta!=-1)) return false;
+    auto ids=m_pinIds;
+    const auto from=ids.indexOf(identity);
+    const auto to=from+delta;
+    if (from<0 || to<0 || to>=ids.size()) return false;
+    ids.move(from,to);
+    return savePins(ids);
+}
+
+bool ApplicationCatalog::openTrash()
+{
+    if (!m_nativeLaunch) return false;
+    auto service=m_services.value("org.kde.dolphin.desktop");
+    if (!service) service=m_services.value("dolphin.desktop");
+    if (!service) return false;
+    auto *job=new KIO::ApplicationLauncherJob(service,this);
+    job->setUrls({QUrl(QStringLiteral("trash:/"))});
+    connect(job,&KJob::result,this,[](KJob *result) {
+        qInfo()<<"UNITYQT_TRASH_OPEN"<<(result->error() ? result->errorString() : QStringLiteral("started"));
     });
     job->start();
     return true;

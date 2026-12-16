@@ -13,6 +13,17 @@ Item {
     property bool liveMode: false
     property var entries: []
     property var availablePins: []
+    property bool customPinMode: false
+    property var customPinRows: []
+    property var pinIdentityForApp: function(id) { return "" }
+    property bool trashEnabled: false
+    signal trashRequested()
+    signal pinChangeRequested(string id, bool pinned)
+    signal pinMoveRequested(string id, int delta)
+    readonly property string menuPinKey: !customPinMode ? "" :
+        menuIdentity.startsWith("pin:") ? menuIdentity.slice(4) :
+        menuWindows.length ? pinIdentityForApp(menuWindows[0].appId) : ""
+    readonly property int menuPinIndex: availablePins.indexOf(menuPinKey)
     signal pinLaunchRequested(string id)
     signal dashRequested()
     function requestDash() {
@@ -99,6 +110,27 @@ Item {
             onTriggered: root.requestPin(root.menuIdentity.slice(4))
         }
         Controls.MenuItem {
+            text: root.menuPinIndex>=0 ? "Unlock from Launcher" : "Keep in Launcher"
+            visible: root.menuPinKey!==""
+            height: visible ? implicitHeight : 0
+            enabled: visible
+            onTriggered: root.pinChangeRequested(root.menuPinKey,root.menuPinIndex<0)
+        }
+        Controls.MenuItem {
+            text: "Move Up"
+            visible: root.menuPinIndex>=0 && root.customPinMode
+            height: visible ? implicitHeight : 0
+            enabled: root.menuPinIndex>0
+            onTriggered: root.pinMoveRequested(root.menuPinKey,-1)
+        }
+        Controls.MenuItem {
+            text: "Move Down"
+            visible: root.menuPinIndex>=0 && root.customPinMode
+            height: visible ? implicitHeight : 0
+            enabled: visible && root.menuPinIndex<root.availablePins.length-1
+            onTriggered: root.pinMoveRequested(root.menuPinKey,1)
+        }
+        Controls.MenuItem {
             text: "Quit"
             enabled: root.menuWindows.length>0
             visible: enabled
@@ -131,8 +163,18 @@ Item {
         if (liveMode && entries.some(e => e.key === key)) taskRequested(key)
     }
     readonly property bool dashReady: dashTile.ready
+    property int pinGeneration: 0
+    function customTilesReady() {
+        const generation=pinGeneration
+        if (customRepeater.count!==customPinRows.length) return false
+        for (let i=0;i<customRepeater.count;++i) {
+            const tile=customRepeater.itemAt(i)
+            if (!tile || !tile.ready) return false
+        }
+        return true
+    }
     readonly property bool allTilesReady: dashTile.ready && trashTile.ready &&
-        app0.ready && app1.ready && app2.ready && app3.ready
+        (customPinMode ? customTilesReady() : app0.ready && app1.ready && app2.ready && app3.ready)
     function art(role) {
         return Art.files[role] ? Qt.resolvedUrl("generated/" + Art.files[role]) : ""
     }
@@ -154,10 +196,13 @@ Item {
         property bool liveTask: false
         property int taskKey: -1
         property var taskIcon: ""
-        property string groupIdentity: pin ? "pin:"+tileId : ""
-        property var groupWindows: liveTask ? root.entriesFor(groupIdentity) : pin ? root.pinEntries(tileId) : []
+        property string customPinIdentity: ""
+        readonly property string pinKey: customPinIdentity || tileId
+        readonly property bool customArt: customPinIdentity!=="" && tileId==="live"
+        property string groupIdentity: pin ? "pin:"+pinKey : ""
+        property var groupWindows: liveTask ? root.entriesFor(groupIdentity) : pin ? root.pinEntries(pinKey) : []
         readonly property int markerCount: running ? Math.max(1,Math.min(3,groupWindows.length)) : 0
-        readonly property bool pin: ["files","firefox","terminal","settings"].indexOf(tileId) >= 0
+        readonly property bool pin: customPinIdentity!=="" || ["files","firefox","terminal","settings"].indexOf(tileId) >= 0
         readonly property bool ready: tileImage.status === Image.Ready
             && (!running || (markerCount===1 ? runningMarker.status === Image.Ready : pipProbe.status===Image.Ready))
             && (!active || activeMarker.status === Image.Ready)
@@ -167,34 +212,38 @@ Item {
             id: tileImage
             anchors.centerIn: parent
             width: 62; height: 62
-            source: Qt.resolvedUrl("generated/tile-" + (tile.liveTask ? "live-shell" :
+            source: Qt.resolvedUrl("generated/tile-" + ((tile.liveTask || tile.customArt) ? "live-shell" :
                 root.liveMode && tile.pin ? tile.tileId + (tile.running ? "-running" : "-stopped") : tile.tileId) + ".png")
             smooth: true
         }
         Kirigami.Icon {
             anchors.centerIn: parent
             width: root.iconSize; height: root.iconSize
-            visible: tile.liveTask
+            visible: tile.liveTask || tile.customArt
             source: tile.taskIcon || "application-x-executable"
         }
         Image {
             anchors.fill: parent
-            visible: tile.liveTask
+            visible: tile.liveTask || tile.customArt
             source: root.art("shine")
         }
         MouseArea {
             anchors.fill: parent
-            enabled: root.liveMode && (tile.tileId==="dash" || tile.liveTask || (tile.pin && root.pinEnabled(tile.tileId)))
+            enabled: root.liveMode && (tile.tileId==="dash" || (tile.tileId==="trash" && root.trashEnabled) || tile.liveTask || (tile.pin && root.pinEnabled(tile.pinKey)))
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             onClicked: mouse => {
                 if (tile.tileId==="dash") {
                     if (mouse.button===Qt.LeftButton) root.requestDash()
                     return
                 }
+                if (tile.tileId==="trash") {
+                    if (mouse.button===Qt.LeftButton) root.trashRequested()
+                    return
+                }
                 if (mouse.button===Qt.RightButton || (tile.liveTask && tile.groupWindows.length>1)) {
                     root.openQuicklist(tile.groupIdentity,tile)
                 } else if (tile.liveTask) root.requestTask(tile.groupWindows[0].key)
-                else root.requestPin(tile.tileId,tile)
+                else root.requestPin(tile.pinKey,tile)
             }
         }
         Image {
@@ -228,27 +277,59 @@ Item {
             fillMode: Image.PreserveAspectFit
         }
     }
-    Column {
+    Tile {
+        id: dashTile
         anchors.top: parent.top
         anchors.topMargin: 5
         anchors.horizontalCenter: parent.horizontalCenter
-        spacing: root.pitch-root.tileSize
-        Tile { id: dashTile; tileId: "dash" }
-        Tile { id: app0; tileId: "files"; running: root.liveMode ? root.pinRunning(tileId) : true; active: root.liveMode ? root.pinActive(tileId) : true }
-        Tile { id: app1; tileId: "firefox"; running: root.liveMode ? root.pinRunning(tileId) : true; active: root.liveMode && root.pinActive(tileId) }
-        Tile { id: app2; tileId: "terminal"; running: root.liveMode && root.pinRunning(tileId); active: root.liveMode && root.pinActive(tileId) }
-        Tile { id: app3; tileId: "settings"; running: root.liveMode && root.pinRunning(tileId); active: root.liveMode && root.pinActive(tileId) }
-        Repeater {
-            id: liveRepeater
-            model: root.liveMode ? root.liveGroups.slice(0,root.liveSlots) : []
-            Tile {
-                required property var modelData
-                tileId: "live"
-                liveTask: true
-                groupIdentity: modelData.identity
-                taskIcon: modelData.icon
-                running: true
-                active: modelData.active
+        tileId: "dash"
+    }
+    Flickable {
+        anchors.top: dashTile.bottom
+        anchors.topMargin: root.pitch-root.tileSize
+        anchors.bottom: trashTile.top
+        anchors.bottomMargin: 5
+        width: parent.width
+        contentWidth: width
+        contentHeight: launcherColumn.height
+        interactive: root.customPinMode && contentHeight>height
+        clip: root.customPinMode
+        boundsBehavior: Flickable.StopAtBounds
+        flickableDirection: Flickable.VerticalFlick
+        Column {
+            id: launcherColumn
+            x: (root.width-width)/2
+            spacing: root.pitch-root.tileSize
+            Tile { id: app0; visible: !root.customPinMode; tileId: "files"; running: root.liveMode ? root.pinRunning(tileId) : true; active: root.liveMode ? root.pinActive(tileId) : true }
+            Tile { id: app1; visible: !root.customPinMode; tileId: "firefox"; running: root.liveMode ? root.pinRunning(tileId) : true; active: root.liveMode && root.pinActive(tileId) }
+            Tile { id: app2; visible: !root.customPinMode; tileId: "terminal"; running: root.liveMode && root.pinRunning(tileId); active: root.liveMode && root.pinActive(tileId) }
+            Tile { id: app3; visible: !root.customPinMode; tileId: "settings"; running: root.liveMode && root.pinRunning(tileId); active: root.liveMode && root.pinActive(tileId) }
+            Repeater {
+                id: customRepeater
+                model: root.customPinMode ? root.customPinRows : []
+                onItemAdded: (index,item) => root.pinGeneration++
+                onItemRemoved: (index,item) => root.pinGeneration++
+                Tile {
+                    required property var modelData
+                    tileId: modelData.role || "live"
+                    customPinIdentity: modelData.identity
+                    taskIcon: modelData.icon
+                    running: root.pinRunning(pinKey)
+                    active: root.pinActive(pinKey)
+                }
+            }
+            Repeater {
+                id: liveRepeater
+                model: root.liveMode ? (root.customPinMode ? root.liveGroups : root.liveGroups.slice(0,root.liveSlots)) : []
+                Tile {
+                    required property var modelData
+                    tileId: "live"
+                    liveTask: true
+                    groupIdentity: modelData.identity
+                    taskIcon: modelData.icon
+                    running: true
+                    active: modelData.active
+                }
             }
         }
     }

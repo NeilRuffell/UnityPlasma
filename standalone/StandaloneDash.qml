@@ -142,7 +142,24 @@ Item {
                             id: mouse
                             anchors.fill: parent
                             hoverEnabled: true
-                            onClicked: dash.activate(tile.modelData.identity)
+                            acceptedButtons: unityApplications.nativeLauncher ? Qt.LeftButton | Qt.RightButton : Qt.LeftButton
+                            onClicked: event => {
+                                if (event.button===Qt.RightButton) {
+                                    pinMenu.x=event.x
+                                    pinMenu.y=event.y
+                                    pinMenu.open()
+                                } else dash.activate(tile.modelData.identity)
+                            }
+                        }
+                        Controls.Menu {
+                            id: pinMenu
+                            popupType: Controls.Popup.Window
+                            Controls.MenuItem {
+                                readonly property bool pinned: unityApplications.pinIds.indexOf(tile.modelData.identity)>=0
+                                text: pinned ? "Unlock from Launcher" : "Keep in Launcher"
+                                enabled: unityApplications.nativeLauncher
+                                onTriggered: unityApplications.setPinned(tile.modelData.identity,!pinned)
+                            }
                         }
                     }
                 }

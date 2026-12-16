@@ -14,25 +14,48 @@ LauncherSurface {
     function normalizeIdentity(id) {
         return String(id || "").toLowerCase().replace(/\.desktop$/, "")
     }
-    function pinForApp(id) {
+    function roleForApp(id) {
         const name=normalizeIdentity(id)
         for (const pin of Object.keys(defaultPinAliases))
             if (defaultPinAliases[pin].indexOf(name)>=0) return pin
         return ""
     }
-    readonly property var resolvedPins: {
-        const result={}
-        if (!unityNativeActions || !unityApplications) return result
-        for (const pin of Object.keys(defaultPinAliases)) {
-            for (const alias of defaultPinAliases[pin]) {
-                const row=unityApplications.catalog.find(e=>normalizeIdentity(e.identity)===alias)
-                if (row) { result[pin]=row.identity; break }
-            }
+    function identityForApp(id) {
+        if (!unityNativeActions || !unityApplications) return ""
+        const name=normalizeIdentity(id)
+        if (!name) return ""
+        const catalog=unityApplications.catalog
+        const exact=catalog.find(e=>normalizeIdentity(e.identity)===name)
+        if (exact) return exact.identity
+        const role=roleForApp(id)
+        if (!role) return ""
+        // Match a known alias only when no exact desktop ID was published.
+        for (const alias of defaultPinAliases[role]) {
+            const row=catalog.find(e=>normalizeIdentity(e.identity)===alias)
+            if (row) return row.identity
         }
-        return result
+        return ""
     }
-    Component.onCompleted: if (unityNativeActions)
-        console.info("UNITYQT_LAUNCHER_DEFAULT_PINS", JSON.stringify(resolvedPins))
+    readonly property var pinnedIds: unityNativeActions && unityApplications ? unityApplications.pinIds : []
+    customPinMode: unityNativeActions
+    customPinRows: {
+        if (!customPinMode || !unityApplications) return []
+        const rows=[]
+        for (const id of pinnedIds) {
+            const row=unityApplications.catalog.find(e=>e.identity===id)
+            if (row) rows.push({identity:id,role:roleForApp(id),icon:row.icon,name:row.name})
+        }
+        return rows
+    }
+    pinIdentityForApp: function(id) { return identityForApp(id) }
+    trashEnabled: unityNativeActions
+    onTrashRequested: if (unityNativeActions && unityApplications) unityApplications.openTrash()
+    onPinChangeRequested: (id,pinned) => {
+        if (unityNativeActions && unityApplications) unityApplications.setPinned(id,pinned)
+    }
+    onPinMoveRequested: (id,delta) => {
+        if (unityNativeActions && unityApplications) unityApplications.movePin(id,delta)
+    }
     readonly property var localWindows: {
         const result=[]
         const sx=surface.Screen.virtualX, sy=surface.Screen.virtualY
@@ -41,8 +64,9 @@ LauncherSurface {
             const g=row.geometry
             const x=g.x+g.width/2, y=g.y+g.height/2
             if (x>=sx && x<sx+sw && y>=sy && y<sy+sh) {
-                // Filter first, then associate with the fixed pinned shortcuts.
-                result.push(unityNativeActions ? Object.assign({},row,{pin:pinForApp(row.appId)}) : row)
+                // Filter first, then associate with current pinned applications.
+                const id=identityForApp(row.appId)
+                result.push(unityNativeActions ? Object.assign({},row,{pin:pinnedIds.indexOf(id)>=0 ? id : ""}) : row)
             }
         }
         return result
@@ -54,11 +78,10 @@ LauncherSurface {
     }
 
     entries: localWindows
-    availablePins: Object.keys(resolvedPins)
+    availablePins: pinnedIds
     onPinLaunchRequested: id => {
-        const entry=resolvedPins[id]
-        if (unityNativeActions && unityApplications && entry)
-            unityApplications.launch(entry)
+        if (unityNativeActions && unityApplications && pinnedIds.indexOf(id)>=0)
+            unityApplications.launch(id)
     }
     onDashRequested: {
         if (!unityDashWindow) return
