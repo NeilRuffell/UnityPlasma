@@ -4,7 +4,7 @@ Experimental standalone Qt 6 desktop shell for KWin Wayland on Kubuntu, develope
 
 ## Current checkpoint — 16 December 2026
 
-Source baseline integrated into `main`; development history retained on `development/panel-baseline`. Last physically tested runtime: `86adfcc7a5b6e98488ed028933e8f700e8a1d6c9`. The documentation merge does not install or restart anything.
+Source baseline integrated into `main`; development history retained on `development/panel-baseline`. Latest operator-accepted runtime: `8eb85817fdab13770bc5dadccb320a5f47f2ffbf` (panel typography; operator report). The documentation merge does not install or restart anything.
 
 Working on the operator's single-monitor laptop:
 - Standalone direct same-account login; guarded shell-only updates and controlled rollback evidence.
@@ -14,6 +14,8 @@ Working on the operator's single-monitor laptop:
 - Native Alt HUD for currently exported menu actions; actual About dialog confirmed. Dash and HUD dismiss on virtual desktop changes.
 - Launcher running markers and counts limited to the current virtual desktop, including touchpad switches; pins unchanged. Physically qualified on a single monitor ([details](docs/launcher-desktop-isolation.md)); multi-monitor and mixed DPI are outstanding.
 - Maximized-window drag-to-restore from the top panel: no pointer jump, native KWin restore and Escape, session-exclusive KWin plugin. Physically qualified on a single monitor ([details](docs/panel-window-drag.md)); multi-monitor and mixed DPI are outstanding.
+
+**Panel appearance:** shared 22 DIP icons and [11 pt clock, title and global menu typography](docs/clock-typography.md) integrated into main; physically accepted by operator report. Native font family retained.
 
 Remaining: visual refinements, external/mixed-DPI displays and hotplug, clean logout / stock Plasma return, longer performance tests, and release packaging/qualification. This is an experimental development baseline, not a production release.
 
