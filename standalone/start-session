@@ -128,7 +128,7 @@ def check_active():
     pid = int(prop("MainPID"))
     require(pid > 1 and prop("ActiveState") == "active", "UnityQt shell not active")
     argv = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
-    require(argv[:2] == [os.fsencode(ROOT / "unityqt-shell"), b"--session"], "Wrong running shell")
+    require(argv[:2] == [os.fsencode(ROOT / "unityqt-shell"), b"--unityqt-session"], "Wrong running shell")
     require(Path(f"/proc/{pid}/exe").resolve() == ROOT / "unityqt-shell", "Wrong executable")
     print(pid)
 
@@ -151,10 +151,11 @@ def dispatch():
         if key.startswith("UNITYQT_") or key == "UNITY_HOST_BUS":
             env.pop(key, None)
     require(env.get("XDG_SESSION_TYPE") == "wayland", "Not native Wayland")
+    env["QT_QPA_PLATFORM"] = "wayland"
     env["XDG_SESSION_DESKTOP"] = "unityqt"
     env["XDG_CURRENT_DESKTOP"] = "UnityQt:KDE"
     exe = str(ROOT / "unityqt-shell")
-    os.execve(exe, [exe, "--session", str(ROOT / "panel/contents/ui"),
+    os.execve(exe, [exe, "--unityqt-session", str(ROOT / "panel/contents/ui"),
                     str(ROOT / "launcher/contents/ui")], env)
 
 

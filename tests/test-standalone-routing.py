@@ -31,7 +31,7 @@ class Routing(unittest.TestCase):
             with self.assertRaises(SystemExit): route.dispatch()
             exe,argv,env=execute.call_args.args
             self.assertEqual(exe,str(route.ROOT/"unityqt-shell"))
-            self.assertEqual(argv[1],"--session")
+            self.assertEqual(argv[1],"--unityqt-session")
             self.assertEqual(env["XDG_CURRENT_DESKTOP"],"UnityQt:KDE")
             self.assertEqual(env["XDG_CONFIG_HOME"],"/existing")
             for name in ("LD_PRELOAD","UNITYQT_TEST_SOCKET","UNITY_HOST_BUS"):

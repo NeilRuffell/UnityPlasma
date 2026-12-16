@@ -295,10 +295,11 @@ if [[ "${UNITYQT_RELEASE_GATE:-}" == 1 ]]; then
     # Negative direct-session test: release mode must reject a nested login
     # before acquiring the tray or registrar. No real actions are possible.
     release_rc=0
-    timeout 5 "$root/build/standalone/unityqt-shell" --session \
+    timeout 5 "$root/build/standalone/unityqt-shell" --unityqt-session \
         "$UNITYQT_STAGE/panel/contents/ui" "$UNITYQT_STAGE/launcher/contents/ui" \
         > "$dir/release/rejected-session.log" 2>&1 || release_rc=$?
     [[ "$release_rc" == 2 ]]
+    grep -q UNITYQT_NATIVE_SESSION_ENV_REJECTED "$dir/release/rejected-session.log"
     printf '%s\n' "$release_rc" > "$dir/release/rejected-session-code.txt"
     env QT_QPA_PLATFORMTHEME=kde "$root/build/standalone/unityqt-shell" --isolated-smoke \
         "$UNITYQT_STAGE/panel/contents/ui" "$UNITYQT_STAGE/launcher/contents/ui" \

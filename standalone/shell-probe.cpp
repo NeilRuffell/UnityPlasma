@@ -105,15 +105,18 @@ int main(int argc, char **argv)
 #endif
     app.setQuitOnLastWindowClosed(false);
     const auto args = app.arguments();
-    if (args.size() != 4 || !QGuiApplication::platformName().startsWith("wayland")) return 2;
+    if (args.size() != 4 || !QGuiApplication::platformName().startsWith("wayland")) {
+        qCritical()<<"UNITYQT_ARGUMENT_OR_PLATFORM_REJECTED"<<"argc"<<args.size()<<"platform"<<QGuiApplication::platformName();
+        return 2;
+    }
 #ifdef UNITYQT_RELEASE_RUNTIME
     // Real session mode is only for a directly selected UnityQt login.
     // The private smoke mode has no native power or arbitrary app dispatch.
     const bool smoke=args[1]=="--isolated-smoke";
-    const bool nativeSession=args[1]=="--session";
-    if (!smoke && !nativeSession) return 2;
+    const bool nativeSession=args[1]=="--unityqt-session";
+    if (!smoke && !nativeSession) {qCritical()<<"UNITYQT_MODE_REJECTED";return 2;}
     const auto address=qgetenv("DBUS_SESSION_BUS_ADDRESS");
-    if (address.isEmpty()) return 2;
+    if (address.isEmpty()) {qCritical()<<"UNITYQT_BUS_ADDRESS_MISSING";return 2;}
     if (smoke) {
         QString socket=qEnvironmentVariable("WAYLAND_DISPLAY");
         if (!QDir::isAbsolutePath(socket)) socket=QDir(qEnvironmentVariable("XDG_RUNTIME_DIR")).filePath(socket);
@@ -124,12 +127,14 @@ int main(int argc, char **argv)
     } else if (qEnvironmentVariableIsSet("UNITY_HOST_BUS") ||
         qEnvironmentVariable("XDG_SESSION_TYPE")!="wayland" ||
         qEnvironmentVariable("XDG_SESSION_DESKTOP")!="unityqt" ||
-        !qEnvironmentVariable("XDG_CURRENT_DESKTOP").split(':').contains("UnityQt")) return 2;
+        !qEnvironmentVariable("XDG_CURRENT_DESKTOP").split(':').contains("UnityQt")) {
+        qCritical()<<"UNITYQT_NATIVE_SESSION_ENV_REJECTED";return 2;
+    }
     const QDir panel(args[2]),launcher(args[3]);
     auto *busInterface=QDBusConnection::sessionBus().interface();
-    if (!busInterface) return 2;
+    if (!busInterface) {qCritical()<<"UNITYQT_BUS_INTERFACE_MISSING";return 2;}
     const QDBusReply<bool> plasma=busInterface->isServiceRegistered("org.kde.plasmashell");
-    if (!plasma.isValid() || plasma.value()) return 2;
+    if (!plasma.isValid() || plasma.value()) {qCritical()<<"UNITYQT_PLASMA_OWNER_REJECTED"<<plasma.isValid();return 2;}
     const bool live=true;
 #else
     const bool nativeSession=false;
