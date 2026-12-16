@@ -65,10 +65,13 @@ def validate(rows):
     screens = rows["screens"]
     assert screens and len(rows["docks"]) == 2*len(screens) and len(rows["desktops"]) == len(screens), rows
     rect = lambda r: tuple(r[k] for k in ("x","y","w","h"))
+    # KWin's fractional logical workarea and Qt's integer screen rectangle
+    # differ by rounding (e.g. 1642.666... versus 1643 at scale 1.5).
+    near = lambda a,b: all(abs(v-w)<=1 for v,w in zip(a,b))
     for screen in screens:
         x,y,w,h = rect(screen)
         name = screen["name"]
-        assert rect(screen["workarea"]) == (x+64,y+24,w-64,h-24), screen
+        assert near(rect(screen["workarea"]), (x+64,y+24,w-64,h-24)), screen
         assert sorted(rect(d) for d in rows["docks"] if d["name"]==name and d["pid"]==pid) == sorted([(x,y,w,24),(x,y+24,64,h-24)]), rows
         assert [rect(d) for d in rows["desktops"] if d["name"]==name and d["pid"]==pid] == [(x,y,w,h)], rows
     return {s["name"] for s in screens}
@@ -81,6 +84,10 @@ def continuity(before, after):
 def main(directory):
     first = observe(directory, "before")
     baseline = validate(first)
+    if input("External monitor available for extended-mode testing? [y/N] ").strip().lower() not in ("y","yes"):
+        (directory / "result.txt").write_text("BASELINE PASS; HOTPLUG SKIPPED: no external monitor\n")
+        print("BASELINE PASS; hotplug skipped")
+        return
     input("Connect an external monitor in extended mode; wait for both shell surfaces, then press Enter: ")
     time.sleep(2)
     added = observe(directory, "connected")

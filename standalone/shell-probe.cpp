@@ -331,6 +331,8 @@ int main(int argc, char **argv)
                                  : QSize(64,screen->geometry().height()-24));
                 if (live) view->rootContext()->setContextProperty("unityWindowBackend",backend.get());
                 view->rootContext()->setContextProperty("unityDashWindow",dashWindow);
+                view->rootContext()->setContextProperty("unityApplications",applications.get());
+                view->rootContext()->setContextProperty("unityNativeActions",nativeSession);
                 view->rootContext()->setContextProperty("unityMenuBackend",menus.get());
                 NativeMenu *native=nullptr;
                 if (top && menuGate) {
