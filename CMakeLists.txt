@@ -85,7 +85,9 @@ if(UNITY_STANDALONE_TEST)
     # Release runtime shares the qualified surface composition and backends,
     # but does not compile the qualification input driver or file commands.
     find_package(KF6Config REQUIRED)
+    find_package(KF6GlobalAccel QUIET)
     add_executable(unityqt-shell standalone/shell-probe.cpp
+        standalone/shell-actions.cpp standalone/shell-actions.h
         standalone/native-menu.cpp standalone/native-menu.h
         standalone/window-backend.cpp standalone/window-backend.h
         standalone/application-catalog.cpp standalone/application-catalog.h
@@ -98,6 +100,10 @@ if(UNITY_STANDALONE_TEST)
     target_include_directories(unityqt-shell PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
     target_link_libraries(unityqt-shell PRIVATE PkgConfig::WAYLAND_CLIENT KF6::Service KF6::KIOGui KF6::ConfigCore
         Qt6::Quick Qt6::Widgets Qt6::DBus LayerShellQt::Interface)
+    if(TARGET KF6::GlobalAccel)
+        target_link_libraries(unityqt-shell PRIVATE KF6::GlobalAccel)
+        target_compile_definitions(unityqt-shell PRIVATE UNITYQT_HAVE_GLOBAL_ACCEL)
+    endif()
     add_executable(unityqt-window-fixture standalone/window-fixture.cpp)
     target_link_libraries(unityqt-window-fixture PRIVATE Qt6::Widgets)
 endif()

@@ -40,6 +40,8 @@
 #include <vector>
 #ifdef UNITYQT_RELEASE_RUNTIME
 #include <QSocketNotifier>
+#include <QCursor>
+#include "shell-actions.h"
 #include <signal.h>
 #include <fcntl.h>
 #include <cerrno>
@@ -408,6 +410,31 @@ int main(int argc, char **argv)
     });
     readiness.start();
     if (nativeSession) {
+        ShellActions shellActions([&] {
+            if (dashes.empty()) return false;
+            // One global Dash at a time. Prefer the active application's screen.
+            bool wasVisible=false;
+            for (const auto &dash:dashes) {
+                if (dash->isVisible()) {dash->hide();wasVisible=true;}
+            }
+            if (wasVisible) return true;
+            QScreen *target=nullptr;
+            if (backend) for (const auto &v:backend->entries()) {
+                const auto row=v.toMap();
+                if (row.value("active").toBool() && !row.value("minimized").toBool()) {
+                    target=app.screenAt(row.value("geometry").toRect().center());
+                    if (target) break;
+                }
+            }
+            if (!target) target=app.screenAt(QCursor::pos());
+            if (!target) target=app.primaryScreen();
+            for (const auto &dash:dashes) if (dash->screen()==target) {
+                dash->show();
+                return true;
+            }
+            dashes.front()->show();
+            return true;
+        });
         // Keep backend models, registrar and tray ownership alive. Only shell
         // windows are replaced; KWin and ordinary application windows are untouched.
         // Connections/timer live through app.exec(), and are destroyed before surfaces.
