@@ -30,7 +30,7 @@ Done: functional desktop and UX refinement are integrated; no outstanding copy o
    - Changes to the plugin or `start-session` go through `login-maintenance-standalone.sh` and take effect at a controlled re-login. Ordinary shell changes stay on `update-standalone.sh`.
    - After a KWin package upgrade: rebuild, rerun login maintenance, then re-login.
    - Multi-monitor and mixed-DPI qualification are outstanding (item 2).
-1. Operator-directed visual refinement, evidence-backed matched captures. Done: shared 22 DIP top-panel icon size, physically accepted and in main ([panel-icon-size.md](panel-icon-size.md)). In progress: panel typography candidate (clock, title, global menu) ([clock-typography.md](clock-typography.md)), awaiting physical acceptance.
+1. Operator-directed visual refinement, evidence-backed matched captures. Done: shared 22 DIP top-panel icon size, physically accepted and in main ([panel-icon-size.md](panel-icon-size.md)). Done: panel typography (clock, title, global menu), physically accepted by operator report and integrated into main ([clock-typography.md](clock-typography.md)).
 2. Physical external/mixed-DPI monitor and hotplug, deferred until hardware available; native Meta+P/gestures preserved.
 3. Clean logout and ordinary Plasma fallback, including native Super settings. Ask first; this interrupts the only client.
 4. Longer performance checks and fresh-install/release packaging, including modern manifest-pinned registration qualification and failed-update recovery.
