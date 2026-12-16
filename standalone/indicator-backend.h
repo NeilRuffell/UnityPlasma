@@ -18,6 +18,14 @@ public:
     QVariantList items() const;
     QVariantMap network() const {return m_network;}
     QVariantMap battery() const {return m_battery;}
+    QString connectionName() const {return m_connectionName;}
+    int wifiStrength() const {return m_wifiStrength;}
+    QStringList connectedBluetooth() const {return m_blueConnected;}
+    int inputVolume() const {return m_inputVolume;}
+    bool inputMuted() const {return m_inputMuted;}
+    void refreshInput();
+    void setInputVolume(int value);
+    void setInputMuted(bool muted);
     int volume() const {return m_volume;}
     bool muted() const {return m_muted;}
     void refreshVolume();
@@ -48,11 +56,15 @@ private:
     void fetchProperties(const QString &,const QString &,const QString &,bool);
     void audioCommand(const QStringList &args);
     void refreshPower();
+    void refreshNetworkDetails();
     void refreshBluetooth();
     void powerCall(const QString &path,const QString &interface,const QString &method,const QVariantList &args,std::function<void(const QVariant &)> callback);
     int m_brightness=-1,m_brightnessMax=-1,m_brightnessSafeMin=-1;
     QString m_profile,m_bluePath;
-    QStringList m_profiles;
+    QStringList m_profiles,m_blueConnected;
+    QString m_connectionPath,m_connectionName;
+    int m_wifiStrength=-1,m_connectionGeneration=0;
+    bool m_connectionPending=false;
     bool m_bluePowered=false,m_bluePending=false;
     QVariantMap m_network,m_battery;
     QString m_wpctl;
@@ -61,6 +73,8 @@ private:
     bool m_networkPending=false,m_batteryPending=false;
     int m_volume=-1;
     bool m_muted=false;
+    int m_inputVolume=-1;
+    bool m_inputMuted=false,m_inputPending=false;
 };
 
 class IndicatorMenu final : public QObject {

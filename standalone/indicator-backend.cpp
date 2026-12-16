@@ -21,6 +21,7 @@
 #include <QIcon>
 #include <QDebug>
 #include <QSignalBlocker>
+#include <QPair>
 #include <QtMath>
 
 namespace {
@@ -32,7 +33,23 @@ const QString brightPath="/org/kde/Solid/PowerManagement/Actions/BrightnessContr
 const QString brightIface="org.kde.Solid.PowerManagement.Actions.BrightnessControl";
 const QString profilePath="/org/kde/Solid/PowerManagement/Actions/PowerProfile";
 const QString profileIface="org.kde.Solid.PowerManagement.Actions.PowerProfile";
-const QString blue="org.bluez",blueAdapter="org.bluez.Adapter1";
+const QString blue="org.bluez",blueAdapter="org.bluez.Adapter1",blueDevice="org.bluez.Device1";
+const QString activeConnection="org.freedesktop.NetworkManager.Connection.Active";
+const QString accessPoint="org.freedesktop.NetworkManager.AccessPoint";
+QString objectPath(const QVariant &value) {
+    return value.value<QDBusObjectPath>().path();
+}
+QString batteryEstimate(const QVariantMap &b) {
+    const int state=b.value("State").toInt();
+    if(state!=1 && state!=2) return {};
+    const qint64 seconds=b.value(state==1?"TimeToFull":"TimeToEmpty").toLongLong();
+    if(seconds<=0) return {};
+    const qint64 minutes=qMax<qint64>(1,seconds/60);
+    const QString duration=minutes>=60 ? QObject::tr("%1 h %2 min").arg(minutes/60).arg(minutes%60)
+                                      : QObject::tr("%1 min").arg(minutes);
+    return state==1 ? QObject::tr("Estimated %1 until full").arg(duration)
+                    : QObject::tr("Estimated %1 remaining").arg(duration);
+}
 QString networkStatus(const QVariantMap &n) {
     const int state=n.value("State").toInt();
     if (state>=70) return QObject::tr("Connected");
@@ -99,10 +116,11 @@ void IndicatorBackend::refreshSystem(){
     fetchProperties(up,upPath,device,true);
     refreshPower();refreshBluetooth();
 }
-void IndicatorBackend::propertiesChanged(const QString &iface,const QVariantMap &,const QStringList &){
+void IndicatorBackend::propertiesChanged(const QString &iface,const QVariantMap &values,const QStringList &invalidated){
     if(iface==nm) fetchProperties(nm,nmPath,nm,false);
     if(iface==device) fetchProperties(up,upPath,device,true);
-    if(iface==blueAdapter) refreshBluetooth();
+    if(iface==blueAdapter || (iface==blueDevice && (values.contains("Connected") || values.contains("Alias") ||
+        invalidated.contains("Connected") || invalidated.contains("Alias")))) refreshBluetooth();
 }
 void IndicatorBackend::fetchProperties(const QString &service,const QString &path,const QString &iface,bool battery){
     bool &pending=battery?m_batteryPending:m_networkPending;
@@ -117,6 +135,50 @@ void IndicatorBackend::fetchProperties(const QString &service,const QString &pat
             next=qdbus_cast<QVariantMap>(r.arguments().first());
         auto &state=battery?m_battery:m_network;
         if(next!=state){state=next;qInfo()<<"UNITYQT_INDICATOR_SYSTEM"<<(battery?"battery":"network")<<!state.isEmpty();emit changed();}
+        if(!battery) refreshNetworkDetails();
+    });
+}
+void IndicatorBackend::refreshNetworkDetails(){
+    QString path=objectPath(m_network.value("PrimaryConnection"));
+    if(!path.startsWith("/org/freedesktop/NetworkManager/ActiveConnection/")) path.clear();
+    if(path!=m_connectionPath){
+        m_connectionPath=path;++m_connectionGeneration;m_connectionPending=false;
+        m_connectionName.clear();m_wifiStrength=-1;emit changed();
+    }
+    if(path.isEmpty() || m_connectionPending)return;
+    const int generation=m_connectionGeneration;
+    m_connectionPending=true;
+    auto msg=QDBusMessage::createMethodCall(nm,path,properties,"GetAll");msg<<activeConnection;
+    auto *watcher=new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(msg,1500),this);
+    connect(watcher,&QDBusPendingCallWatcher::finished,this,[this,generation](QDBusPendingCallWatcher *w){
+        const auto reply=w->reply();w->deleteLater();
+        if(generation!=m_connectionGeneration)return;
+        QVariantMap state;
+        if(reply.type()==QDBusMessage::ReplyMessage && reply.arguments().size()==1)
+            state=qdbus_cast<QVariantMap>(reply.arguments().first());
+        const QString name=state.value("Id").toString();
+        const QString ap=objectPath(state.value("SpecificObject"));
+        const auto publish=[this,generation,name](int strength){
+            if(generation!=m_connectionGeneration)return;
+            m_connectionPending=false;
+            if(name!=m_connectionName || strength!=m_wifiStrength){
+                m_connectionName=name;m_wifiStrength=strength;emit changed();
+                qInfo()<<"UNITYQT_INDICATOR_NETWORK_DETAILS"<<!name.isEmpty()<<strength;
+            }
+        };
+        if(state.value("Type").toString()!="802-11-wireless" ||
+           !ap.startsWith("/org/freedesktop/NetworkManager/AccessPoint/")){publish(-1);return;}
+        auto msg=QDBusMessage::createMethodCall(nm,ap,properties,"Get");msg<<accessPoint<<QStringLiteral("Strength");
+        auto *query=new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(msg,1500),this);
+        connect(query,&QDBusPendingCallWatcher::finished,this,[publish](QDBusPendingCallWatcher *w){
+            const auto reply=w->reply();w->deleteLater();int strength=-1;
+            if(reply.type()==QDBusMessage::ReplyMessage && reply.arguments().size()==1){
+                bool ok=false;
+                const int value=reply.arguments().first().value<QDBusVariant>().variant().toInt(&ok);
+                if(ok && value>=0 && value<=100)strength=value;
+            }
+            publish(strength);
+        });
     });
 }
 void IndicatorBackend::refreshVolume(){
@@ -127,9 +189,11 @@ void IndicatorBackend::refreshVolume(){
 void IndicatorBackend::audioCommand(const QStringList &args){
     if(m_wpctl.isEmpty() || m_volume<0)return;
     auto *p=new QProcess(this);
-    connect(p,&QProcess::finished,this,[this,p](int code,QProcess::ExitStatus){
+    const bool source=args.contains("@DEFAULT_AUDIO_SOURCE@");
+    connect(p,&QProcess::finished,this,[this,p,source](int code,QProcess::ExitStatus){
         if(code!=0) qWarning()<<"UNITYQT_INDICATOR_AUDIO_ACTION_FAILED"<<code;
-        p->deleteLater();m_volumeDebounce.start();
+        p->deleteLater();
+        if(source)refreshInput();else m_volumeDebounce.start();
     });
     connect(p,&QProcess::errorOccurred,this,[p](QProcess::ProcessError){p->deleteLater();});
     p->start(m_wpctl,args);
@@ -137,6 +201,33 @@ void IndicatorBackend::audioCommand(const QStringList &args){
 }
 void IndicatorBackend::setVolume(int value){if(value>=0&&value<=100)audioCommand({"set-volume","@DEFAULT_AUDIO_SINK@",QString::number(value)+"%"});}
 void IndicatorBackend::setMuted(bool muted){audioCommand({"set-mute","@DEFAULT_AUDIO_SINK@",muted?"1":"0"});}
+void IndicatorBackend::refreshInput(){
+    if(m_wpctl.isEmpty() || m_inputPending)return;
+    m_inputPending=true;
+    auto *p=new QProcess(this);
+    connect(p,&QProcess::finished,this,[this,p](int code,QProcess::ExitStatus status){
+        const auto result=QString::fromUtf8(p->readAllStandardOutput()).trimmed();
+        p->deleteLater();m_inputPending=false;
+        static const QRegularExpression rx(QStringLiteral("^Volume: ([0-9]+(?:\\.[0-9]+)?)(?: \\[MUTED\\])?$"));
+        const auto m=rx.match(result);
+        int value=-1;bool muted=false;
+        if(code==0 && status==QProcess::NormalExit && m.hasMatch()){
+            value=qBound(0,qRound(m.captured(1).toDouble()*100),150);
+            muted=result.endsWith("[MUTED]");
+        }
+        if(value!=m_inputVolume || muted!=m_inputMuted){
+            m_inputVolume=value;m_inputMuted=muted;
+            qInfo()<<"UNITYQT_INDICATOR_INPUT"<<value<<muted;emit changed();
+        }
+    });
+    connect(p,&QProcess::errorOccurred,this,[this,p](QProcess::ProcessError error){
+        if(error==QProcess::FailedToStart){p->deleteLater();m_inputPending=false;m_inputVolume=-1;emit changed();}
+    });
+    p->start(m_wpctl,{"get-volume","@DEFAULT_AUDIO_SOURCE@"});
+    QTimer::singleShot(1500,p,[p]{if(p->state()!=QProcess::NotRunning)p->kill();});
+}
+void IndicatorBackend::setInputVolume(int value){if(m_inputVolume>=0&&value>=0&&value<=100)audioCommand({"set-volume","@DEFAULT_AUDIO_SOURCE@",QString::number(value)+"%"});}
+void IndicatorBackend::setInputMuted(bool muted){if(m_inputVolume>=0)audioCommand({"set-mute","@DEFAULT_AUDIO_SOURCE@",muted?"1":"0"});}
 void IndicatorBackend::setWireless(bool enabled){
     if(!m_network.contains("WirelessEnabled") || !m_network.value("WirelessHardwareEnabled").toBool())return;
     auto msg=QDBusMessage::createMethodCall(nm,nmPath,properties,"Set");
@@ -187,6 +278,7 @@ void IndicatorBackend::refreshBluetooth(){
     connect(w,&QDBusPendingCallWatcher::finished,this,[this](QDBusPendingCallWatcher *w){
         const auto r=w->reply();w->deleteLater();m_bluePending=false;
         QStringList adapters;bool powered=false;
+        QList<QPair<QString,QString>> connected;
         if(r.type()==QDBusMessage::ReplyMessage && r.arguments().size()==1 && r.arguments().first().userType()==qMetaTypeId<QDBusArgument>()){
             const auto a=r.arguments().first().value<QDBusArgument>();
             if(a.currentSignature()=="a{oa{sa{sv}}}"){
@@ -199,6 +291,9 @@ void IndicatorBackend::refreshBluetooth(){
                         if(iface==blueAdapter && props.contains("Powered")){
                             static const QRegularExpression valid("^/org/bluez/hci[0-9]+$");
                             if(valid.match(path.path()).hasMatch()){adapters<<path.path();powered=props.value("Powered").toBool();}
+                        }else if(iface==blueDevice && props.value("Connected").toBool()){
+                            const auto name=props.value("Alias").toString();
+                            if(!name.isEmpty())connected.append({objectPath(props.value("Adapter")),name});
                         }
                     }
                     a.endMap();a.endMapEntry();
@@ -207,9 +302,13 @@ void IndicatorBackend::refreshBluetooth(){
             }
         }
         const QString next=adapters.size()==1?adapters.first():QString();
-        if(next!=m_bluePath||powered!=m_bluePowered){
-            m_bluePath=next;m_bluePowered=powered;emit changed();
+        QStringList names;
+        if(!next.isEmpty())for(const auto &entry:connected)if(entry.first==next)names<<entry.second;
+        names.sort(Qt::CaseInsensitive);
+        if(next!=m_bluePath||powered!=m_bluePowered||names!=m_blueConnected){
+            m_bluePath=next;m_bluePowered=powered;m_blueConnected=names;emit changed();
             qInfo()<<"UNITYQT_INDICATOR_BLUETOOTH"<<!m_bluePath.isEmpty()<<m_bluePowered;
+            qInfo()<<"UNITYQT_INDICATOR_BLUETOOTH_CONNECTED"<<names.size();
         }
     });
 }
@@ -241,7 +340,9 @@ QVariantList IndicatorBackend::items() const {
     if(m_network.contains("State")){
         const bool wifi=m_network.value("PrimaryConnectionType").toString()=="802-11-wireless";
         const bool connected=m_network.value("State").toInt()>=50;
-        add("network",connected?(wifi?"network-wireless-signal-good":"network-wired"):"network-offline",networkStatus(m_network));
+        QString wirelessIcon="network-wireless";
+        if(m_wifiStrength>=0)wirelessIcon=m_wifiStrength<25?"network-wireless-signal-weak":m_wifiStrength<50?"network-wireless-signal-ok":m_wifiStrength<75?"network-wireless-signal-good":"network-wireless-signal-excellent";
+        add("network",connected?(wifi?wirelessIcon:"network-wired"):"network-offline",networkStatus(m_network)+(wifi&&m_wifiStrength>=0?tr(" — %1%").arg(m_wifiStrength):QString()));
     }
     if(!m_bluePath.isEmpty())add("bluetooth",m_bluePowered?"preferences-system-bluetooth":"bluetooth-disabled",m_bluePowered?tr("Bluetooth on"):tr("Bluetooth off"));
     if(m_battery.value("IsPresent").toBool() && m_battery.contains("Percentage")){
@@ -263,7 +364,7 @@ bool IndicatorMenu::openAt(const QString &id,int x){
     if(m_menu){m_menu->close();m_menu->deleteLater();}
     auto *menu=new QMenu;m_menu=menu;m_id=id;
     menu->setScreen(m_panel->screen());menu->winId();menu->windowHandle()->setTransientParent(m_panel);
-    auto info=[&](const QString &text){auto *a=menu->addAction(text);a->setEnabled(false);};
+    auto info=[&](QString text){text.replace(u'&',QStringLiteral("&&"));auto *a=menu->addAction(text);a->setEnabled(false);};
     auto settings=[&](const QString &label,const QString &module){auto *a=menu->addAction(label);connect(a,&QAction::triggered,m_backend,[this,module]{m_backend->openSettings(module);});};
     if(id=="clock"){
         auto *action=new QWidgetAction(menu);auto *calendar=new QCalendarWidget;
@@ -271,6 +372,7 @@ bool IndicatorMenu::openAt(const QString &id,int x){
         action->setDefaultWidget(calendar);menu->addAction(action);
         settings(tr("Date & Time Settings…"),"kcm_clock");
     }else if(id=="audio" && m_backend->volume()>=0){
+        info(tr("Playback"));
         auto *mute=menu->addAction(tr("Mute"));mute->setCheckable(true);mute->setChecked(m_backend->muted());
         connect(mute,&QAction::triggered,m_backend,&IndicatorBackend::setMuted);
         auto *a=new QWidgetAction(menu);auto *slider=new QSlider(Qt::Horizontal);
@@ -280,10 +382,34 @@ bool IndicatorMenu::openAt(const QString &id,int x){
         connect(m_backend,&IndicatorBackend::changed,slider,[this,slider]{
             if(!slider->isSliderDown() && m_backend->volume()>=0){QSignalBlocker b(slider);slider->setValue(qMin(100,m_backend->volume()));}
         });
-        m_backend->refreshVolume();
+        connect(m_backend,&IndicatorBackend::changed,mute,[this,mute]{
+            QSignalBlocker block(mute);mute->setChecked(m_backend->muted());
+        });
+        menu->addSeparator();
+        info(tr("Microphone"));
+        auto *inputMute=menu->addAction(tr("Mute microphone"));
+        inputMute->setCheckable(true);
+        auto *inputAction=new QWidgetAction(menu);auto *inputSlider=new QSlider(Qt::Horizontal);
+        inputSlider->setRange(0,100);inputSlider->setTracking(false);inputSlider->setMinimumWidth(180);
+        inputSlider->setAccessibleName(tr("Microphone volume"));
+        inputAction->setDefaultWidget(inputSlider);menu->addAction(inputAction);
+        auto syncInput=[this,inputMute,inputSlider]{
+            const bool available=m_backend->inputVolume()>=0;
+            QSignalBlocker muteBlock(inputMute),sliderBlock(inputSlider);
+            inputMute->setEnabled(available);inputMute->setChecked(available && m_backend->inputMuted());
+            inputSlider->setEnabled(available);
+            if(available && !inputSlider->isSliderDown())inputSlider->setValue(qMin(100,m_backend->inputVolume()));
+        };
+        syncInput();
+        connect(m_backend,&IndicatorBackend::changed,inputSlider,syncInput);
+        connect(inputMute,&QAction::triggered,m_backend,&IndicatorBackend::setInputMuted);
+        connect(inputSlider,&QSlider::valueChanged,m_backend,&IndicatorBackend::setInputVolume);
+        m_backend->refreshVolume();m_backend->refreshInput();
         settings(tr("Sound Settings…"),"kcm_pulseaudio");
     }else if(id=="network" && m_backend->network().contains("State")){
         const auto n=m_backend->network();info(networkStatus(n));
+        if(!m_backend->connectionName().isEmpty())info(m_backend->connectionName());
+        if(m_backend->wifiStrength()>=0)info(tr("Wi-Fi signal: %1%").arg(m_backend->wifiStrength()));
         if(n.contains("WirelessEnabled")){
             auto *wifi=menu->addAction(tr("Wi-Fi"));wifi->setCheckable(true);
             wifi->setChecked(n.value("WirelessEnabled").toBool());wifi->setEnabled(n.value("WirelessHardwareEnabled").toBool());
@@ -293,10 +419,16 @@ bool IndicatorMenu::openAt(const QString &id,int x){
     }else if(id=="bluetooth" && m_backend->bluetoothAvailable()){
         auto *a=menu->addAction(tr("Bluetooth"));a->setCheckable(true);a->setChecked(m_backend->bluetoothPowered());
         connect(a,&QAction::triggered,m_backend,&IndicatorBackend::setBluetooth);
+        if(!m_backend->connectedBluetooth().isEmpty()){
+            info(tr("Connected devices"));
+            for(const auto &name:m_backend->connectedBluetooth())info(name);
+        }
         settings(tr("Bluetooth Settings…"),"kcm_bluetooth");
     }else if(id=="battery"){
         const auto b=m_backend->battery();
         if(b.value("IsPresent").toBool()) info(tr("%1 — %2%").arg(batteryStatus(b)).arg(qBound(0,qRound(b.value("Percentage").toDouble()),100)));
+        const auto estimate=batteryEstimate(b);
+        if(!estimate.isEmpty())info(estimate);
         const int lower=m_backend->brightnessMin(),upper=m_backend->brightnessMax();
         if(lower>=0 && upper>lower && m_backend->brightness()>=0){
             info(tr("Screen brightness"));
