@@ -97,8 +97,12 @@ Item {
             var identity=e.appId ? "app:"+e.appId.toLowerCase().replace(/\.desktop$/,"") : "window:"+e.key
             var group=groups.find(g => g.identity===identity)
             if (!group) {
-                group={identity:identity,windows:[],icon:e.icon,active:false}
+                group={identity:identity,windows:[],icon:e.icon,iconQuality:e.iconQuality || 0,active:false}
                 groups.push(group)
+            }
+            if ((e.iconQuality || 0)>group.iconQuality) {
+                group.icon=e.icon
+                group.iconQuality=e.iconQuality
             }
             group.windows.push(e)
             group.active=group.active || e.active
