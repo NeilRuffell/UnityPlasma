@@ -19,6 +19,8 @@ The user's only computer is the development laptop. Kubuntu 26.10 / KDE services
 
 ## Next work
 
+00. Open candidate: launcher virtual-desktop isolation on `claude/project-thread-nl2y0m` (runtime `34a6d8b`). The launcher's running markers, counts and spread now cover only the current desktop. The design uses KWin's Wayland desktop state, and no new tracking. Cloud fixture and nested KWin pass. Next: the operator runs the physical command in [launcher-desktop-isolation.md](launcher-desktop-isolation.md#physical-qualification) (shell-only update, no re-login); inspect the ZIP; merge only on approval. Do not change the panel-drag plugin for this.
+
 0. Done: maximized-window panel drag-to-restore is in main and physically qualified for the tested single-monitor configuration. See [panel-window-drag.md](panel-window-drag.md#physical-results).
    - A session-exclusive KWin plugin calls KWin's native anchored move. It lives under the owned root and is activated only by a UnityQt login's runtime KWin drop-in plus an environment gate.
    - Changes to the plugin or `start-session` go through `login-maintenance-standalone.sh` and take effect at a controlled re-login. Ordinary shell changes stay on `update-standalone.sh`.

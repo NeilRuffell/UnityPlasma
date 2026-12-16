@@ -12,6 +12,7 @@ Working on the operator's single-monitor laptop:
 - Active-window global menu, native indicators, Dash application and file search, native Super activation.
 - Native wallpaper picker, persistent wallpaper and adaptive launcher/Dash tint.
 - Native Alt HUD for currently exported menu actions; actual About dialog confirmed. Dash and HUD dismiss on virtual desktop changes.
+- Candidate, not merged: launcher running markers limited to the current virtual desktop ([details](docs/launcher-desktop-isolation.md)); cloud and nested KWin tests pass, physical run pending.
 - Maximized-window drag-to-restore from the top panel: no pointer jump, native KWin restore and Escape, session-exclusive KWin plugin. Physically qualified on a single monitor ([details](docs/panel-window-drag.md)); multi-monitor and mixed DPI are outstanding.
 
 Remaining: visual refinements, external/mixed-DPI displays and hotplug, clean logout / stock Plasma return, longer performance tests, and release packaging/qualification. This is an experimental development baseline, not a production release.
@@ -40,5 +41,6 @@ Read-only current-session inspection: `bash /usr/local/share/unityqt-standalone/
 - [Session scope](docs/session-scope.md) and [same-account workflow](docs/same-account-session.md)
 - [Appearance policy](docs/appearance-policy.md)
 - [Evidence index](docs/evidence-index.md)
+- [Launcher virtual-desktop isolation](docs/launcher-desktop-isolation.md)
 
 [Previous version and historical notes](https://github.com/NeilRuffell/UnityPlasma/blob/f3404f6857062049a45a75049e853ee23e215d40/README.md).

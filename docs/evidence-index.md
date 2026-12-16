@@ -6,7 +6,7 @@
 
 | Area | Branch | Evidence status |
 |---|---|---|
-| None open | — | — |
+| Launcher virtual-desktop isolation | `claude/project-thread-nl2y0m` (runtime `34a6d8b`) | Cloud: 26.10 compile/link; offscreen fixture 85/85 at DPR 1–2, 5/5 mutations detected; nested KWin 6.7.5 11/11; panel-drag regressions PASS. Physical pending: `unityplasma-standalone-launcher-desktops-*.zip` ([details](launcher-desktop-isolation.md)) |
 
 ## Current physical checkpoints
 

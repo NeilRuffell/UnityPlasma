@@ -43,3 +43,21 @@ Phases: `unityqt` (plugin path + gate: three gestures, Escape cancel, refusals),
 `gate-off` (path without the UnityQt variable) and `stock` (no path). Checked by
 `tools/check-panel-drag.py --nested`. The minimal stage has no launcher art, so
 `UNITYQT_RELEASE_READY` is not awaited; only the panel is under test.
+
+## Launcher virtual-desktop isolation
+
+Offscreen fixture (real launcher QML, five scales, then five mutated copies that
+must fail):
+
+    tools/cloud-verify/run-launcher-desktop-test.sh
+
+Nested KWin (three desktops, five fixture windows, D-Bus and Ctrl+Meta+arrow
+switches, moves, all-desktops). Needs `gdbus` on the container. BIN holds
+`release` (build-shell), `desktop-fixture` (`tests/desktop-fixture.cpp` against
+sysroot Qt6Widgets) and `key-driver` (`key-driver.c` + build-shell's
+`unity-fake-input.c`, `-lwayland-client`); the stage is assembled by the script:
+
+    tools/cloud-verify/nested-launcher-desktops.sh $BIN $UNITY_CLOUD_DIR/nested-launcher
+
+Checked by `tools/check-launcher-desktops.py`. Window placement goes through
+`tools/live-desktop-fixture.py`, the helper the physical script uses.
