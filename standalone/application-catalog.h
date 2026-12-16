@@ -19,6 +19,7 @@ public:
     bool nativeLauncher() const {return m_nativeLaunch;}
     Q_INVOKABLE bool setPinned(const QString &identity,bool pinned);
     Q_INVOKABLE bool movePin(const QString &identity,int delta);
+    Q_INVOKABLE bool movePinTo(const QString &identity,int index);
     Q_INVOKABLE bool openTrash();
     Q_INVOKABLE bool launch(const QString &identity);
 signals:

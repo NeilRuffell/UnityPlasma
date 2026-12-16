@@ -20,6 +20,52 @@ Item {
     signal trashRequested()
     signal pinChangeRequested(string id, bool pinned)
     signal pinMoveRequested(string id, int delta)
+    signal pinDropRequested(string id, int index)
+    property string draggedPin: ""
+    property int dragTarget: -1
+    property real draggedCenterY: 0
+    function updatePinDrag(centerY) {
+        draggedCenterY=centerY
+        const first=customRepeater.itemAt(0)
+        if (!first || !draggedPin || customRepeater.count===0) {
+            dragTarget=-1
+            return
+        }
+        const firstCenter=first.mapToItem(root,0,first.height/2).y
+        dragTarget=Math.max(0,Math.min(customRepeater.count-1,
+                                     Math.round((centerY-firstCenter)/pitch)))
+    }
+    function beginPinDrag(identity,centerY) {
+        if (!customPinMode || availablePins.indexOf(identity)<0) return false
+        quicklist.close()
+        draggedPin=identity
+        updatePinDrag(centerY)
+        return true
+    }
+    function finishPinDrag(commit) {
+        const identity=draggedPin
+        const target=dragTarget
+        draggedPin=""
+        dragTarget=-1
+        if (commit && identity && target>=0 && target!==availablePins.indexOf(identity))
+            Qt.callLater(function(){ root.pinDropRequested(identity,target) })
+    }
+    Timer {
+        interval: 50
+        repeat: true
+        running: root.draggedPin!=="" && pinFlick.contentHeight>pinFlick.height
+        onTriggered: {
+            const top=pinFlick.mapToItem(root,0,0).y
+            const bottom=top+pinFlick.height
+            const direction=root.draggedCenterY<top+24 ? -1 : root.draggedCenterY>bottom-24 ? 1 : 0
+            if (!direction) return
+            const next=Math.max(0,Math.min(pinFlick.contentHeight-pinFlick.height,pinFlick.contentY+direction*12))
+            if (next!==pinFlick.contentY) {
+                pinFlick.contentY=next
+                root.updatePinDrag(root.draggedCenterY)
+            }
+        }
+    }
     readonly property string menuPinKey: !customPinMode ? "" :
         menuIdentity.startsWith("pin:") ? menuIdentity.slice(4) :
         menuWindows.length ? pinIdentityForApp(menuWindows[0].appId) : ""
@@ -197,6 +243,10 @@ Item {
         property int taskKey: -1
         property var taskIcon: ""
         property string customPinIdentity: ""
+        readonly property bool draggingThis: customPinIdentity!=="" && root.draggedPin===customPinIdentity
+        readonly property bool dropTarget: customPinIdentity!=="" && root.draggedPin!=="" &&
+            root.dragTarget===root.availablePins.indexOf(customPinIdentity)
+        opacity: draggingThis ? 0.5 : 1
         readonly property string pinKey: customPinIdentity || tileId
         readonly property bool customArt: customPinIdentity!=="" && tileId==="live"
         property string groupIdentity: pin ? "pin:"+pinKey : ""
@@ -227,11 +277,55 @@ Item {
             visible: tile.liveTask || tile.customArt
             source: root.art("shine")
         }
-        MouseArea {
+        Rectangle {
             anchors.fill: parent
+            visible: tile.dropTarget
+            color: "transparent"
+            border.color: Kirigami.Theme.highlightColor
+            border.width: 2
+            radius: 4
+        }
+        MouseArea {
+            id: pointer
+            anchors.fill: parent
+            property point pressRoot: Qt.point(0,0)
+            property real centerOffset: 0
+            property bool mayDrag: false
+            property bool dragConsumed: false
+            // A pin owns its pointer grab; ordinary tasks still permit Flickable scrolling.
+            preventStealing: tile.customPinIdentity!==""
+            onPressed: mouse => {
+                dragConsumed=false
+                mayDrag=mouse.button===Qt.LeftButton && tile.customPinIdentity!==""
+                pressRoot=mapToItem(root,mouse.x,mouse.y)
+                centerOffset=height/2-mouse.y
+            }
+            onPositionChanged: mouse => {
+                if (!pressed || !mayDrag) return
+                const pos=mapToItem(root,mouse.x,mouse.y)
+                const dx=pos.x-pressRoot.x, dy=pos.y-pressRoot.y
+                if (!dragConsumed && dx*dx+dy*dy>=64)
+                    dragConsumed=root.beginPinDrag(tile.customPinIdentity,pos.y+centerOffset)
+                if (dragConsumed && root.draggedPin===tile.customPinIdentity)
+                    root.updatePinDrag(pos.y+centerOffset)
+            }
+            onReleased: mouse => {
+                if (dragConsumed && root.draggedPin===tile.customPinIdentity) {
+                    const pos=mapToItem(root,mouse.x,mouse.y)
+                    root.updatePinDrag(pos.y+centerOffset)
+                    root.finishPinDrag(true)
+                }
+                mayDrag=false
+            }
+            onCanceled: {
+                if (dragConsumed && root.draggedPin===tile.customPinIdentity)
+                    root.finishPinDrag(false)
+                mayDrag=false
+            }
             enabled: root.liveMode && (tile.tileId==="dash" || (tile.tileId==="trash" && root.trashEnabled) || tile.liveTask || (tile.pin && root.pinEnabled(tile.pinKey)))
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             onClicked: mouse => {
+                if (dragConsumed) return
                 if (tile.tileId==="dash") {
                     if (mouse.button===Qt.LeftButton) root.requestDash()
                     return
@@ -285,6 +379,7 @@ Item {
         tileId: "dash"
     }
     Flickable {
+        id: pinFlick
         anchors.top: dashTile.bottom
         anchors.topMargin: root.pitch-root.tileSize
         anchors.bottom: trashTile.top

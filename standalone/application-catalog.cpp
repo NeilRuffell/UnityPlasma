@@ -111,11 +111,19 @@ bool ApplicationCatalog::setPinned(const QString &identity,bool pinned)
 bool ApplicationCatalog::movePin(const QString &identity,int delta)
 {
     if (!m_nativeLaunch || (delta!=1 && delta!=-1)) return false;
+    const auto from=m_pinIds.indexOf(identity);
+    if (from<0) return false;
+    return movePinTo(identity,int(from)+delta);
+}
+
+bool ApplicationCatalog::movePinTo(const QString &identity,int index)
+{
+    if (!m_nativeLaunch || index<0 || index>=m_pinIds.size()) return false;
     auto ids=m_pinIds;
     const auto from=ids.indexOf(identity);
-    const auto to=from+delta;
-    if (from<0 || to<0 || to>=ids.size()) return false;
-    ids.move(from,to);
+    if (from<0) return false;
+    if (from==index) return true;
+    ids.move(from,index);
     return savePins(ids);
 }
 

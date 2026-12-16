@@ -53,6 +53,9 @@ LauncherSurface {
     onPinChangeRequested: (id,pinned) => {
         if (unityNativeActions && unityApplications) unityApplications.setPinned(id,pinned)
     }
+    onPinDropRequested: (id,index) => {
+        if (unityNativeActions && unityApplications) unityApplications.movePinTo(id,index)
+    }
     onPinMoveRequested: (id,delta) => {
         if (unityNativeActions && unityApplications) unityApplications.movePin(id,delta)
     }
