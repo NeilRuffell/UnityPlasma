@@ -55,6 +55,12 @@ case $op in
 disable-plugin) sudo python3 tools/login-maintenance.py disable-plugin | tee "$dir/result.txt" ;;
 rollback) sudo python3 tools/login-maintenance.py rollback | tee "$dir/result.txt" ;;
 install)
+    # The superseded candidate (aa1acf5) installed into Qt's system plugin
+    # directory; that copy must not exist alongside the session-exclusive one.
+    legacy="$(qtpaths6 --query QT_INSTALL_PLUGINS)/kwin/plugins/unityqt-window-drag.so"
+    if [[ -e "$legacy" ]]; then
+        echo "Remove the superseded system-directory plugin first: sudo rm -- '$legacy'" >&2; exit 1
+    fi
     kwin=$(dpkg-query -W -f='${Version}' kwin-wayland)
     for p in $deps; do
         [[ $(dpkg-query -W -f='${Status}' "$p" 2>/dev/null) == "install ok installed" ]] || { echo "Install build dependencies first: sudo apt install $deps" >&2; exit 1; }
