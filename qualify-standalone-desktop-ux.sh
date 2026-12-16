@@ -65,9 +65,9 @@ failed=0
 cat <<'CHECK'
 Select ONLY the new test text icon. Ctrl+C, Ctrl+V twice on the desktop.
 Expect two automatically numbered copies, no rename question and no copy
-progress window for these tiny files. Try Ctrl+D (Duplicate) and Ctrl+Z (Undo).
+progress window for these tiny files. Do NOT use Undo or rename yet.
 CHECK
-ask copies 'Did all duplicate/copy/undo interactions work without needless dialogs?'
+ask copies 'Did both copy interactions work without needless dialogs?'
 # Original and two auto-named copies must exist and preserve the payload.
 python3 - "$sample" <<'PYTEST' > "$dir/duplicate-files.txt"
 import pathlib,sys
@@ -77,6 +77,8 @@ for f in [p,*copies]:
     print(f.name, f.is_file() and f.read_bytes()==p.read_bytes())
 PYTEST
 if grep -q 'False' "$dir/duplicate-files.txt"; then failed=1; fi
+echo "Now select the ORIGINAL test text icon and try Ctrl+D, then Ctrl+Z (undo)."
+ask undo 'Did Duplicate and Undo work?'
 cat <<'CHECK'
 Use Ctrl+click, live rubber-band selection, keyboard arrows and type-ahead.
 Move the test icons together to empty space; open the text file and folder
@@ -92,6 +94,13 @@ test file from Dolphin onto the desktop and back. Trash ONLY a test copy.
 Check new-folder and document template menus (cancel or use unique test names).
 CHECK
 ask native 'Did native menus, keyboard shortcuts, Dolphin transfers and Trash work?'
+trashSample=$(mktemp "$desktop/UnityQt-trash-test-XXXXXXXX.txt")
+printf 'UnityQt disposable launcher Trash test\n' > "$trashSample"
+echo "Drag ONLY ${trashSample##*/} onto the launcher Trash icon, then confirm."
+ask launcher-trash 'Did the launcher accept the file and move it to Trash?'
+for _ in {1..30}; do [[ -e "$trashSample" ]] || break; sleep 0.2; done
+if [[ -e "$trashSample" ]]; then echo "FAIL: launcher Trash fixture still exists" | tee "$dir/launcher-trash.txt"; failed=1
+else echo "PASS: launcher Trash fixture removed from Desktop" | tee "$dir/launcher-trash.txt"; fi
 cat <<'CHECK'
 Open Desktop Folder; open Change Desktop Background and cancel. Check wallpaper,
 tint and ordinary app windows remain intact. Report any other polish defects.

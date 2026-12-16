@@ -76,6 +76,8 @@ LauncherSurface {
         if (workspaceEnabled && unityWorkspaceMenu) unityWorkspaceMenu.openAt(y)
     }
     trashEnabled: unityNativeActions
+    trashDropEnabled: unityNativeActions && typeof unityDesktopFiles !== "undefined" && !!unityDesktopFiles
+    onTrashDropRequested: urls => { if (trashDropEnabled) unityDesktopFiles.trashUrls(urls) }
     onTrashRequested: if (unityNativeActions && unityApplications) unityApplications.openTrash()
     onPinChangeRequested: (id,pinned) => {
         if (unityNativeActions && unityApplications) unityApplications.setPinned(id,pinned)

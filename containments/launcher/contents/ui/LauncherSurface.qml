@@ -25,6 +25,8 @@ Item {
     property string workspaceName: ""
     signal workspacesRequested(int y)
     signal trashRequested()
+    property bool trashDropEnabled: false
+    signal trashDropRequested(var urls)
     signal pinChangeRequested(string id, bool pinned)
     signal pinMoveRequested(string id, int delta)
     signal pinDropRequested(string id, int index)
@@ -298,11 +300,29 @@ Item {
         }
         Rectangle {
             anchors.fill: parent
-            visible: tile.dropTarget
+            visible: tile.dropTarget || (tile.tileId==="trash" && trashDrop.containsDrag)
             color: "transparent"
             border.color: Kirigami.Theme.highlightColor
             border.width: 2
             radius: 4
+        }
+        DropArea {
+            id: trashDrop
+            objectName: tile.tileId==="trash" ? "launcherTrashDrop" : ""
+            anchors.fill: parent
+            enabled: tile.tileId==="trash" && root.trashDropEnabled
+            onEntered: drag => {
+                if (!drag.hasUrls || !drag.urls.length || !(drag.supportedActions & Qt.MoveAction)
+                    || drag.urls.some(url => !String(url).startsWith("file:///")))
+                    drag.accepted=false
+            }
+            onDropped: drop => {
+                if (!drop.hasUrls || !drop.urls.length || !(drop.supportedActions & Qt.MoveAction)
+                    || drop.urls.some(url => !String(url).startsWith("file:///"))) return
+                const urls=Array.from(drop.urls)
+                drop.accept(Qt.MoveAction)
+                Qt.callLater(function() { root.trashDropRequested(urls) })
+            }
         }
         MouseArea {
             id: pointer

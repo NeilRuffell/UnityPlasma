@@ -32,6 +32,8 @@
 #include <QFileInfo>
 #include <QFileSystemWatcher>
 #include <QStyle>
+#include <QImageReader>
+#include <cmath>
 #include <QIcon>
 #include <QDialog>
 #include <QLineEdit>
@@ -462,8 +464,57 @@ void DesktopFiles::undo() {
     auto *manager=KIO::FileUndoManager::self();
     if(manager->isUndoAvailable())manager->undo();
 }
+// Only label contrast uses this small cached sample. Wallpaper selection,
+// persistence and the existing tint remain entirely unchanged.
+bool DesktopFiles::lightWallpaperRegion(const QUrl &source,const QRectF &normalized) {
+    if(m_labelWallpaper!=source) {
+        m_labelWallpaper=source;m_labelSample=QImage();
+        if(source.isLocalFile()) {
+            QImageReader reader(source.toLocalFile());reader.setAutoTransform(true);
+            const auto size=reader.size();
+            if(size.isValid() && qint64(size.width())*size.height()<=48000000) {
+                reader.setScaledSize(QSize(128,128));
+                m_labelSample=reader.read().convertToFormat(QImage::Format_ARGB32);
+            }
+        }
+    }
+    if(m_labelSample.isNull() || !normalized.isValid())return false;
+    const int w=m_labelSample.width(),h=m_labelSample.height();
+    const int left=qBound(0,int(std::floor(normalized.left()*w)),w-1);
+    const int right=qBound(left,int(std::ceil(normalized.right()*w)),w-1);
+    const int top=qBound(0,int(std::floor(normalized.top()*h)),h-1);
+    const int bottom=qBound(top,int(std::ceil(normalized.bottom()*h)),h-1);
+    const auto linear=[](double channel){return channel<=0.04045?channel/12.92:std::pow((channel+0.055)/1.055,2.4);};
+    double luminance=0;
+    int count=0;
+    for(int y=top;y<=bottom;++y)for(int x=left;x<=right;++x) {
+        const auto p=m_labelSample.pixel(x,y);
+        // Composite transparency against the actual solid fallback.
+        const double a=qAlpha(p)/255.0;
+        const double r=(qRed(p)*a+48*(1-a))/255.0;
+        const double g=(qGreen(p)*a+36*(1-a))/255.0;
+        const double b=(qBlue(p)*a+45*(1-a))/255.0;
+        luminance+=0.2126*linear(r)+0.7152*linear(g)+0.0722*linear(b);++count;
+    }
+    return count && luminance/count>0.179; // higher contrast of black vs white
+}
 void DesktopFiles::trash() {
-    const auto selected=urls(); if(selected.isEmpty() || !KFileItemListProperties(selectedItems()).supportsDeleting())return;
+    if(!KFileItemListProperties(selectedItems()).supportsDeleting())return;
+    trashUrls(urls());
+}
+void DesktopFiles::trashUrls(const QList<QUrl> &items) {
+    QList<QUrl> selected;
+    KFileItemList fileItems;
+    for(const auto &url:items) {
+        // A launcher drop must contain real local file URLs, not a remote
+        // service, trash:/ entry, executable command or filesystem root.
+        if(!url.isLocalFile() || QDir::cleanPath(url.toLocalFile())=="/" ||
+           (!QFileInfo::exists(url.toLocalFile()) && !QFileInfo(url.toLocalFile()).isSymLink()))return;
+        if(selected.contains(url))continue;
+        selected.append(url);
+        fileItems.append(KFileItem(url));
+    }
+    if(selected.isEmpty() || !KFileItemListProperties(fileItems).supportsDeleting())return;
     if(QMessageBox::question(nullptr,tr("Move to Trash"),tr("Move %n selected item(s) to Trash?",nullptr,selected.size()),
         QMessageBox::Yes|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Yes)return;
     // Deliberately no DeleteOrTrashJob: that class can offer permanent deletion

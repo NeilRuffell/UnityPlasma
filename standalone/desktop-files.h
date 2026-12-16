@@ -7,6 +7,8 @@
 #include <QSet>
 #include <QPointer>
 #include <QUrl>
+#include <QImage>
+#include <QRectF>
 #include <KFileItem>
 class DesktopEntryModel;
 class KDirLister;
@@ -59,6 +61,8 @@ public:
     Q_INVOKABLE void paste();
     Q_INVOKABLE void rename();
     Q_INVOKABLE void trash();
+    Q_INVOKABLE void trashUrls(const QList<QUrl> &items);
+    Q_INVOKABLE bool lightWallpaperRegion(const QUrl &source,const QRectF &normalized);
     Q_INVOKABLE void createFolder();
     Q_INVOKABLE void arrange(int mode);
     Q_INVOKABLE void menu(int x, int y, const QString &path);
@@ -89,6 +93,8 @@ private:
     QQuickView *m_window;
     WallpaperController *m_wallpaper;
     QUrl m_directory;
+    QUrl m_labelWallpaper;
+    QImage m_labelSample;
     DesktopEntryModel *m_entryModel;
     KDirModel *m_dirModel;
     KDirLister *m_lister;

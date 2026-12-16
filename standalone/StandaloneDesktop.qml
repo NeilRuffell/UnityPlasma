@@ -7,7 +7,7 @@ Rectangle {
     readonly property var files: unityDesktopFiles
     readonly property int desktopIconSize: files ? files.iconSize : 64
     readonly property int cellWidth: Math.max(desktopIconSize + 44, Math.ceil(desktopFont.averageCharacterWidth * 15))
-    readonly property int cellHeight: desktopIconSize + Math.ceil(desktopFont.height * 2) + 18
+    readonly property int cellHeight: desktopIconSize + Math.ceil(desktopFont.height * 2) + 28
     readonly property int iconRows: Math.max(1, Math.floor((height - 24) / cellHeight))
     property bool singleClickActivation: Qt.styleHints.singleClickActivation
     FontMetrics { id: desktopFont; font: Qt.application.font }
@@ -176,17 +176,30 @@ Rectangle {
                             fillMode: Image.PreserveAspectFit
                             opacity: tile.cut || tile.entry.hidden ? 0.48 : 1
                         }
-                        Label {
+                        Text {
                             id: filename
+                            objectName: "desktopFilename"
+                            font: Qt.application.font
                             anchors.left: parent.left; anchors.right: parent.right
                             anchors.top: fileIcon.bottom
                             anchors.topMargin: 4
-                            anchors.bottom: parent.bottom
                             text: tile.entry.name
                             textFormat: Text.PlainText
-                            color: tile.selected ? colors.highlightedText : colors.windowText
-                            style: tile.selected ? Text.Normal : Text.Outline
-                            styleColor: colors.window
+                            // Sample the cropped wallpaper behind each label, not
+                            // the unrelated application palette. Keep glyphs solid.
+                            readonly property bool lightBackdrop: {
+                                if (wallpaper.status!==Image.Ready || wallpaper.paintedWidth<=0 || wallpaper.paintedHeight<=0)
+                                    return false
+                                const px=icons.x+tile.x+nativeTile.x+nativeTile.padding+x
+                                const py=icons.y+tile.y-icons.contentY+nativeTile.y+nativeTile.padding+y
+                                return desktop.files.lightWallpaperRegion(wallpaper.source,
+                                    Qt.rect((px+(wallpaper.paintedWidth-wallpaper.width)/2)/wallpaper.paintedWidth,
+                                            (py+(wallpaper.paintedHeight-wallpaper.height)/2)/wallpaper.paintedHeight,
+                                            width/wallpaper.paintedWidth,height/wallpaper.paintedHeight))
+                            }
+                            color: tile.selected ? colors.highlightedText : lightBackdrop ? "black" : "white"
+                            style: tile.selected ? Text.Normal : Text.Raised
+                            styleColor: lightBackdrop ? Qt.rgba(1,1,1,0.65) : Qt.rgba(0,0,0,0.65)
                             horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignTop
                             wrapMode: Text.Wrap

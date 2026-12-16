@@ -259,6 +259,7 @@ int main(int argc, char **argv)
     using L = LayerShellQt::Window;
     auto buildSurfaces = [&]() -> int {
         for (auto *screen : app.screens()) {
+            DesktopFiles *desktopFiles=nullptr;
             if (desktopGate) {
                 auto desktop=std::make_unique<QQuickView>();
                 desktop->setScreen(screen);
@@ -282,7 +283,7 @@ int main(int argc, char **argv)
                 desktop->rootContext()->setContextProperty("unityWallpaperController",wallpaperController.get());
                 WallpaperMenu *wallpaperMenu=wallpaperController ? new WallpaperMenu(wallpaperController.get(),desktop.get()) : nullptr;
                 desktop->rootContext()->setContextProperty("unityWallpaperMenu",wallpaperMenu);
-                auto *desktopFiles=filesEnabled ? new DesktopFiles(desktop.get(),wallpaperController.get(),
+                desktopFiles=filesEnabled ? new DesktopFiles(desktop.get(),wallpaperController.get(),
                     QStandardPaths::writableLocation(QStandardPaths::DesktopLocation)) : nullptr;
                 desktop->rootContext()->setContextProperty("unityDesktopFiles",desktopFiles);
                 desktop->setSource(QUrl::fromLocalFile(launcher.filePath("StandaloneDesktop.qml")));
@@ -349,6 +350,7 @@ int main(int argc, char **argv)
                 if (live) view->rootContext()->setContextProperty("unityWindowBackend",backend.get());
                 view->rootContext()->setContextProperty("unityDashWindow",dashWindow);
                 view->rootContext()->setContextProperty("unityApplications",applications.get());
+                view->rootContext()->setContextProperty("unityDesktopFiles",desktopFiles);
                 view->rootContext()->setContextProperty("unityNativeActions",nativeSession);
                 view->rootContext()->setContextProperty("unityWallpaperController",wallpaperController.get());
                 view->rootContext()->setContextProperty("unityWorkspaces",workspaces.get());

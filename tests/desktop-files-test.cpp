@@ -30,6 +30,11 @@ static bool waitFor(const std::function<bool()> &condition) {
 static bool write(const QString &path) {
     QFile f(path);return f.open(QIODevice::WriteOnly|QIODevice::NewOnly) && f.write("UnityQt test\n")==13;
 }
+static QQuickItem *findLabel(QQuickItem *item,const QString &name) {
+    if(item->objectName()=="desktopFilename" && item->property("text").toString()==name)return item;
+    for(auto *child:item->childItems())if(auto *label=findLabel(child,name))return label;
+    return nullptr;
+}
 static int slot(DesktopFiles *files,const QString &path) {
     for(const auto &entry:files->entries()) {
         auto row=entry.toMap();if(row.value("path")==path)return row.value("slot").toInt();
@@ -169,6 +174,27 @@ int main(int argc,char **argv) {
         auto *files=setup(view);
         check(waitFor([&]{return slot(files,a)==12 && slot(files,b)>=0;}),"position persists across view recreation");
         check(files->iconSize()==48 && !files->showHidden(),"desktop appearance preference persists");
+        const QString longName="2026-12-11_0123456789-long-video-name.mp4";
+        check(write(dir+"/"+longName) && waitFor([&]{return findLabel(view.rootObject(),longName);}),"long filename delegate");
+        auto *label=findLabel(view.rootObject(),longName);
+        check(label && label->property("lineCount").toInt()==2,"long filename wraps to two lines");
+
+        // Actual rendered captures on sharply different wallpapers.
+        for(const auto &tone:{QString("dark"),QString("light")}) {
+            QImage wall(32,32,QImage::Format_RGB32);
+            wall.fill(tone=="dark"?QColor("#30242d"):QColor("#f4f4fa"));
+            const auto path=base+"/"+tone+".png";
+            wall.save(path);
+            view.rootContext()->setContextProperty("unityWallpaper",QUrl::fromLocalFile(path));
+            const bool expectLight=tone=="light";
+            check(waitFor([&]{return label && label->property("lightBackdrop").toBool()==expectLight &&
+                label->property("color").value<QColor>()==(expectLight?Qt::black:Qt::white);}),
+                expectLight?"solid dark text over light wallpaper":"solid light text over dark wallpaper");
+            QTest::qWait(150);
+            const auto capture=qEnvironmentVariable("UNITY_DESKTOP_CAPTURE");
+            if(!capture.isEmpty())view.grabWindow().save(capture+"-"+tone+".png");
+        }
+
     }
     std::cout<<"RESULT "<<(fail?"FAIL":"PASS")<<" "<<pass<<" passed "<<fail<<" failed"<<std::endl;
     return fail?1:0;

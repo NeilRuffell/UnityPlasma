@@ -5,6 +5,9 @@
 // catalog with custom pins. Reads the rendered tiles' markers and drives real
 // pointer clicks. Evidence level: offscreen fixture; it does not exercise KWin.
 #include <QGuiApplication>
+#include <QDragEnterEvent>
+#include <QDropEvent>
+#include <QMimeData>
 #include <QQmlContext>
 #include <QQmlEngine>
 #include <QQmlExpression>
@@ -66,6 +69,12 @@ signals:
     void pinsChanged();
 };
 
+class MockDesktopFiles : public QObject {
+    Q_OBJECT
+public:
+    QList<QUrl> trashed;
+    Q_INVOKABLE void trashUrls(const QList<QUrl> &urls) { trashed=urls; }
+};
 namespace {
 int failures=0;
 void check(bool ok,const char *name,const QString &detail=QString())
@@ -95,11 +104,12 @@ int main(int argc,char **argv)
 {
     QGuiApplication app(argc,argv);
     if (app.arguments().size()!=2) { std::fprintf(stderr,"usage: launcher-desktop-test LAUNCHER_UI_DIR\n"); return 2; }
-    MockWindows windows; MockApplications applications;
+    MockWindows windows; MockApplications applications; MockDesktopFiles desktopFiles;
     QQuickView view;
     auto *ctx=view.rootContext();
     ctx->setContextProperty("unityWindowBackend",&windows);
     ctx->setContextProperty("unityApplications",&applications);
+    ctx->setContextProperty("unityDesktopFiles",&desktopFiles);
     ctx->setContextProperty("unityNativeActions",true);
     ctx->setContextProperty("unityWorkspaces",nullptr);
     ctx->setContextProperty("unityWorkspaceMenu",nullptr);
@@ -116,6 +126,24 @@ int main(int argc,char **argv)
     const QString output=eval("surface.Screen.name").toString();
     std::printf("INFO screen '%s' dpr %.2f\n",qPrintable(output),view.devicePixelRatio());
     check(!output.isEmpty(),"screen-named",output);
+
+    const auto trashPos=QPoint(32,view.height()-32);
+    auto dropUrls=[&](const QList<QUrl> &urls,Qt::DropActions actions) {
+        QMimeData mime;mime.setUrls(urls);
+        QDragEnterEvent enter(trashPos,actions,&mime,Qt::LeftButton,Qt::NoModifier);
+        QCoreApplication::sendEvent(&view,&enter);
+        QDropEvent drop(QPointF(trashPos),actions,&mime,Qt::LeftButton,Qt::NoModifier);
+        QCoreApplication::sendEvent(&view,&drop);
+        QTest::qWait(30);
+        return drop.isAccepted();
+    };
+    const QList<QUrl> local{QUrl::fromLocalFile("/tmp/unityqt-test-not-real.txt")};
+    check(dropUrls(local,Qt::MoveAction|Qt::CopyAction) && desktopFiles.trashed==local,
+          "launcher-trash-dispatches-local-move");
+    desktopFiles.trashed.clear();
+    check(!dropUrls({QUrl("https://example.invalid/test")},Qt::MoveAction) && desktopFiles.trashed.isEmpty(),
+          "launcher-trash-rejects-remote");
+    check(!dropUrls(local,Qt::CopyAction) && desktopFiles.trashed.isEmpty(),"launcher-trash-rejects-copy-only");
 
     // Tile state as rendered: identity -> {markers, running, active}; pinned order.
     struct Tile { int markers=0; bool running=false,active=false,pinned=false; QQuickItem *item=nullptr; };
