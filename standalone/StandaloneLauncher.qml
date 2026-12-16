@@ -155,7 +155,11 @@ LauncherSurface {
         console.info("UNITYQT_LAUNCHER_DESKTOP "+evidence)
     }
     onLocalWindowsChanged: Qt.callLater(logDesktopEvidence)
-    onCurrentDesktopChanged: Qt.callLater(logDesktopEvidence)
+    onCurrentDesktopChanged: {
+        // A desktop switch invalidates an open quicklist's window rows.
+        closeQuicklist()
+        Qt.callLater(logDesktopEvidence)
+    }
     function fixtureRow() {
         for (const row of localWindows)
             if (row.caption==="UnityQt Reload Fixture") return row

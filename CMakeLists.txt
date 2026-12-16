@@ -157,7 +157,24 @@ if(UNITY_STANDALONE_TEST)
         add_executable(launcher-desktop-test tests/launcher-desktop-test.cpp)
         set_target_properties(launcher-desktop-test PROPERTIES AUTOMOC ON)
         target_link_libraries(launcher-desktop-test PRIVATE Qt6::Quick Qt6::Test)
+        # Offscreen fixture for launcher tooltips and quicklists (no KWin):
+        # geometry, chrome, content, KIO actions, pins, LauncherEntry exporter.
+        add_executable(launcher-popups-test tests/launcher-popups-test.cpp
+            standalone/unity-popup.cpp standalone/unity-popup.h
+            standalone/launcher-popups.cpp standalone/launcher-popups.h
+            standalone/application-catalog.cpp standalone/application-catalog.h)
+        set_target_properties(launcher-popups-test PROPERTIES AUTOMOC ON)
+        target_include_directories(launcher-popups-test PRIVATE standalone)
+        target_link_libraries(launcher-popups-test PRIVATE Qt6::Quick Qt6::Widgets Qt6::DBus Qt6::Test
+            KF6::Service KF6::KIOGui KF6::ConfigCore)
+        if(TARGET KF6::WindowSystem)
+            target_link_libraries(launcher-popups-test PRIVATE KF6::WindowSystem)
+            target_compile_definitions(launcher-popups-test PRIVATE UNITYQT_HAVE_WINDOW_EFFECTS)
+        endif()
     endif()
+    # libunity-style LauncherEntry/D-BusMenu exporter for physical qualification.
+    add_executable(unityqt-launcher-entry-fixture tests/launcher-entry-fixture.cpp)
+    target_link_libraries(unityqt-launcher-entry-fixture PRIVATE Qt6::DBus)
     # Plain windows with chosen app ids for launcher desktop qualification.
     add_executable(unityqt-desktop-fixture tests/desktop-fixture.cpp)
     target_link_libraries(unityqt-desktop-fixture PRIVATE Qt6::Widgets)

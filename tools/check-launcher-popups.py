@@ -138,16 +138,75 @@ def main():
     return 1 if failures else 0
 
 def physical(path):
-    status = (path / "status.txt").read_text() if (path / "status.txt").exists() else ""
-    for line in status.splitlines():
-        k, _, v = line.partition("=")
-        check(v.strip() == "0", "status " + k.strip(), v)
-    log = (path / "journal.txt").read_text(errors="replace") if (path / "journal.txt").exists() else ""
-    check("UNITYQT_LAUNCHER_TOOLTIP" in log, "physical: a launcher tooltip was shown")
-    check("UNITYQT_QUICKLIST_OPEN" in log, "physical: a quicklist was opened")
-    for row in events(log, "UNITYQT_QUICKLIST_OPEN"):
-        q = row["quicklist"]
-        check(q["x"] == 49 and q["w"] > 0 and q["h"] > 0, "physical: quicklist geometry " + row["identity"], q)
+    """Host run: fixture summary, shell journal markers, KWin dumps, operator answers."""
+    run = path / "run"
+    summary = (path / "fixture-summary.txt").read_text() if (path / "fixture-summary.txt").exists() else ""
+    check(summary.count("RESULT PASS") == 5 and "FAIL" not in summary, "host offscreen fixture at 1, 1.25, 1.5, 1.75, 2", summary)
+    shell = (run / "shell.log").read_text(errors="replace") if (run / "shell.log").exists() else ""
+    def dump(name):
+        p = run / ("kwin-%s.json" % name)
+        return json.loads(p.read_text()) if p.exists() else None
+    def placed(popup_rows, d, x, y, w, h):
+        # The popup sits at the requested position relative to one of the launcher docks.
+        docks = [v for v in d["windows"] if v["dock"] and v["w"] == 64]
+        return any(len(popup_rows) == 1 and same_place(popup_rows[0], k, x, y, w, h) for k in docks)
+    def pops(d):
+        return [w for w in d["windows"] if w["popup"]] if d else []
+    tips = events(shell, "UNITYQT_LAUNCHER_TOOLTIP")
+    alpha = [t for t in tips if "org.unityqt.alpha" in t["id"]]
+    d = dump("tooltip-alpha")
+    check(bool(alpha) and d is not None and placed(pops(d), d, alpha[0]["x"], alpha[0]["y"], alpha[0]["w"], alpha[0]["h"]),
+          "physical: tooltip at Unity geometry beside the icon (KWin)", (alpha[:1], pops(d)))
+    check(bool(alpha) and alpha[0]["x"] == alpha[0]["anchorX"] - 8 and alpha[0]["y"] == alpha[0]["anchorY"] - 21,
+          "physical: tooltip arrow on the icon centre", alpha[:1])
+    d = dump("tooltip-second")
+    second = [t for t in tips if "org.unityqt.alpha" not in t["id"] and t["id"] != "dash"]
+    check(bool(second) and d is not None and placed(pops(d), d, second[-1]["x"], second[-1]["y"], second[-1]["w"], second[-1]["h"]),
+          "physical: second tooltip replaces the first (KWin)", (second[-1:], pops(d)))
+    gone = dump("tooltip-gone")
+    check(gone is not None and not pops(gone), "physical: tooltip hidden after leaving the launcher", pops(gone))
+    opens = events(shell, "UNITYQT_QUICKLIST_OPEN")
+    qa = [o for o in opens if "org.unityqt.alpha" in o["identity"]]
+    d = dump("quicklist-alpha")
+    if qa:
+        q = qa[0]["quicklist"]
+        check(d is not None and placed(pops(d), d, q["x"], q["y"], q["w"], q["h"]), "physical: quicklist at Unity geometry beside the icon (KWin)", (q, pops(d)))
+        rows = q["rows"]
+        windows = [r for r in rows if r["key"].startswith("window:")]
+        check(rows[0]["key"] == "app" and rows[0]["bold"] and len(windows) == 2 and rows[-1]["key"] == "quit"
+              and sum(1 for r in windows if r["active"] and r["kind"] == "radio") <= 1,
+              "physical: test quicklist rows (bold identity, two windows, Quit)", rows)
+        acts = re.findall(r'UNITYQT_QUICKLIST_ACTIVATE "[^"]*alpha[^"]*" "(window:\d+)"', shell)
+        wa = dump("window-activated")
+        captions = {r["key"]: r["text"] for r in rows}
+        active = [w["caption"] for w in wa["windows"] if w["active"]] if wa else []
+        check(bool(acts) and active == [captions.get(acts[0])], "physical: keyboard selection activates that window (KWin)", (acts, active))
+    else:
+        check(False, "physical: test quicklist opened", opens)
+    check(shell.count("UNITYQT_QUICKLIST_DISMISSED") >= 2, "physical: Escape and outside click dismiss", shell.count("UNITYQT_QUICKLIST_DISMISSED"))
+    target = (run / "exporter-target.txt").read_text().strip() if (run / "exporter-target.txt").exists() else ""
+    exporter = (run / "exporter.log").read_text(errors="replace") if (run / "exporter.log").exists() else ""
+    if target:
+        qp = [o["quicklist"]["rows"] for o in opens if target[:-len(".desktop")] in o["identity"]]
+        first = qp[0] if qp else []
+        texts = [r["text"] for r in first]
+        check(len(qp) >= 2 and texts[:4] == ["UnityQt Test Action", "", "UnityQt Test Toggle", "UnityQt Test Disabled"]
+              and "UnityQt Test Hidden" not in texts and not first[3]["enabled"] and first[2]["kind"] == "check" and not first[2]["active"],
+              "physical: LauncherEntry rows first, exporter order, disabled kept, hidden dropped", first)
+        check(len(qp) >= 2 and any(r["text"] == "UnityQt Test Toggle" and r["active"] for r in qp[1]),
+              "physical: dynamic toggle state refreshed", qp[1:2])
+        check(re.findall(r"FIXTURE_EVENT (\d+)", exporter)[:2] == ["3", "1"], "physical: exporter received the clicks", exporter)
+    else:
+        check(False, "physical: a pinned application for the exporter rows", target)
+    after = dump("after-quit")
+    left = [w for w in (after or {}).get("windows", []) if w["caption"].startswith("UnityQt LQP")]
+    check(after is not None and not left, "physical: Quit closed the test windows", left)
+    check("xdg_popup" not in shell and "QQuickPopup" not in shell and "positioner" not in shell, "physical: no popup errors in the shell journal")
+    check((run / "shell-alive.txt").exists() and (run / "shell-alive.txt").read_text().strip() == "alive", "physical: shell not restarted")
+    answers = json.loads((path / "operator.json").read_text()) if (path / "operator.json").exists() else {}
+    for k, v in answers.items():
+        ok = v.strip().lower() in ("yes", "y") or (k in ("optional", "monitors") and v.strip().lower() in ("skipped", "not applicable", "n/a"))
+        check(ok, "operator: " + k, v)
 
 if __name__ == "__main__":
     sys.exit(main())
