@@ -24,6 +24,7 @@ public:
     void add();
 signals:
     void changed();
+    void currentDesktopChanged();
 private slots:
     void signalReceived(const QDBusMessage &message);
 private:

@@ -451,6 +451,15 @@ int main(int argc, char **argv)
             return true;
         };
         ShellActions shellActions([&]{return toggleOverlay(false);},[&]{return toggleOverlay(true);});
+        if (workspaces) QObject::connect(workspaces.get(),&WorkspaceBackend::currentDesktopChanged,&shellActions,[&]{
+            for (const auto &dash:dashes) {
+                if (!dash->isVisible()) continue;
+                const bool hud=dash->rootObject()->property("hudMode").toBool();
+                dash->hide();
+                if (hud && menus) menus->endHud();
+                qInfo()<<"UNITYQT_OVERLAY_DESKTOP_DISMISS"<<(hud ? "hud" : "dash");
+            }
+        });
         // Keep backend models, registrar and tray ownership alive. Only shell
         // windows are replaced; KWin and ordinary application windows are untouched.
         // Connections/timer live through app.exec(), and are destroyed before surfaces.

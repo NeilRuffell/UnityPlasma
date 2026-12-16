@@ -70,7 +70,13 @@ WorkspaceBackend::WorkspaceBackend(QObject *parent):QObject(parent)
             qWarning()<<"UNITYQT_WORKSPACE_SIGNAL_UNAVAILABLE"<<name;
     schedule();
 }
-void WorkspaceBackend::signalReceived(const QDBusMessage &) {schedule();}
+void WorkspaceBackend::signalReceived(const QDBusMessage &message)
+{
+    // Close transient shell UI promptly on the native switch signal, rather than
+    // wait for the debounced snapshot or depend on the input method used.
+    if (message.member()==QStringLiteral("currentChanged")) emit currentDesktopChanged();
+    schedule();
+}
 void WorkspaceBackend::schedule()
 {
     m_dirty=true;
@@ -100,7 +106,9 @@ void WorkspaceBackend::refresh()
             }
         } else qWarning()<<"UNITYQT_WORKSPACE_READ_FAILED"<<reply.errorMessage();
         if (next!=m_desktops || current!=m_current) {
+            const bool switched=!m_current.isEmpty() && !current.isEmpty() && current!=m_current;
             m_desktops=next;m_current=current;
+            if (switched) emit currentDesktopChanged();
             qInfo()<<"UNITYQT_WORKSPACE_STATE"<<m_desktops.size()<<currentNumber();
             emit changed();
         }
