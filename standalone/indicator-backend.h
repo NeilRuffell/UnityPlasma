@@ -6,6 +6,7 @@
 #include <QPointer>
 #include <QProcess>
 #include <QTimer>
+#include <functional>
 class QMenu;
 class QWindow;
 
@@ -23,14 +24,36 @@ public:
     void setVolume(int value);
     void setMuted(bool muted);
     void setWireless(bool enabled);
+    int brightness() const {return m_brightness;}
+    int brightnessMax() const {return m_brightnessMax;}
+    int brightnessMin() const;
+    QString profile() const {return m_profile;}
+    QStringList profiles() const {return m_profiles;}
+    bool bluetoothAvailable() const {return !m_bluePath.isEmpty();}
+    bool bluetoothPowered() const {return m_bluePowered;}
+    void setBrightness(int value);
+    void setProfile(const QString &profile);
+    void setBluetooth(bool powered);
+    void openSettings(const QString &module);
 signals:
     void changed();
 private slots:
     void refreshSystem();
     void propertiesChanged(const QString &,const QVariantMap &,const QStringList &);
+    void brightnessChanged(int value);
+    void brightnessMaxChanged(int value);
+    void profileChanged(const QString &profile);
+    void profilesChanged(const QStringList &profiles);
 private:
     void fetchProperties(const QString &,const QString &,const QString &,bool);
     void audioCommand(const QStringList &args);
+    void refreshPower();
+    void refreshBluetooth();
+    void powerCall(const QString &path,const QString &interface,const QString &method,const QVariantList &args,std::function<void(const QVariant &)> callback);
+    int m_brightness=-1,m_brightnessMax=-1,m_brightnessSafeMin=-1;
+    QString m_profile,m_bluePath;
+    QStringList m_profiles;
+    bool m_bluePowered=false,m_bluePending=false;
     QVariantMap m_network,m_battery;
     QString m_wpctl;
     QProcess m_audio;
