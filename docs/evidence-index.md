@@ -6,7 +6,7 @@
 
 | Area | Branch | Evidence status |
 |---|---|---|
-| Panel drag-to-restore | `claude/panel-window-drag` | Cloud compile/link against 26.10 packages; offscreen fixture 32/32 at DPR 1, 1.25, 1.5, 1.75, 2; routing (9) and login-maintenance (4) tests; nested KWin 6.7.5 integration RESULT PASS (unityqt, gate-off, stock phases); physical attempt 1 at `5480f3a`: login maintenance PASS, guarded update PASS, plugin loaded in UnityQt login; qualification gate false negative (fixed), no gesture evidence yet ([details](panel-window-drag.md#physical-results)) |
+| Panel drag-to-restore | `claude/panel-window-drag` | Cloud compile/link against 26.10 packages; offscreen fixture 32/32 at DPR 1, 1.25, 1.5, 1.75, 2; routing (9) and login-maintenance (4) tests; nested KWin 6.7.5 integration RESULT PASS (unityqt, gate-off, stock phases); physical attempt 1 at `5480f3a`: login maintenance PASS, guarded update PASS, plugin loaded in UnityQt login; physical attempt 2 (`c34739a` scripts): operator 4/4, three anchored no-warp gestures, exact restore at fractional scale, checker RESULT PASS after a classification fix (top-edge re-maximize is indistinguishable from Escape) ([details](panel-window-drag.md#physical-results)) |
 
 ## Current physical checkpoints
 

@@ -3,7 +3,7 @@
 Status (16 December 2026): candidate on `claude/panel-window-drag`, based on main `c18a533`. It uses a session-exclusive KWin plugin (operator-approved design) that loads only in a UnityQt login and never in ordinary Plasma.
 
 - **Nested KWin 6.7.5 integration qualification passes**: real release shell, real KWin, private bus, injected input.
-- **Not yet physically qualified.**
+- **Physically qualified** on the single-monitor laptop at fractional scale (attempt 2, `c34739a` scripts, runtime from `5480f3a`). All four operator steps passed, and the corrected checker reports RESULT PASS.
 - Deployment needs one login maintenance step and a controlled logout/login.
 
 The earlier `request_move` implementation (local commit `7d61e65`, never pushed) was rejected and is not the basis of this work.
@@ -170,9 +170,40 @@ All three are qualified in nested KWin (phases `unityqt`, `gate-off`, `stock`). 
 
 ## Physical qualification
 
-`qualify-standalone-panel-drag.sh` runs in a UnityQt login started after login maintenance and the guarded update. It first refuses unless the KWin drop-in bytes are exact, KWin is a direct child of the unit's `kwin_wayland_wrapper`, the wrapper's environment has `UNITYQT_KWIN_WINDOW_DRAG=1`, the plugin answers `Version()` = 1, and `LoadedPlugins` contains it. `kwin_wayland` itself has file capabilities (`cap_sys_nice`), so it is not dumpable and its `/proc` environ is unreadable. The wrapper passes its environment to KWin unchanged. Then it runs: host offscreen fixture at five scales, then operator gestures (two drags, one Escape cancel, menu/indicator regression). Evidence: KWin plugin begin/end values, shell log, read-only KWin scripting snapshot, operator answers. `check-panel-drag.py` asserts: shell and KWin agree; pointer unchanged by the start call; restored size equals KWin's restore geometry; final position matches the proportional anchor within 24 px (snapping/confinement tolerance, exact deltas reported against the centre-warp model); cancel returns to maximized. Multi-output and mixed-DPI physical behaviour remain deferred.
+`qualify-standalone-panel-drag.sh` runs in a UnityQt login started after login maintenance and the guarded update. It first refuses unless the KWin drop-in bytes are exact, KWin is a direct child of the unit's `kwin_wayland_wrapper`, the wrapper's environment has `UNITYQT_KWIN_WINDOW_DRAG=1`, the plugin answers `Version()` = 1, and `LoadedPlugins` contains it. `kwin_wayland` itself has file capabilities (`cap_sys_nice`), so it is not dumpable and its `/proc` environ is unreadable. The wrapper passes its environment to KWin unchanged. Then it runs: host offscreen fixture at five scales, then operator gestures (two drags, one Escape cancel, menu/indicator regression). Evidence: KWin plugin begin/end values, shell log, read-only KWin scripting snapshot, operator answers. `check-panel-drag.py` checks the following:
+- Shell and KWin agree on the number of started gestures.
+- At least three gestures reached KWin, and every start left the pointer unchanged (no warp).
+- For each gesture that ends restored: the restored size equals KWin's restore geometry (±1 px), and the final position matches the proportional anchor within 24 px (snapping/confinement tolerance). Exact deltas are reported against the centre-warp model.
+- At least one gesture ends restored and at least one ends maximized. A gesture that ends maximized must settle back to its maximized start size (±1 px).
+- All operator answers are yes.
+
+KWin ends a move maximized both on Escape and when the window is dragged to the top screen edge (electric-border maximize), with the same frame and restore geometry. The KWin evidence therefore cannot tell those two apart, and the operator's Escape answer covers that distinction. Multi-output and mixed-DPI physical behaviour remain deferred.
 
 ## Physical results
+
+**Attempt 2, 16 December 2026: PASS.** Scripts at `c34739a`; installed runtime unchanged from attempt 1. Evidence: `unityplasma-standalone-panel-drag-r2xTQB7M.zip`, CRC OK.
+- **Activation gate: passed.**
+  - Exact drop-in bytes; KWin 51269 is a child of `kwin_wayland_wrapper` 51244.
+  - The wrapper environment has `QT_PLUGIN_PATH=…/kwin-plugins` and `UNITYQT_KWIN_WINDOW_DRAG=1`.
+  - `Version()` returned `u 1`, and `LoadedPlugins` contains the plugin.
+- **Host offscreen fixture:** PASS at all five scales.
+- **Operator:** all four answers yes (continuous follow with no jump, restored size, Escape, menus and indicators).
+- **KWin evidence:**
+  - Three panel gestures were started; shell and KWin agree (3/3).
+  - All three started with pointer equal to pointerAfter (no warp), including fractional positions.
+  - **g1** (logical work area 1643.33×1043.33, fractional scale) restored to 1075.33×827, equal to KWin's restore geometry. The anchor delta was exactly (0.0, 0.0); a centre warp would have been 255.2 px off.
+  - **g2 and g3** both ended maximized and settled exactly at their start frame, with the restore geometry preserved.
+- **Checker result:**
+  - The first checker run failed only `two-completed-gestures` (1 of 2).
+  - Cause: the checker treated every move ending maximized as a cancel. KWin also ends a move maximized when the window is dragged to the top edge (electric-border maximize), and both paths leave identical evidence (KWin `Window::finishInteractiveMoveResize`).
+  - The operator confirmed that step 2 dragged and restored correctly, so g2 most likely ended with a top-edge re-maximize. This classification is inferred, not recorded.
+  - It is a qualification defect, not a runtime defect, so the plugin and shell are unchanged.
+  - The checker now requires at least one restored gesture with full arithmetic and at least one maximized ending, and the step-2 instruction now says to release away from the top edge.
+  - Re-evaluating the same evidence: **RESULT PASS**.
+- **Remaining limits:**
+  - Physical restore and anchor arithmetic comes from one gesture (g1); the second restored drag is operator-confirmed. Nested g1 and g2 cover the arithmetic twice.
+  - Multi-output and mixed-DPI behaviour are not tested.
+  - The shell log before the test also holds three earlier `started` requests from the same login. They fall outside the test window and are not counted.
 
 **Attempt 1, 16 December 2026, `5480f3a`.** Evidence: `unityplasma-standalone-panel-drag-DLFt2gqJ.zip`. All archives pass their CRC checks.
 

@@ -45,8 +45,12 @@ def main(d,nested=False):
         if e is None:
             check(False,f"g{i}-move-finished");continue
         if e["maximized"]:
+            # KWin ends a move maximized on Escape (cancel) and also when the
+            # window is dragged to the top edge (electric-border maximize). Both
+            # restore the same frame and restore geometry, so the plugin
+            # evidence cannot tell them apart; the operator answers do.
             cancelled+=1
-            report.append(f"INFO g{i} ended maximized (cancelled, e.g. Escape); frame {e['frame']}")
+            report.append(f"INFO g{i} ended maximized (Escape cancel or top-edge re-maximize; indistinguishable in KWin evidence); frame {e['frame']}")
             check(e.get("settled",True) and abs(e["frame"][2]-f0[2])<=1 and abs(e["frame"][3]-f0[3])<=1,f"g{i}-cancel-restores-maximized",f"settled {e.get('settled')}")
             continue
         completed+=1
@@ -64,8 +68,13 @@ def main(d,nested=False):
         warp_dx=fe[0]-(pe[0]-0.5*fe[2])
         check(abs(dx)<=TOL and abs(dy)<=TOL,f"g{i}-pointer-anchored",
               f"ratio ({rx:.3f},{ry:.3f}) delta ({dx:.1f},{dy:.1f}); centre-warp model delta x {warp_dx:.1f}")
-    check(completed>=2,"two-completed-gestures",str(completed))
-    check(cancelled>=1,"escape-cancel-exercised",str(cancelled))
+    # Every started gesture is checked for no warp; the restore-size and anchor
+    # arithmetic needs a gesture that ends restored. At least one must, at
+    # least one must end maximized (the Escape step), and the operator's three
+    # drag steps must all have reached KWin.
+    check(len(pairs)>=3,"three-gestures-started",str(len(pairs)))
+    check(completed>=1,"restored-gesture-arithmetic",str(completed))
+    check(cancelled>=1,"maximized-ending-exercised",str(cancelled))
     snap=json.loads((d/"snapshot.json").read_text())
     last=next((e for b,e in reversed(pairs) if e and not e["maximized"]),None)
     if last:

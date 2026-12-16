@@ -96,7 +96,8 @@ make sure it is the active window and maximized.
     out of the panel without releasing. The window should restore to its
     previous size and follow the pointer. Move it around, then release.
  2. Maximize the window again and repeat step 1, starting further left or
-    right on the panel. Release normally.
+    right on the panel. Release normally, away from the top screen edge
+    (dragging to the top edge re-maximizes, which reads like a cancel).
  3. Maximize again and start the same drag, then press Escape before
     releasing. KWin should cancel the move and the window should return to
     maximized. Release the button.

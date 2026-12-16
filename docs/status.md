@@ -16,7 +16,7 @@ Verified so far:
 - Routing and maintenance tests.
 - **Nested KWin 6.7.5 integration: PASS.** Real release shell, private bus, three anchored gestures with no warp, exact restore geometry, Escape cancel, caller refusals, gate-off, and stock non-discovery.
 
-Physical attempt 1 (`5480f3a`): login maintenance and the guarded update passed. After re-login the plugin was loaded through the session drop-in. The qualification gate gave a false negative (`kwin_wayland` is not dumpable), which is now fixed. Gestures are not yet physically qualified. Deployment requires `kwin-dev extra-cmake-modules libdrm-dev libvulkan-dev libwayland-dev` on the host, one login maintenance run, and a controlled logout/login.
+Physical attempt 1 (`5480f3a`): login maintenance and the guarded update passed. After re-login the plugin was loaded through the session drop-in. The qualification gate gave a false negative (`kwin_wayland` is not dumpable), which is now fixed. Physical attempt 2 then passed: operator 4/4, three no-warp gestures, exact restore and anchoring at fractional scale, and checker RESULT PASS after correcting how maximized endings are classified (no runtime change). Deployment requires `kwin-dev extra-cmake-modules libdrm-dev libvulkan-dev libwayland-dev` on the host, one login maintenance run, and a controlled logout/login.
 
 ## Current standalone checkpoint — 15 December 2026
 
