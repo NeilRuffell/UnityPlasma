@@ -17,7 +17,7 @@ Working on the operator's single-monitor laptop:
 
 Remaining: visual refinements, external/mixed-DPI displays and hotplug, clean logout / stock Plasma return, longer performance tests, and release packaging/qualification. This is an experimental development baseline, not a production release.
 
-**Open candidate:** [functional desktop icons and file management](docs/functional-desktop.md), branch `codex/functional-desktop`; cloud local fixture passed, physical qualification pending. Not merged into main.
+**Open candidate:** [functional desktop icons and file management](docs/functional-desktop.md), branch `codex/functional-desktop`; cloud and host fixtures passed; single-monitor physical operator gate passed and candidate installed. Awaiting merge authorization; not merged into main.
 
 ## Existing development installation
 

@@ -3,7 +3,7 @@
 - Base: main at `b93e5aae1055ba6564089366c2be7e1c86c5c4e5`.
 - Candidate branch: `codex/functional-desktop`.
 - Exact runtime: `7fb823d5fa7e5ce926350ee72815915f07fcf02e`.
-- Status: cloud local fixture and compile/link passed; physical and nested Wayland integration pending. Main and the installed shell are unchanged.
+- Status: cloud and host fixtures passed; single-monitor physical operator gate and guarded update passed. The candidate is installed; main is unchanged, awaiting explicit merge authorization. Nested Wayland and multi-output remain pending.
 
 ## Architecture
 
@@ -34,3 +34,15 @@ cd ~/Projects/UnityPlasma/source && git fetch origin codex/functional-desktop &&
 ```
 
 Expected one `unityplasma-standalone-functional-desktop-*.zip` in HOME, containing the guarded-update ZIP when reached. The script first qualifies using disposable private directories and only then invokes the established guarded shell-only updater. It creates two uniquely named NEW test items on the actual XDG Desktop for the operator to exercise, never modifies/deletes existing user files, and leaves cleanup of test items to the operator. Physical pass requires successful fixture, update and explicit operator report. Do not merge until evidence is reviewed and operator approves. No logout, reboot or KWin restart is planned.
+
+
+## Physical results — 16 December 2026
+
+Evidence: `unityplasma-standalone-functional-desktop-E3C8TTII.zip` (15 entries, SHA-256 `c2173f77bdccdc6d71cdf0a382d838aee15a0227dd1a0e8e6a2bf8b33d1e5d06`, CRC clean); embedded guarded-update ZIP (14 entries, CRC clean). Runtime `7fb823d5fa7e5ce926350ee72815915f07fcf02e`; 265-file payload manifest revision digest independently matches. Kubuntu host KWin 6.7.5, Qt 6.11.2, KIO 6.29.0. No PNGs in this archive.
+
+- Host build and all five offscreen scales: **100/100** (20 per scale); outer and inner exit 0. Private fixture bus lacks kuiserver and offscreen plugin lacks raise/keyboard grab; tests still passed.
+- Physical single output eDP-2, 1707×1067 logical, DPR 2. Operator answered `yes` to all three groups (desktop display/selection/reposition/open; item menu operations; desktop menu, clearance and wallpaper). Logs show desktop readiness, two item menus, six desktop menus, no position-save failure.
+- Guarded shell-only update: previous shell PID 72965 → 88256; KWin PID 51244 and D-Bus owner unchanged. All seven existing ordinary-window IDs and PIDs identical. Runtime ready with native actions true. No login maintenance or compositor restart.
+- Operator confirmation is grouped, not independent telemetry for each operation. The test allowed cut/paste OR Dolphin drag/drop; it did not explicitly exercise untrusted .desktop execution or a second shell update after physically moving icons. Those cases, physical multi-output, historical fidelity, nested Wayland and longer release gates stay outstanding. Native icon-theme lookup reported an unavailable configured theme; no theme override was applied.
+
+No failed gate requires a runtime patch. No merge, additional build or host command needed pending explicit authorization.

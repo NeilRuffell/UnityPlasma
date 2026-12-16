@@ -1,6 +1,6 @@
 # Standalone architecture — current implementation
 
-**Open functional-desktop candidate (not merged):** `codex/functional-desktop`, runtime `7fb823d5fa7e5ce926350ee72815915f07fcf02e`. Cloud compile/link and five-scale local fixture 100/100; nested Wayland and physical qualification pending. See [functional desktop](functional-desktop.md).
+**Open functional-desktop candidate (not merged):** `codex/functional-desktop`, runtime `7fb823d5fa7e5ce926350ee72815915f07fcf02e`. Cloud and host five-scale fixtures each 100/100; single-monitor physical operator gate passed and guarded update installed the candidate. Nested Wayland, individual executable-trust/drag-and-drop checks and multi-output qualification remain outstanding. Awaiting explicit merge authorization. See [functional desktop](functional-desktop.md).
 
 The native session runs an independent Qt 6 Wayland shell with KWin and KDE services retained. `standalone/shell-probe.cpp` is shared between isolated probe and release runtime. The installed release has no test command interface or fake-input authorization. UnityQt owns its own service name `org.unityqt.Shell`, not plasmashell.
 

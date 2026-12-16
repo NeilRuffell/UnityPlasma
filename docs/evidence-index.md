@@ -6,7 +6,7 @@
 
 | Area | Branch | Evidence status |
 |---|---|---|
-| Functional desktop icons/file management | codex/functional-desktop | Runtime `7fb823d5fa7e5ce926350ee72815915f07fcf02e`; cloud compile/link and 100/100 local fixture; nested/physical pending. [Details](functional-desktop.md) |
+| Functional desktop icons/file management | codex/functional-desktop | Runtime `7fb823d5fa7e5ce926350ee72815915f07fcf02e`; cloud/host fixtures 100/100 each; physical operator gate PASS, guarded update PASS; `unityplasma-standalone-functional-desktop-E3C8TTII.zip`. Nested Wayland and multi-output pending; awaiting merge approval. [Details](functional-desktop.md) |
 
 ## Current physical checkpoints
 
