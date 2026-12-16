@@ -1,9 +1,8 @@
 {
     "KPlugin": {
-        "Id": "unityqt-window-drag",
         "Name": "UnityQt panel window drag",
         "Description": "Starts KWin's native anchored interactive move for the UnityQt top panel",
         "License": "GPL-2.0-or-later",
-        "EnabledByDefault": false
+        "EnabledByDefault": true
     }
 }

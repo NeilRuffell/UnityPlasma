@@ -332,14 +332,19 @@ PanelSurface {
         property int targetKey: -1
         property point origin: Qt.point(0,0)
         property bool grabbing: false
-        enabled: !suspended && (surface.panelDragReady || targetKey>=0)
+        // MouseArea.enabled only filters events; it keeps the grab and pressed
+        // state. KWin takes the pointer once the move starts, so this surface
+        // never sees the release: hiding the item is what drops the grab and
+        // resets pressed, or every later press would be ignored.
+        visible: !suspended
+        enabled: surface.panelDragReady || targetKey>=0
         cursorShape: grabbing ? Qt.SizeAllCursor : Qt.ArrowCursor
         function reset() {
             targetKey=-1
             grabbing=false
         }
-        // Release the client-side grab; the compositor's implicit grab is
-        // independent and ends with the physical button release.
+        // Drop the client-side grab and pressed state; the compositor's implicit
+        // grab is independent and ends with the physical button release.
         function release() {
             reset()
             suspended=true

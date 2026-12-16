@@ -19,7 +19,14 @@ The user's only computer is the development laptop. Kubuntu 26.10 / KDE services
 
 ## Next work
 
-0. Current priority: maximized-window panel drag. Candidate `claude/panel-window-drag` (see [panel-window-drag.md](panel-window-drag.md)): KWin 6.7.5 has no external anchored-move API (`request_move` and "Window Move" warp to the window centre), so a disabled-by-default KWin plugin exposes the native CSD-titlebar move path to the panel. Awaiting operator approval of the host integration, then physical evidence from `qualify-standalone-panel-drag.sh`.
+0. Current priority: maximized-window panel drag. Candidate `claude/panel-window-drag` (see [panel-window-drag.md](panel-window-drag.md)): KWin 6.7.5 has no external anchored-move API (`request_move` and "Window Move" warp to the window centre), so a KWin plugin exposes the native CSD-titlebar move path to the panel.
+
+   The plugin is session-exclusive:
+   - It is installed under the owned root.
+   - It is activated only by a UnityQt login's runtime KWin drop-in, and it is environment-gated.
+   - It is installed by `login-maintenance-standalone.sh`, not by `update-standalone.sh`.
+
+   Nested KWin 6.7.5 integration passes (`tools/cloud-verify/nested-panel-drag.sh`). Next: the operator runs the deployment procedure in [panel-window-drag.md](panel-window-drag.md#deployment-and-qualification-procedure) and provides physical evidence from `qualify-standalone-panel-drag.sh`.
 1. Operator-directed visual refinement, evidence-backed matched captures.
 2. Physical external/mixed-DPI monitor and hotplug, deferred until hardware available; native Meta+P/gestures preserved.
 3. Clean logout and ordinary Plasma fallback, including native Super settings. Ask first; this interrupts the only client.

@@ -1,9 +1,11 @@
-# Cloud verification harness (no installation, no KWin runtime)
+# Cloud verification harness (no installation on any host)
 
 For agent sessions without the Kubuntu host. Extracts Kubuntu 26.10 (`stonking`)
 packages into a sysroot and compiles/links against them; runs the offscreen
 panel-drag fixture on the extracted Qt runtime through its own dynamic loader.
-Evidence level: compilation/linking and offscreen fixture only.
+Evidence levels: compilation/linking, offscreen fixture, and nested KWin
+integration (headless `kwin_wayland --virtual` from the sysroot, private bus,
+fake input confined to that private compositor).
 
     export UNITY_CLOUD_DIR=/path/to/scratch   # outside the repository
     mkdir -p $UNITY_CLOUD_DIR/apt && cd $UNITY_CLOUD_DIR/apt
@@ -21,3 +23,23 @@ Evidence level: compilation/linking and offscreen fixture only.
 
 The project CMake is not used here (Qt tool targets reference host paths);
 the host scripts perform the real CMake builds.
+
+## Nested KWin integration (panel drag)
+
+Additionally extract into the sysroot: `kwin-wayland kwin-common dbus-daemon dbus-bin
+qt6-wayland layer-shell-qt libqt6waylandclient6` (and their library dependencies);
+XKB data comes from the container's `/usr/share/X11/xkb`. Then assemble a BIN directory:
+
+    B=$UNITY_CLOUD_DIR/bin; mkdir -p $B
+    cp $UNITY_CLOUD_DIR/build-plugin/uqd-g++.so $B/unityqt-window-drag.so
+    cp $UNITY_CLOUD_DIR/build-shell/release/release $B/
+    # fixture: g++ standalone/window-fixture.cpp against sysroot Qt6Widgets -> $B/fixture
+    # driver:  gcc tools/cloud-verify/drag-driver.c build-shell/unity-fake-input.c -lwayland-client -lm -> $B/drag-driver
+    # stage:   $B/stage/{panel,launcher} = containments/* + standalone/Standalone*.qml,
+    #          tools/stage-panel.py on panel, an empty generated/assets.js for the launcher
+    tools/cloud-verify/nested-panel-drag.sh $B $UNITY_CLOUD_DIR/nested-run
+
+Phases: `unityqt` (plugin path + gate: three gestures, Escape cancel, refusals),
+`gate-off` (path without the UnityQt variable) and `stock` (no path). Checked by
+`tools/check-panel-drag.py --nested`. The minimal stage has no launcher art, so
+`UNITYQT_RELEASE_READY` is not awaited; only the panel is under test.

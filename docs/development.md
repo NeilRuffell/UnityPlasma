@@ -4,7 +4,7 @@ Read [AGENTS.md](../AGENTS.md), [status](status.md), [handoff](handoff.md), and 
 
 1. Inspect current installed evidence and exact installed KDE API; use the existing working backend rather than duplicating it.
 2. Make bounded coherent commits; use expected previous branch SHA, verify committed files and current head.
-3. For a runtime change, issue one copy-paste command from the active UnityQt session: `cd ~/Projects/UnityPlasma/source && git pull --ff-only && bash update-standalone.sh` plus focused qualification if needed. Close shell file dialogs, keep existing app windows open. Never modify the live stock Plasma session or restart KWin. Do not bypass the service-group guard.
+3. For a runtime change, issue one copy-paste command from the active UnityQt session: `cd ~/Projects/UnityPlasma/source && git pull --ff-only && bash update-standalone.sh` plus focused qualification if needed. Close shell file dialogs, keep existing app windows open. Never modify the live stock Plasma session or restart KWin. Do not bypass the service-group guard. Changes to the login route (`start-session`) or the session KWin plugin are not shell updates: they go through `login-maintenance-standalone.sh` (owned root only, atomic, no service control) and take effect at the next controlled logout/login; the live transaction refuses a changed `start-session` until then.
 4. Review ZIP CRC, revision, exit status, relevant output and PNGs. Differentiate dispatch from actual user-visible result, fixture from nested/host results, and one successful run from full release readiness.
 5. Keep the living status and evidence index updated. For docs-only commits, do not request a build. Record known limitations rather than re-running unrelated gates.
 

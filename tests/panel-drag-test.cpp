@@ -157,6 +157,22 @@ int main(int argc,char **argv)
     reset(); drag(title);
     check(windows.moves==QList<int>{1},"repeated-gesture-dispatches-again");
 
+    // Real compositor behaviour: once KWin's move starts, the panel gets a
+    // pointer leave and never the release. The next gesture must still work.
+    auto heldDrag=[&](QPoint from){
+        QTest::mouseMove(&view,from); settle();
+        QTest::mousePress(&view,Qt::LeftButton,{},from); settle();
+        QTest::mouseMove(&view,from+QPoint(30,4)); settle();
+        QTest::mouseMove(&view,from+QPoint(40,60)); settle();
+        QTest::mouseMove(&view,from+QPoint(60,140)); settle();
+    };
+    reset(); heldDrag(title);
+    const auto held=evidence();
+    check(windows.moves==QList<int>{1} && !held.value("pressed").toBool(),"no-release-grab-dropped",QJsonDocument(held).toJson(QJsonDocument::Compact));
+    reset(); heldDrag(title);
+    check(windows.moves==QList<int>{1},"no-release-next-gesture-dispatches",QString::number(windows.moves.size()));
+    QTest::mouseRelease(&view,Qt::LeftButton,{},title+QPoint(60,140)); settle();
+
     reset(); QTest::mouseClick(&view,Qt::LeftButton,{},title); settle();
     check(windows.moves.isEmpty(),"ordinary-click-no-move");
 

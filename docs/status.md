@@ -2,7 +2,21 @@
 
 ## Panel window drag candidate — 16 December 2026
 
-Candidate branch `claude/panel-window-drag` (from main `c18a533`); main unchanged; last physically qualified runtime still `fe76caf`. Maximized-window drag-to-restore from the top panel via a disabled-by-default KWin plugin that calls KWin's native pointer-anchored move (no `request_move`, no pointer warp). Investigation, design and evidence levels: [panel-window-drag.md](panel-window-drag.md). Verified so far: compile/link against Kubuntu 26.10 KWin 6.7.5 / Qt 6.11.2 packages and an offscreen fixture (30/30 checks at DPR 1–2). Not run on KWin (nested or physical). Requires operator approval for `kwin-dev` installation and one plugin file in Qt's plugin directory before physical qualification.
+Candidate branch `claude/panel-window-drag` (from main `c18a533`); main unchanged; last physically qualified runtime still `fe76caf`. The candidate adds maximized-window drag-to-restore from the top panel. It uses a session-exclusive KWin plugin that calls KWin's native pointer-anchored move: no `request_move`, no pointer warp. Investigation, design and evidence levels: [panel-window-drag.md](panel-window-drag.md).
+
+How it is installed and activated:
+- The plugin lives only under the owned UnityQt root.
+- Only a UnityQt login points its KWin at the plugin, through a runtime `plasma-kwin_wayland` drop-in that `start-session` writes and removes. An environment gate adds a second check.
+- Ordinary Plasma never discovers the plugin.
+- Login maintenance (`login-maintenance-standalone.sh`) installs the plugin and `start-session` atomically. It leaves the manifest-pinned registration untouched. Guarded shell-only updates are unchanged and carry the plugin forward.
+
+Verified so far:
+- Compile and link against Kubuntu 26.10 KWin 6.7.5 and Qt 6.11.2.
+- Offscreen fixture: 32/32 checks at DPR 1–2.
+- Routing and maintenance tests.
+- **Nested KWin 6.7.5 integration: PASS.** Real release shell, private bus, three anchored gestures with no warp, exact restore geometry, Escape cancel, caller refusals, gate-off, and stock non-discovery.
+
+Not yet physically qualified. Deployment requires `kwin-dev extra-cmake-modules libdrm-dev libvulkan-dev libwayland-dev` on the host, one login maintenance run, and a controlled logout/login.
 
 ## Current standalone checkpoint — 15 December 2026
 

@@ -10,6 +10,17 @@ DROP_BYTES = (
     "ExecStart=/usr/local/share/unityqt-standalone/start-session --shell\n"
 ).encode()
 STOCK = ["/usr/bin/plasmashell", "--no-respawn"]
+# Session-exclusive KWin plugin (panel drag-to-restore). Only this login points
+# KWin's plugin search path at the UnityQt root; stock Plasma never sees it.
+KWIN_UNIT = "plasma-kwin_wayland.service"
+KWIN_PLUGINS = ROOT / "kwin-plugins"
+KWIN_PLUGIN = KWIN_PLUGINS / "kwin/plugins/unityqt-window-drag.so"
+KWIN_MANIFEST = ROOT / "kwin-plugin.json"
+KWIN_DROP_BYTES = (
+    "# UnityQt standalone KWin plugin path v1\n[Service]\n"
+    "Environment=QT_PLUGIN_PATH=/usr/local/share/unityqt-standalone/kwin-plugins\n"
+    "Environment=UNITYQT_KWIN_WINDOW_DRAG=1\n"
+).encode()
 
 
 def require(ok, message):
@@ -35,6 +46,10 @@ def paths():
             and p.stat().st_uid == os.getuid(), "No valid user runtime directory")
     require(os.environ.get("XDG_RUNTIME_DIR") == str(p), "Unexpected XDG_RUNTIME_DIR")
     return p / "unityqt-standalone", p / "systemd/user" / (UNIT + ".d") / "99-unityqt-session.conf"
+
+
+def kwin_drop_path(drop):
+    return drop.parent.parent / (KWIN_UNIT + ".d") / "99-unityqt-window-drag.conf"
 
 
 def config_dir():
@@ -104,12 +119,79 @@ def verify_drop(drop):
     require(drop.is_file() and not drop.is_symlink() and drop.read_bytes() == DROP_BYTES, "Unexpected runtime drop-in")
 
 
+def verify_kwin_drop(kdrop):
+    require(kdrop.is_file() and not kdrop.is_symlink() and kdrop.read_bytes() == KWIN_DROP_BYTES,
+            "Unexpected KWin runtime drop-in")
+
+
 def recover_stale(state, drop):
-    if drop.exists() or drop.is_symlink():
-        verify_drop(drop)
+    kdrop = kwin_drop_path(drop)
+    present = [p for p in (drop, kdrop) if p.exists() or p.is_symlink()]
+    if present:
+        if drop in present:
+            verify_drop(drop)
+        if kdrop in present:
+            verify_kwin_drop(kdrop)
         require(not valid_route(read_route(state)), "UnityQt login is still active")
-        drop.unlink()
+        for p in present:
+            p.unlink()
         ctl("daemon-reload")
+
+
+def secure(p, directory):
+    st = p.lstat()
+    return (not p.is_symlink() and (p.is_dir() if directory else p.is_file())
+            and st.st_uid == 0 and not st.st_mode & 0o022)
+
+
+def kwin_drag_ready():
+    """Return None when the session plugin may be offered to KWin, else a reason.
+    Never raises: a missing or stale plugin only disables the panel drag."""
+    try:
+        if not (KWIN_PLUGIN.exists() or KWIN_MANIFEST.exists()):
+            return "not-installed"
+        for d in (KWIN_PLUGINS, KWIN_PLUGINS / "kwin", KWIN_PLUGIN.parent):
+            if not secure(d, True):
+                return "unsafe-plugin-directory"
+        if not (secure(KWIN_PLUGIN, False) and secure(KWIN_MANIFEST, False)):
+            return "unsafe-plugin-file"
+        if sorted(x.name for x in KWIN_PLUGINS.rglob("*")) != ["kwin", "plugins", KWIN_PLUGIN.name]:
+            return "foreign-plugin-content"
+        manifest = json.loads(KWIN_MANIFEST.read_text())
+        if hashlib.sha256(KWIN_PLUGIN.read_bytes()).hexdigest() != manifest.get("sha256"):
+            return "plugin-hash-mismatch"
+        for name, value in manifest.get("packages", {}).items():
+            if command("dpkg-query", "-W", "-f=$"+"{Version}", name) != value:
+                return "kwin-version-changed:" + name
+        if not manifest.get("packages", {}).get("kwin-wayland"):
+            return "kwin-version-unpinned"
+        if "QT_PLUGIN_PATH" in os.environ:
+            return "login-qt-plugin-path-set"
+        if any(l.startswith("QT_PLUGIN_PATH=") for l in ctl("show-environment").splitlines()):
+            return "manager-qt-plugin-path-set"
+        if ctl("show", KWIN_UNIT, "-p", "FragmentPath", "--value") != "/usr/lib/systemd/user/" + KWIN_UNIT:
+            return "unexpected-kwin-fragment"
+        if ctl("show", KWIN_UNIT, "-p", "DropInPaths", "--value"):
+            return "existing-kwin-drop-ins"
+        if "QT_PLUGIN_PATH=" in ctl("show", KWIN_UNIT, "-p", "Environment", "--value"):
+            return "kwin-unit-qt-plugin-path-set"
+        return None
+    except (OSError, ValueError, AttributeError, subprocess.SubprocessError) as exc:
+        return "check-failed:" + type(exc).__name__
+
+
+def kwin_drag_active(kdrop):
+    env = ctl("show", KWIN_UNIT, "-p", "Environment", "--value").split()
+    return (ctl("show", KWIN_UNIT, "-p", "DropInPaths", "--value").split() == [str(kdrop)]
+            and "QT_PLUGIN_PATH=" + str(KWIN_PLUGINS) in env and "UNITYQT_KWIN_WINDOW_DRAG=1" in env)
+
+
+def remove_kwin_drop(kdrop):
+    if kdrop.exists() or kdrop.is_symlink():
+        verify_kwin_drop(kdrop)
+        kdrop.unlink()
+        return True
+    return False
 
 
 def payload_check():
@@ -188,14 +270,29 @@ def login():
         tmp.replace(state / "route.json")
         drop.parent.mkdir(parents=True, exist_ok=True)
         require(not drop.exists() and not drop.is_symlink(), "Runtime route already exists")
+        kdrop = kwin_drop_path(drop)
+        drag = kwin_drag_ready()
         with drop.open("xb") as out:
             out.write(DROP_BYTES)
         try:
+            if drag is None:
+                try:
+                    kdrop.parent.mkdir(parents=True, exist_ok=True)
+                    with kdrop.open("xb") as out:
+                        out.write(KWIN_DROP_BYTES)
+                except OSError as exc:
+                    drag = "drop-in-failed:" + type(exc).__name__
             ctl("daemon-reload")
             require(str(drop) in prop("DropInPaths").split()
                     and prop("Type") == "exec" and prop("BusName") == "org.unityqt.Shell"
                     and "argv[]=" + str(ROOT / "start-session") + " --shell ;" in prop("ExecStart"),
                     "Runtime routing did not take precedence")
+            if drag is None and not kwin_drag_active(kdrop):
+                drag = "kwin-drop-in-not-effective"
+                remove_kwin_drop(kdrop)
+                ctl("daemon-reload")
+            # The panel drag is optional: its absence never blocks the login.
+            print("UnityQt: KWin window drag", "enabled" if drag is None else "disabled: " + drag, flush=True)
             print("UnityQt: runtime route accepted; starting native Wayland session",flush=True)
             proc = subprocess.Popen(["/usr/bin/startplasma-wayland"])
             def forward(sig, frame):
@@ -207,6 +304,10 @@ def login():
             print("UnityQt: native session exited",result,flush=True)
             return result
         finally:
+            try:
+                remove_kwin_drop(kdrop)
+            except (RuntimeError, OSError) as exc:
+                print("UnityQt: KWin drop-in left for recovery:", exc, file=sys.stderr, flush=True)
             verify_drop(drop)
             drop.unlink()
             ctl("daemon-reload")
@@ -222,7 +323,9 @@ def main():
     if mode == ["--preflight"]:
         state, drop = paths()
         require(not drop.exists() and not drop.is_symlink(), "Existing runtime route; log out or recover first")
+        require(not kwin_drop_path(drop).exists(), "Existing KWin runtime drop-in; log out or recover first")
         print("Approved original shell:", shlex.join(original_command()))
+        print("KWin window drag at next login:", kwin_drag_ready() or "enabled")
         print("Read-only preflight passed. No live service changed.")
         return 0
     if mode == ["--shell"]:
@@ -233,7 +336,7 @@ def main():
     if mode == ["--recover-route"]:
         state, drop = paths()
         recover_stale(state, drop)
-        print("Stale UnityQt route removed; no service restarted.")
+        print("Stale UnityQt route and KWin drop-in removed; no service restarted.")
         return 0
     require(not mode, "Unsupported argument")
     # Keep login wrapper output across reboots, including early guard failures.

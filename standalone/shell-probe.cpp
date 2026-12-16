@@ -518,6 +518,10 @@ int main(int argc, char **argv)
     QObject::connect(&app,&QGuiApplication::screenRemoved,&app,[&](QScreen*){app.exit(7);});
     QObject::connect(&app,&QGuiApplication::screenAdded,&app,[&](QScreen*){app.exit(7);});
 #ifdef UNITYQT_RELEASE_RUNTIME
+    // Private smoke bus only (checked above): own the shell's bus identity, with
+    // no actions object, so nested qualification exercises the KWin window-drag
+    // plugin's caller check exactly as in a real login.
+    qInfo()<<"UNITYQT_SMOKE_SHELL_NAME"<<QDBusConnection::sessionBus().registerService(QStringLiteral("org.unityqt.Shell"));
     return app.exec();
 #else
     bool captured = false;

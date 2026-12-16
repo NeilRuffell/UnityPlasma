@@ -17,8 +17,10 @@ def entries(path,tag):
         if m: out.append((m.group(1),json.loads(m.group(2))))
     return out
 
-def main(d):
+def main(d,nested=False):
     d=pathlib.Path(d)
+    root=d
+    if nested: d=root/"unityqt"
     report=[];fail=[]
     def check(ok,name,detail=""):
         report.append(("PASS" if ok else "FAIL")+" "+name+(" "+detail if detail else ""))
@@ -45,11 +47,17 @@ def main(d):
         if e["maximized"]:
             cancelled+=1
             report.append(f"INFO g{i} ended maximized (cancelled, e.g. Escape); frame {e['frame']}")
-            check(abs(e["frame"][2]-f0[2])<=1 and abs(e["frame"][3]-f0[3])<=1,f"g{i}-cancel-restores-maximized")
+            check(e.get("settled",True) and abs(e["frame"][2]-f0[2])<=1 and abs(e["frame"][3]-f0[3])<=1,f"g{i}-cancel-restores-maximized",f"settled {e.get('settled')}")
             continue
         completed+=1
         fe=e["frame"];pe=e["pointer"]
-        check(abs(fe[2]-rs[2])<=1 and abs(fe[3]-rs[3])<=1,f"g{i}-restored-size",f"end {fe[2]}x{fe[3]} restore {rs[2]}x{rs[3]}")
+        if rs[2]>0 and rs[3]>0:
+            check(abs(fe[2]-rs[2])<=1 and abs(fe[3]-rs[3])<=1,f"g{i}-restored-size",f"end {fe[2]}x{fe[3]} restore {rs[2]}x{rs[3]}")
+        else:
+            # A window first mapped maximized has no restore geometry; KWin then
+            # restores to the client's own preferred size.
+            report.append(f"INFO g{i} no restore geometry (mapped maximized); restored to {fe[2]}x{fe[3]}")
+            check(fe[2]<f0[2] and fe[3]<f0[3],f"g{i}-left-maximized-size",f"end {fe[2]}x{fe[3]}")
         rx=(p0[0]-f0[0])/f0[2];ry=(p0[1]-f0[1])/f0[3]
         ex=pe[0]-rx*fe[2];ey=pe[1]-ry*fe[3]
         dx=fe[0]-ex;dy=fe[1]-ey
@@ -64,13 +72,41 @@ def main(d):
         w=next((x for x in snap["windows"] if x["id"]==last["window"]),None)
         check(w is not None,"snapshot-window-present")
         if w: report.append(f"INFO snapshot frame {w['frame']} maximizeMode {w['maximizeMode']} cursor {snap['cursor']}")
-    answers=json.loads((d/"operator.json").read_text())
-    for k,v in answers.items():
-        check(v.strip().lower()=="yes","operator-"+k,"" if v.strip().lower()=="yes" else repr(v))
+    if nested:
+        nested_checks(root,d,begins,check,report)
+    else:
+        answers=json.loads((d/"operator.json").read_text())
+        for k,v in answers.items():
+            check(v.strip().lower()=="yes","operator-"+k,"" if v.strip().lower()=="yes" else repr(v))
     report.append("RESULT "+("FAIL "+",".join(fail) if fail else "PASS"))
-    (d/"result.txt").write_text("\n".join(report)+"\n")
+    (root/"result.txt").write_text("\n".join(report)+"\n")
     print("\n".join(report))
     return 1 if fail else 0
 
+def nested_checks(root,d,begins,check,report):
+    """Automated nested KWin evidence: no operator, plus exclusivity and refusals."""
+    report.append("INFO nested automated run: operator questions not applicable")
+    plug=(d/"plugins.txt").read_text()
+    check('"unityqt-window-drag"' in plug.split("== AvailablePlugins")[0],"unityqt-session-plugin-loaded")
+    check("uint32 1" in plug,"unityqt-session-version-1")
+    check("UNITYQT_SMOKE_SHELL_NAME true" in (d/"shell.log").read_text(),"smoke-shell-owns-bus-name")
+    before=int((d/"requests-before-negatives.txt").read_text().strip() or 0)
+    after=int((d/"requests-after-negatives.txt").read_text().strip() or 0)
+    check(after==before,"indicator-area-no-request",f"{before}->{after}")
+    check('"caller-not-shell"' in (d/"n2-direct-caller.txt").read_text(),"direct-caller-refused",(d/"n2-direct-caller.txt").read_text().split("\n")[-2].strip())
+    n3=(d/"n3-no-button.txt").read_text()
+    check(any(f'"{r}"' in n3 for r in ("no-dock-grab","caller-not-shell","button-released")),"no-button-refused",n3.split("\n")[-2].strip())
+    check(len([r for r,_ in begins if r=="started"])==3,"exactly-three-started")
+    g=root/"gate-off"
+    gk=(g/"kwin.log").read_text(); gp=(g/"plugins.txt").read_text()
+    check("UNITYQT_KWIN_DRAG_PLUGIN not-unityqt-session" in gk,"gate-off-factory-declined")
+    check('"unityqt-window-drag"' not in gp.split("== AvailablePlugins")[0],"gate-off-not-loaded")
+    check("UNITYQT_PANEL_DRAG_UNAVAILABLE" in (g/"shell.log").read_text(),"gate-off-shell-disables-drag")
+    st=(root/"stock/plugins.txt").read_text()
+    check("unityqt-window-drag" not in st,"stock-kwin-does-not-discover-plugin")
+    check("UNITYQT_KWIN_DRAG" not in (root/"stock/kwin.log").read_text(),"stock-kwin-no-plugin-log")
+
 if __name__=="__main__":
-    sys.exit(main(sys.argv[1]))
+    args=sys.argv[1:]
+    nested=args[:1]==["--nested"]
+    sys.exit(main(args[-1],nested))

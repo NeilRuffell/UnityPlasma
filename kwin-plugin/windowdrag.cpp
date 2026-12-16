@@ -8,9 +8,15 @@
 // (src/xdgshellwindow.cpp:1049), which anchors the move to the pointer and lets
 // KWin restore a maximized window proportionally on the first motion.
 // This plugin exposes exactly that native call, narrowly, to the client that
-// currently holds the pointer's implicit grab on its own dock surface.
-// It is not enabled by default: only the UnityQt shell loads it, at runtime,
-// through KWin's own org.kde.KWin.Plugins interface. It writes no configuration.
+// currently holds the pointer's implicit grab on its own dock surface and owns
+// org.unityqt.Shell.
+//
+// Session exclusivity: the plugin is installed only below the UnityQt payload
+// root, never in a system plugin directory. Only a UnityQt login adds that root
+// to KWin's QT_PLUGIN_PATH (a runtime unit drop-in that start-session removes
+// when the login ends), so ordinary Plasma KWin never discovers it. As a second
+// gate, the factory creates nothing unless UNITYQT_KWIN_WINDOW_DRAG=1, which is
+// set by that same drop-in. It writes no configuration.
 #include "input.h"
 #include "options.h"
 #include "plugin.h"
@@ -28,13 +34,17 @@
 #include <QJsonObject>
 #include <QLoggingCategory>
 #include <QPointer>
+#include <QTimer>
 #include <QUuid>
+
+#include <memory>
 
 Q_LOGGING_CATEGORY(UNITYQT_DRAG, "unityqt.windowdrag", QtInfoMsg)
 
 namespace
 {
 const QString s_path = QStringLiteral("/org/unityqt/WindowDrag");
+const QString s_shell = QStringLiteral("org.unityqt.Shell");
 
 QJsonArray point(const QPointF &p)
 {
@@ -100,7 +110,12 @@ private:
         if (!grab || !grab->isDock()) {
             return QStringLiteral("no-dock-grab");
         }
-        const QDBusReply<uint> pid = connection().interface()->servicePid(message().service());
+        QDBusConnectionInterface *bus = connection().interface();
+        const QDBusReply<QString> shell = bus->serviceOwner(s_shell);
+        if (!shell.isValid() || shell.value() != message().service()) {
+            return QStringLiteral("caller-not-shell");
+        }
+        const QDBusReply<uint> pid = bus->servicePid(message().service());
         if (!pid.isValid() || pid.value() == 0 || pid_t(pid.value()) != grab->pid()) {
             return QStringLiteral("caller-not-grab-owner");
         }
@@ -144,16 +159,37 @@ private:
             return QStringLiteral("refused");
         }
         QPointer<KWin::Window> guard(window);
-        connect(window, &KWin::Window::interactiveMoveResizeFinished, this, [guard]() {
+        connect(window, &KWin::Window::interactiveMoveResizeFinished, this, [this, guard]() {
             if (!guard) {
                 return;
             }
-            QJsonObject end;
-            end.insert(QStringLiteral("window"), guard->internalId().toString());
-            end.insert(QStringLiteral("pointer"), point(KWin::input()->pointer()->pos()));
-            end.insert(QStringLiteral("frame"), rect(guard->frameGeometry()));
-            end.insert(QStringLiteral("maximized"), guard->maximizeMode() != KWin::MaximizeRestore);
-            qCInfo(UNITYQT_DRAG).noquote() << "UNITYQT_KWIN_DRAG_END" << json(end);
+            // Escape cancellation re-maximizes through a configure round-trip:
+            // requestedMaximizeMode changes now, maximizeMode and the frame when
+            // the client commits. Record once the outcome has settled.
+            auto done = std::make_shared<bool>(false);
+            auto record = [guard, done](bool settled) {
+                if (*done || !guard) {
+                    return;
+                }
+                *done = true;
+                QJsonObject end;
+                end.insert(QStringLiteral("window"), guard->internalId().toString());
+                end.insert(QStringLiteral("pointer"), point(KWin::input()->pointer()->pos()));
+                end.insert(QStringLiteral("frame"), rect(guard->frameGeometry()));
+                end.insert(QStringLiteral("maximized"), guard->requestedMaximizeMode() != KWin::MaximizeRestore);
+                end.insert(QStringLiteral("settled"), settled);
+                qCInfo(UNITYQT_DRAG).noquote() << "UNITYQT_KWIN_DRAG_END" << json(end);
+            };
+            if (guard->requestedMaximizeMode() == guard->maximizeMode()) {
+                record(true);
+                return;
+            }
+            connect(guard, &KWin::Window::maximizedChanged, this, [record]() {
+                record(true);
+            }, Qt::SingleShotConnection);
+            QTimer::singleShot(2000, this, [record]() {
+                record(false);
+            });
         }, Qt::SingleShotConnection);
         return QStringLiteral("started");
     }
@@ -168,6 +204,11 @@ class KWIN_EXPORT UnityQtWindowDragFactory : public KWin::PluginFactory
 public:
     std::unique_ptr<KWin::Plugin> create() const override
     {
+        // Second exclusivity gate: only a UnityQt login sets this for KWin.
+        if (qgetenv("UNITYQT_KWIN_WINDOW_DRAG") != "1") {
+            qCInfo(UNITYQT_DRAG) << "UNITYQT_KWIN_DRAG_PLUGIN" << "not-unityqt-session";
+            return nullptr;
+        }
         return std::make_unique<UnityQtWindowDrag>();
     }
 };

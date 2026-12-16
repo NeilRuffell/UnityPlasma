@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Physical qualification of maximized-window drag-to-restore from the top panel.
-# Run inside the live UnityQt session after update-standalone.sh. No input is
+# Run inside a UnityQt login started after login-maintenance-standalone.sh and
+# update-standalone.sh. No input is
 # injected; the operator performs the gestures. Evidence: KWin plugin journal
 # (compositor-owned pointer/frame/restore values), shell journal, a read-only
 # KWin scripting snapshot and operator answers.
@@ -25,14 +26,36 @@ PY
     exit "$rc"
 }
 trap finish EXIT
-plugin="$(qtpaths6 --query QT_INSTALL_PLUGINS)/kwin/plugins/unityqt-window-drag.so"
+# One upload: include the newest login-maintenance and live-update evidence and
+# this login's wrapper log alongside the qualification evidence.
+for kind in standalone-login-maintenance standalone-live-update; do
+    prior=$(ls -t "$HOME"/unityplasma-$kind-*.zip 2>/dev/null | head -n 1 || :)
+    [[ -n "$prior" ]] && cp "$prior" "$dir/prior-${prior##*/}"
+done
+cp "${XDG_STATE_HOME:-$HOME/.local/state}/unityqt/login.log" "$dir/login.log" 2>/dev/null || :
+root=/usr/local/share/unityqt-standalone
+plugin="$root/kwin-plugins/kwin/plugins/unityqt-window-drag.so"
+kdrop="$XDG_RUNTIME_DIR/systemd/user/plasma-kwin_wayland.service.d/99-unityqt-window-drag.conf"
+kwin_pid=$(busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus GetConnectionUnixProcessID s org.kde.KWin | awk '{print $2}')
 {
     git rev-parse HEAD; git status --porcelain --untracked-files=no
-    cat /usr/local/share/unityqt-standalone/revision
-    dpkg-query -W kwin-wayland kwin-dev qt6-base-dev 2>&1 || :
+    cat "$root/revision"
+    dpkg-query -W kwin-wayland kwin-dev 2>&1 || :
+    python3 tools/login-maintenance.py status 2>&1 || :
+    echo "== KWin unit"; systemctl --user show plasma-kwin_wayland.service -p DropInPaths -p Environment 2>&1 || :
+    echo "== KWin process $kwin_pid"; readlink "/proc/$kwin_pid/exe" 2>&1 || :
+    tr '\0' '\n' < "/proc/$kwin_pid/environ" 2>/dev/null | grep -E '^(QT_PLUGIN_PATH|UNITYQT_KWIN_WINDOW_DRAG)=' || echo "no UnityQt KWin environment"
+    echo "== login"; grep 'KWin window drag' "${XDG_STATE_HOME:-$HOME/.local/state}/unityqt/login.log" 2>&1 || :
     sha256sum "$plugin" 2>&1 || :
     busctl --user get-property org.kde.KWin /Plugins org.kde.KWin.Plugins LoadedPlugins 2>&1 || :
 } > "$dir/environment.txt"
+# Session-exclusive activation must be live before any gesture is attempted.
+if ! cmp -s <(printf '# UnityQt standalone KWin plugin path v1\n[Service]\nEnvironment=QT_PLUGIN_PATH=%s/kwin-plugins\nEnvironment=UNITYQT_KWIN_WINDOW_DRAG=1\n' "$root") "$kdrop" \
+    || ! tr '\0' '\n' < "/proc/$kwin_pid/environ" | grep -qx UNITYQT_KWIN_WINDOW_DRAG=1 \
+    || ! busctl --user get-property org.kde.KWin /Plugins org.kde.KWin.Plugins LoadedPlugins | grep -q '"unityqt-window-drag"'; then
+    echo "UnityQt KWin plugin is not active in this login; run login maintenance, then log out and back in. See environment.txt." | tee "$dir/result.txt"
+    exit 1
+fi
 # Offscreen fixture on the host Qt (evidence level: fixture, not compositor).
 cmake -S . -B build/standalone -DUNITY_STANDALONE_TEST=ON > "$dir/fixture-configure.log" 2>&1
 cmake --build build/standalone --target panel-drag-test -j2 > "$dir/fixture-build.log" 2>&1
