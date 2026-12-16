@@ -146,7 +146,7 @@ s=s.replace("    // Native qualification hook", """
                     var clock = surface.renderedClockFont
                     // Native family; Unity 7.4.5 sizes (title Ubuntu Bold 11, clock Ubuntu 11).
                     var sizes = Math.abs(title.pointSize-surface.titlePointSize)<0.01 &&
-                        Math.abs(clock.pointSize-surface.clockPointSize)<0.01 && !clock.bold
+                        Math.abs(clock.pointSize-surface.labelPointSize)<0.01 && !clock.bold
                     console.info("UNITY_NATIVE_FONT_POLICY",
                         title.family === base.family && clock.family === base.family && title.bold && sizes,
                         JSON.stringify({family:base.family,pointSize:base.pointSize,pixelSize:base.pixelSize,

@@ -252,12 +252,31 @@ PanelSurface {
                     color: Kirigami.Theme.highlightColor
                     opacity: menuLabel.selected ? 0.34 : menuMouse.containsMouse ? 0.18 : 0
                 }
+                // Unity 7.4.5 menu entries are indicator labels
+                // (PanelIndicatorEntryView, padding 6): same font, centring
+                // and Ambiance outline as the clock.
                 Text {
                     id: label
-                    anchors.centerIn: parent
+                    objectName: "unityMenuLabel"
+                    x: 6
+                    y: Math.floor((parent.height - height) / 2)
                     text: surface.displayMenuLabel(menuLabel.modelData.label)
                     color: menuLabel.modelData.enabled ? "#dfdbd2" : "#807d78"
-                    font: Application.font
+                    font: surface.nativeLabelFont
+                    Repeater {
+                        model: [{dx:1,dy:0},{dx:-1,dy:0},{dx:0,dy:1},{dx:0,dy:-1}]
+                        Text {
+                            required property var modelData
+                            objectName: "unityLabelOutline"
+                            z: -1
+                            x: modelData.dx
+                            y: modelData.dy
+                            text: label.text
+                            font: label.font
+                            renderType: label.renderType
+                            color: "#333333"
+                        }
+                    }
                 }
                 Accessible.role: Accessible.MenuItem
                 Accessible.name: text

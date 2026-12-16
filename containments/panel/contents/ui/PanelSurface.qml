@@ -33,11 +33,12 @@ Item {
     readonly property real titlePointSize: 11
     readonly property font nativeTitleFont: Qt.font({family: Application.font.family,
         pointSize: titlePointSize, weight: Font.Bold, italic: false})
-    // Unity 7.4.5 clock: Xenial "Ubuntu 11" regular (ubuntu-settings
-    // 15.10.8 font-name); native family preference retained.
-    readonly property real clockPointSize: 11
-    readonly property font nativeClockFont: Qt.font({family: Application.font.family,
-        pointSize: clockPointSize, weight: Font.Normal, italic: false})
+    // Unity 7.4.5 indicator and menu labels (clock, global menu): Xenial
+    // "Ubuntu 11" regular (ubuntu-settings 15.10.8 font-name); native family
+    // preference retained.
+    readonly property real labelPointSize: 11
+    readonly property font nativeLabelFont: Qt.font({family: Application.font.family,
+        pointSize: labelPointSize, weight: Font.Normal, italic: false})
     readonly property font renderedTitleFont: titleLabel.font
     readonly property font renderedClockFont: clockLabel.font
     property string titleText: "Ubuntu Desktop"
@@ -196,13 +197,13 @@ Item {
             y: Math.floor((root.height - height) / 2)
             text: root.clockText
             color: "#dfdbd2"
-            font: root.useSystemFonts ? root.nativeClockFont :
+            font: root.useSystemFonts ? root.nativeLabelFont :
                 Qt.font({family: "Ubuntu", pixelSize: 13})
             Repeater {
                 model: [{dx:1,dy:0},{dx:-1,dy:0},{dx:0,dy:1},{dx:0,dy:-1}]
                 Text {
                     required property var modelData
-                    objectName: "unityClockOutline"
+                    objectName: "unityLabelOutline"
                     z: -1
                     x: modelData.dx
                     y: modelData.dy

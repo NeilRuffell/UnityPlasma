@@ -4,7 +4,7 @@
 // PanelSurface.panelIconSize (default 22 DIP, Unity 7.4.5
 // PanelIndicatorEntryView.cpp), keep its aspect ratio and DPI scaling, and
 // changing the size must not move hit areas, spacing or the panel height.
-// Also checks the clock typography (docs/clock-typography.md).
+// Also checks clock, title and global-menu typography (docs/clock-typography.md).
 // Evidence level: offscreen fixture, not a compositor or physical capture.
 // Usage: panel-icon-test PANEL_UI_DIR [OUTPUT.png]
 #include <QGuiApplication>
@@ -43,6 +43,19 @@ public:
     Q_INVOKABLE bool scroll(const QString &,int,const QString &) { return true; }
 };
 
+class MockMenus : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(int windowKey READ windowKey CONSTANT)
+    Q_PROPERTY(QVariantList menus READ menus CONSTANT)
+public:
+    int windowKey() const { return 1; }
+    QVariantList menus() const {
+        return {QVariantMap{{"id",1},{"label","_File"},{"enabled",true}},
+                QVariantMap{{"id",2},{"label","Edit"},{"enabled",true}},
+                QVariantMap{{"id",3},{"label","Help"},{"enabled",false}}};
+    }
+};
+
 namespace {
 int failures=0;
 void check(bool ok,const char *name,const QString &detail=QString())
@@ -68,7 +81,11 @@ int main(int argc,char **argv)
     const QString wide=tmp.filePath("wide.png");
     QImage pix(48,24,QImage::Format_ARGB32); pix.fill(QColor(255,0,0));
     if (!tmp.isValid() || !pix.save(wide)) return 3;
-    MockList windows, indicators, tray; MockMenu menus;
+    MockList windows, indicators, tray; MockMenu menus; MockMenus menuBackend;
+    // One active window so the global menu shows (unityNativeActions false keeps it visible).
+    windows.rows={QVariantMap{{"key",1},{"caption","Fixture"},{"pid",1001},{"geometry",QRect(64,24,200,150)},
+        {"active",true},{"minimized",false},{"maximized",false},{"closable",true},{"minimizable",true},
+        {"maximizable",true},{"fullscreen",false},{"movable",true}}};
     indicators.rows={QVariantMap{{"id","network"},{"icon","network-wired"},{"tip","Network"}},
                      QVariantMap{{"id","sound"},{"icon","audio-volume-high"},{"tip","Sound"}}};
     tray.rows={trayRow("themed",11,"preferences-system",""),
@@ -76,7 +93,7 @@ int main(int argc,char **argv)
     QQuickView view;
     auto *ctx=view.rootContext();
     ctx->setContextProperty("unityWindowBackend",&windows);
-    ctx->setContextProperty("unityMenuBackend",nullptr);
+    ctx->setContextProperty("unityMenuBackend",&menuBackend);
     ctx->setContextProperty("unityMenuPopup",&menus);
     ctx->setContextProperty("unityIndicators",&indicators);
     ctx->setContextProperty("unityIndicatorMenu",&menus);
@@ -181,7 +198,7 @@ int main(int argc,char **argv)
               QStringLiteral("y=%1 h=%2").arg(top).arg(clock->height()));
         QStringList outline;
         for (auto *c : clock->childItems())
-            if (c->objectName()=="unityClockOutline" && c->property("color").value<QColor>()==QColor("#333333")
+            if (c->objectName()=="unityLabelOutline" && c->property("color").value<QColor>()==QColor("#333333")
                 && c->property("text")==clock->property("text") && c->property("font")==clock->property("font") && c->z()<0)
                 outline << QStringLiteral("%1,%2").arg(c->x()).arg(c->y());
         outline.sort();
@@ -196,6 +213,38 @@ int main(int argc,char **argv)
                 if (c.red()<0x50 && c.green()<0x50 && c.blue()<0x50) ++dark;
             }
         check(light>0 && dark>0,"clock-rendered-with-outline",QStringLiteral("light=%1 dark=%2").arg(light).arg(dark));
+    }
+
+    // Global menu labels: Unity indicator-label font, centring and outline.
+    {
+        QList<QQuickItem*> labels, todo{root};
+        while (!todo.isEmpty()) { auto *i=todo.takeFirst(); if (i->objectName()=="unityMenuLabel" && i->isVisible()) labels.append(i); todo.append(i->childItems()); }
+        check(labels.size()==3,"menu-labels-present",QString::number(labels.size()));
+        const QFont app=QGuiApplication::font();
+        for (auto *l : labels) {
+            const QFont f=l->property("font").value<QFont>();
+            int outlines=0;
+            for (auto *c : l->childItems())
+                if (c->objectName()=="unityLabelOutline" && c->property("color").value<QColor>()==QColor("#333333")
+                    && c->property("text")==l->property("text") && c->property("font")==l->property("font") && c->z()<0
+                    && qAbs(c->x())+qAbs(c->y())==1) ++outlines;
+            const qreal top=l->mapToItem(root,QPointF()).y();
+            check(f.family()==app.family() && f.pointSizeF()==11 && f.weight()==QFont::Normal && !f.italic()
+                  && outlines==4 && top==std::floor((root->height()-l->height())/2) && l->x()==6
+                  && l->parentItem()->width()==l->implicitWidth()+12,
+                  "menu-label-unity-typography",QStringLiteral("%1 %2pt w%3 outlines=%4 y=%5")
+                  .arg(l->property("text").toString()).arg(f.pointSizeF()).arg(f.weight()).arg(outlines).arg(top));
+        }
+        if (!labels.isEmpty()) {
+            const QRectF r=labels.first()->mapRectToItem(root,QRectF(-1,-1,labels.first()->width()+2,labels.first()->height()+2));
+            int dark=0;
+            for (int y=qMax(0,qFloor(r.top()*dpr));y<qMin(frame.height(),qCeil(r.bottom()*dpr));++y)
+                for (int x=qMax(0,qFloor(r.left()*dpr));x<qMin(frame.width(),qCeil(r.right()*dpr));++x) {
+                    const QColor c=frame.pixelColor(x,y);
+                    if (c.red()<0x50 && c.green()<0x50 && c.blue()<0x50) ++dark;
+                }
+            check(dark>0,"menu-label-rendered-outline",QStringLiteral("dark=%1").arg(dark));
+        }
     }
 
     // Title (Unity 7.4.5 titlebar-font 'Ubuntu Bold 11'): native family, 11 pt bold.

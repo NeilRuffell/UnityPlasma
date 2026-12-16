@@ -1,6 +1,6 @@
-# Panel clock and title typography
+# Panel typography: clock, title and global menu
 
-Status: candidate on `claude/clock-typography`. The operator accepted the clock (11 pt regular, second candidate `d548893`) in a physical run on 16 December 2026. That acceptance is the operator's report; the archive was not uploaded. The title now follows the same rule and still needs physical acceptance. Do not merge before it has it.
+Status: candidate on `claude/clock-typography`. The operator accepted the clock (11 pt regular, second candidate `d548893`) in a physical run on 16 December 2026. That acceptance is the operator's report; the archive was not uploaded. The title and global-menu labels now follow the same rules and still need physical acceptance. Do not merge before it has it.
 
 ## Historical source evidence
 
@@ -19,7 +19,7 @@ Result: the Unity 7 clock was the general UI font at its own size, regular weigh
 | Property | Unity 7.4.5 | Before | After |
 |---|---|---|---|
 | Family | System general font (Ubuntu by default) | `Application.font` family | unchanged; native family kept |
-| Size | 11 pt (Xenial `font-name="Ubuntu 11"`) | native size (10 pt on the host) | 11 pt (`clockPointSize`) |
+| Size | 11 pt (Xenial `font-name="Ubuntu 11"`) | native size (10 pt on the host) | 11 pt (`labelPointSize`, shared with menu labels) |
 | Weight | Regular | native weight | explicit regular (`Font.Normal`) |
 | Colour | `#dfdbd2` | `#dfdbd2` | unchanged |
 | Outline | 1 px `#333`, four sides | none | added, matching the title's existing outline |
@@ -60,4 +60,21 @@ Limits: fixture only. The fixture has no staged panel background, so the outline
 - `qualify-native.sh`, the historical containment hook, now checks native family plus Unity sizes instead of equality with the application font size.
 - Fixture: 24/24 PASS at DPR 1, 1.25, 1.5, 1.75 and 2, including `title-native-family-unity-11pt-bold`. The clock-only candidate `d548893` fails that check. `panel-drag-test` PASS at DPR 1 and 2.
 
-Follow-up, not in scope: Unity drew global-menu labels with the same `.unity-panel` outline and the 11 pt regular font. Here they still use the native size and have no outline.
+## Global menu labels
+
+- Unity 7.4.5 `panel/PanelMenuView.cpp` adds each menu entry as `PanelIndicatorEntryView(entry, MENU_ENTRIES_PADDING = 6, MENU)`.
+- `GetFontDescription(MENU)` returns the same font as `INDICATOR`, Xenial "Ubuntu 11" regular. Entries go through the same `DrawEntryContent`, so they get the same `y = (height - h) / 2` and the same `.unity-panel` outline.
+- Before: `Application.font` (native size and weight), centred by anchors, no outline. After: `PanelSurface.nativeLabelFont` (native family, 11 pt, regular), the label at x = 6 and floor-centred, and a four-sided `#333` outline. The entry width is still label + 2 × 6 padding, as in Unity. Wider 11 pt text makes entries wider; the drag area follows `menuRow.width` automatically.
+- Colours and hover/selected highlights are unchanged. Disabled labels keep `#807d78`.
+- Deviation: Unity changed the text shadow on hovered or open entries (`.menubar .menuitem:hover`). Here the outline stays the same in every state.
+
+## Other panel text
+
+- Window controls are Unity artwork, not text.
+- Tooltips and the drop-down menus are native Qt Quick Controls and QMenu, kept native under the native-controls rule.
+- The fixture-only glyphs (`useSystemFonts: false`) are unchanged.
+- There is no other text in the panel.
+
+## Combined fixture
+
+`tests/panel-icon-test.cpp`, now with one active window and three menu entries (one disabled): 29/29 PASS at DPR 1, 1.25, 1.5, 1.75 and 2. That is the icon, clock and title checks plus 3 menu typography checks and a rendered menu outline check. Mutation: menu labels back on `Application.font` fail all 3 menu checks (9 pt, y 4). `panel-drag-test`, which covers menu entries and drag bounds, PASS at all five scales.

@@ -61,10 +61,10 @@ grep -h '^RESULT' "$dir"/fixture-*.log | tee "$dir/fixture-summary.txt"
 rm -rf "$fixture"
 (( fixture_rc == 0 )) || { echo "Offscreen fixture failed; see fixture-*.log" | tee "$dir/result.txt"; exit 1; }
 cat <<'EOF'
-Look at the clock on the right of the top panel and the window title on the
-left. Both use your system font family at Unity's sizes: clock 11 pt regular,
-title 11 pt bold (slightly larger than before). Both have a thin dark outline
-and sit vertically centred.
+Look at the clock, the window title and the global menu (hover the panel with
+an application such as Kate or Dolphin active). All use your system font
+family at Unity's sizes: clock and menu 11 pt regular, title 11 pt bold
+(slightly larger than before), each with a thin dark outline, centred.
 EOF
 read -r -p 'Press Enter to capture the screen (Spectacle, no window changes): ' _
 if command -v spectacle >/dev/null; then
@@ -78,8 +78,9 @@ font=$(ask 'Does the clock size and regular weight now match Unity, in your syst
 centre=$(ask 'Is it vertically centred, with icons and spacing unchanged?')
 controls=$(ask 'Does clicking the clock still open its calendar menu?')
 title=$(ask 'Does the window title now match Unity (11 pt bold, your font family), not clipped?')
-python3 - "$dir/operator.json" "$outline" "$font" "$centre" "$controls" "$title" <<'PY'
+menu=$(ask 'Do the global menu entries match Unity (11 pt regular, outlined) and still open on click?')
+python3 - "$dir/operator.json" "$outline" "$font" "$centre" "$controls" "$title" "$menu" <<'PY'
 import json,sys
-json.dump(dict(zip(("outline","font","vertical-centre","controls","title"),sys.argv[2:])),open(sys.argv[1],"w"),indent=2)
+json.dump(dict(zip(("outline","font","vertical-centre","controls","title","menu"),sys.argv[2:])),open(sys.argv[1],"w"),indent=2)
 PY
 echo "PASS fixture; operator answers recorded" | tee "$dir/result.txt"
