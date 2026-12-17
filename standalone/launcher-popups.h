@@ -113,6 +113,7 @@ signals:
     void quitRequested(const QString &identity);
 private slots:
     void refreshQuicklist();
+    void reloadApplicationActions();
 private:
     void showTooltip();
     void hideTooltip();

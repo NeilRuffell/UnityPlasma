@@ -61,8 +61,17 @@ struct Recents {
     QString agent;          // desktop file name without ".desktop"
 };
 // Resources the activity manager recorded for this application in the
-// current activity, honouring the "what-to-remember" privacy setting.
+// current activity, honouring the "what-to-remember" privacy setting. Empty
+// until activityTracker() has loaded the activity manager's state.
 Recents recentDocuments(const KService::Ptr &service);
+// The process's persistent KActivities::Consumer (null without activity
+// support). Create it once at start-up in the GUI thread; it emits
+// currentActivityChanged(QString) and serviceStatusChanged(...). Plasma keeps
+// one alive in plasmashell; without it a quicklist opened from the event loop
+// resolves Activity::current() to a not-yet-loaded (null) activity.
+QObject *activityTracker();
+// Current activity once the tracker is loaded, else empty.
+QString loadedCurrentActivity();
 // Service that opens a recent document: the application itself if it handles
 // the MIME type, otherwise the preferred handler; null if none.
 KService::Ptr serviceForRecent(const KService::Ptr &service,const QString &mimeType);

@@ -14,6 +14,7 @@
 #include <PulseAudioQt/SinkInput>
 #endif
 #ifdef UNITYQT_HAVE_ACTIVITY_STATS
+#include <PlasmaActivities/Consumer>
 #include <PlasmaActivities/Stats/Cleaning>
 #include <PlasmaActivities/Stats/ResultSet>
 #include <PlasmaActivities/Stats/Terms>
@@ -90,6 +91,37 @@ Places places(const KService::Ptr &service,bool showAll)
 namespace KAStats=KActivities::Stats;
 #endif
 
+QObject *activityTracker()
+{
+#ifdef UNITYQT_HAVE_ACTIVITY_STATS
+    // Root cause of the missing Recent Files (docs/application-actions.md):
+    // plasma-activities-stats resolves Activity::current() through a shared
+    // ActivitiesCache that lives only while some Consumer does. A ResultSet
+    // built from the running event loop (every quicklist open) with no other
+    // Consumer alive creates a fresh cache, which reports the null activity
+    // until its asynchronous load finishes, so the query matched nothing.
+    // One persistent Consumer, as plasmashell has, keeps the cache loaded and
+    // follows CurrentActivityChanged by D-Bus signal; no polling.
+    static KActivities::Consumer *consumer=new KActivities::Consumer;
+    return consumer;
+#else
+    return nullptr;
+#endif
+}
+
+QString loadedCurrentActivity()
+{
+#ifdef UNITYQT_HAVE_ACTIVITY_STATS
+    auto *consumer=static_cast<KActivities::Consumer *>(activityTracker());
+    if (consumer->serviceStatus()!=KActivities::Consumer::Running) return QString();
+    const QString current=consumer->currentActivity();
+    // Null id: offline default of the cache; empty: activity-manager limbo.
+    return current==QLatin1String("00000000-0000-0000-0000-000000000000") ? QString() : current;
+#else
+    return QString();
+#endif
+}
+
 Recents recentDocuments(const KService::Ptr &service)
 {
     Recents result;
@@ -112,7 +144,11 @@ Recents recentDocuments(const KService::Ptr &service)
 #ifdef UNITYQT_HAVE_ACTIVITY_STATS
     using namespace KAStats;
     using namespace KAStats::Terms;
-    const auto query=UsedResources|RecentlyUsedFirst|Agent(agent)|Type::any()|Activity::current();
+    // Same query as Backend::recentDocumentActions; Activity::current() is
+    // resolved by the loaded persistent tracker, never by a transient cache.
+    const QString current=loadedCurrentActivity();
+    if (current.isEmpty()) return result;
+    const auto query=UsedResources|RecentlyUsedFirst|Agent(agent)|Type::any()|Activity(current);
     const KAStats::ResultSet results(query);
     bool allFolders=true,allDownloads=true,allRemoteWithoutFileName=true;
     const QString downloads=QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);

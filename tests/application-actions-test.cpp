@@ -39,6 +39,8 @@
 #include <QDBusReply>
 #include <QSignalSpy>
 #include <QDir>
+#include <QEventLoop>
+#include <QTimer>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QProcess>
@@ -280,6 +282,47 @@ void activity(ApplicationCatalog &catalog,const QString &out)
           "activity-valid-current-left-alone");
 }
 
+// Runs fn from inside a running event loop, as every quicklist opens in the
+// shell (QThread::loopLevel() > 0). The checks above run from main() before
+// exec(), where plasma-activities-stats resolves Activity::current() with a
+// blocking D-Bus call; inside a loop it uses its cached Consumer instead.
+template<typename F> void insideEventLoop(F fn)
+{
+    QEventLoop loop;
+    QTimer::singleShot(0,&loop,[&]{fn(); loop.quit();});
+    loop.exec();
+}
+
+void existingHistory(ApplicationCatalog &catalog,LauncherPopupHost &host,const QString &out)
+{
+    // History written beforehand by another client process through the
+    // activity manager (as an editor records an opened file), then read by
+    // this process, which never recorded it.
+    const QString doc=QDir(out).filePath("existing-history.txt");
+    {QFile f(doc); if (f.open(QIODevice::WriteOnly)) f.write("existing\n");}
+    // UNITYQT_SELF: this binary behind the runner's loader, when one is needed.
+    const QString self=qEnvironmentVariable("UNITYQT_SELF",QCoreApplication::applicationFilePath());
+    const int code=QProcess::execute(QStringLiteral("/bin/sh"),{QStringLiteral("-c"),self+QStringLiteral(" \"$@\""),QStringLiteral("sh"),
+        QStringLiteral("--record"),QUrl::fromLocalFile(doc).toString(),QStringLiteral("org.unityqt.actionsmulti")});
+    check(code==0,"history-recorded-by-other-process",QString::number(code));
+    ApplicationActions::Recents direct;
+    check(waitFor([&]{direct=ApplicationActions::recentDocuments(catalog.service(A));return !direct.rows.isEmpty();},10000),
+          "history-visible-outside-event-loop");
+    ApplicationActions::Recents looped;
+    insideEventLoop([&]{looped=ApplicationActions::recentDocuments(catalog.service(A));});
+    check(!looped.rows.isEmpty() && looped.rows.value(0).url==QUrl::fromLocalFile(doc),"history-visible-inside-event-loop",
+          looped.rows.isEmpty() ? QStringLiteral("no rows") : looped.rows.value(0).url.toString());
+    QStringList popup;
+    insideEventLoop([&]{
+        host.openQuicklist("app:multi",app(A,"Multi Fixture",true,{window(1,"Multi one",1)}),57,200);
+        popup=QStringList(keys(host.quicklist()->items()).split(' '));
+    });
+    check(popup.contains("heading:recent") && popup.contains("recent:0"),"history-quicklist-inside-event-loop",popup.join(' '));
+    host.closeQuicklist();
+    ApplicationActions::forgetRecentDocuments(direct.agent);
+    check(waitFor([&]{return ApplicationActions::recentDocuments(catalog.service(A)).rows.isEmpty();},8000),"history-forgotten");
+}
+
 void recents(ApplicationCatalog &catalog,LauncherPopupHost &host,const QString &out,const QString &marker)
 {
     // Record two resources for the generic agent through the real daemon.
@@ -432,6 +475,13 @@ void contentRegressions()
 
 int main(int argc,char **argv)
 {
+    if (argc==4 && QByteArray(argv[1])=="--record") {
+        // Separate client process: record one resource and exit.
+        QCoreApplication record(argc,argv);
+        KActivities::ResourceInstance::notifyAccessed(QUrl(QString::fromLocal8Bit(argv[2])),QString::fromLocal8Bit(argv[3]));
+        QTimer::singleShot(1500,&record,&QCoreApplication::quit);
+        return record.exec();
+    }
     QApplication app(argc,argv);
     const auto args=app.arguments();
     if (args.size()!=5) {std::fprintf(stderr,"usage: application-actions-test UI_DIR OUT_DIR MARKER STREAM_PID\n");return 2;}
@@ -447,6 +497,7 @@ int main(int argc,char **argv)
     newInstance(catalog,host,marker);
     places(catalog,host,marker);
     activity(catalog,out);
+    existingHistory(catalog,host,out);
     recents(catalog,host,out,marker);
 
     // Absent service models: no media or audio rows, nothing else changes.

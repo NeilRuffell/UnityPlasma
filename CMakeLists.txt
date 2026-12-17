@@ -58,6 +58,9 @@ if(UNITY_STANDALONE_TEST)
     # Plasma's recent-documents source for launcher quicklists (optional; the
     # quicklist omits recent documents without it, see docs/application-actions.md).
     find_package(PlasmaActivitiesStats QUIET)
+    # KActivities::Consumer: the persistent current-activity tracker that the
+    # recent-documents query is resolved against.
+    find_package(PlasmaActivities QUIET)
     # Per-application audio streams for the quicklist Mute row (optional).
     find_package(KF6PulseAudioQt QUIET)
     function(unityqt_application_actions target)
@@ -65,8 +68,8 @@ if(UNITY_STANDALONE_TEST)
             target_link_libraries(${target} PRIVATE KF6::PulseAudioQt)
             target_compile_definitions(${target} PRIVATE UNITYQT_HAVE_PULSEAUDIO_QT)
         endif()
-        if(TARGET Plasma::ActivitiesStats)
-            target_link_libraries(${target} PRIVATE Plasma::ActivitiesStats)
+        if(TARGET Plasma::ActivitiesStats AND TARGET Plasma::Activities)
+            target_link_libraries(${target} PRIVATE Plasma::ActivitiesStats Plasma::Activities)
             target_compile_definitions(${target} PRIVATE UNITYQT_HAVE_ACTIVITY_STATS)
         endif()
     endfunction()

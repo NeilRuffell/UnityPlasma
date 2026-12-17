@@ -419,6 +419,18 @@ LauncherPopupHost::LauncherPopupHost(QWindow *launcher,ApplicationCatalog *catal
     // Connect to the sound server once, so streams are known before the first
     // quicklist opens; afterwards PulseAudio events only, no polling.
     ApplicationActions::audioAvailable();
+    // Likewise load the activity manager's state once; an open quicklist
+    // re-reads its recent documents when the current activity changes.
+    if (QObject *activities=ApplicationActions::activityTracker()) {
+        const QMetaMethod reload=metaObject()->method(metaObject()->indexOfMethod("reloadApplicationActions()"));
+        const QMetaObject *meta=activities->metaObject();
+        for (int i=meta->methodOffset();i<meta->methodCount();++i) {
+            const QMetaMethod signal=meta->method(i);
+            if (signal.methodType()==QMetaMethod::Signal
+                && (signal.name()=="currentActivityChanged" || signal.name()=="serviceStatusChanged"))
+                connect(activities,signal,this,reload);
+        }
+    }
     m_quicklist=new UnityPopup::Quicklist(launcher);
     // TooltipManager TOOLTIPS_SHOW_TIMEOUT_LENGTH.
     m_hoverTimer.setSingleShot(true);
@@ -579,6 +591,13 @@ void LauncherPopupHost::refreshQuicklist()
     qInfo().noquote()<<"UNITYQT_QUICKLIST_UPDATE"<<QJsonDocument(QJsonObject::fromVariantMap(evidence())).toJson(QJsonDocument::Compact);
 }
 
+void LauncherPopupHost::reloadApplicationActions()
+{
+    if (!quicklistVisible()) return;
+    collectApplicationActions();
+    refreshQuicklist();
+}
+
 void LauncherPopupHost::collectApplicationActions()
 {
     for (const auto &c:std::as_const(m_watches)) disconnect(c);
@@ -633,6 +652,7 @@ void LauncherPopupHost::collectApplicationActions()
     if (!m_streams.isEmpty()) capabilities<<"audio";
     qInfo().noquote()<<"UNITYQT_APPLICATION_ACTIONS"<<QJsonDocument(QJsonObject{{"desktopId",desktopId},
         {"capabilities",QJsonArray::fromStringList(capabilities)},{"mediaModel",m_mediaPlayers!=nullptr},
+        {"activityLoaded",!ApplicationActions::loadedCurrentActivity().isEmpty()},
         {"audioModel",ApplicationActions::audioAvailable()}}).toJson(QJsonDocument::Compact);
 }
 

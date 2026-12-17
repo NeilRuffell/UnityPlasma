@@ -45,7 +45,7 @@ root=/usr/local/share/unityqt-standalone
 {
     git rev-parse HEAD; git status --porcelain --untracked-files=no
     cat "$root/revision" 2>&1 || :
-    dpkg-query -W kwin-wayland plasma-workspace libkmpris6 kactivitymanagerd libplasmaactivitiesstats1 \
+    dpkg-query -W kwin-wayland plasma-workspace libkmpris6 kactivitymanagerd libplasmaactivitiesstats1 libplasmaactivities7 \
         libplasmaactivitiesstats-dev libkf6pulseaudioqt5 libkf6pulseaudioqt-dev pipewire-pulse pulseaudio 2>&1 || :
 } > "$dir/environment.txt"
 if [[ $(cat "$root/revision" 2>/dev/null) != "$(git rev-parse HEAD)" ]]; then
@@ -56,7 +56,7 @@ fi
 echo "$target" > "$dir/target.txt"
 # 1. Capabilities of the installed runtime (all optional at build time).
 {
-    ldd "$root/unityqt-shell" | grep -Ei 'PlasmaActivitiesStats|PulseAudioQt' || :
+    ldd "$root/unityqt-shell" | grep -Ei 'PlasmaActivitiesStats|PlasmaActivities\.so|PulseAudioQt' || :
     qml=$(qtpaths6 --query QT_INSTALL_QML 2>/dev/null || echo /usr/lib/x86_64-linux-gnu/qt6/qml)
     ls "$qml/org/kde/plasma/private/mpris/qmldir" 2>&1 || :
     ls "$root/launcher/contents/ui/LauncherMediaPlayers.qml" 2>&1 || :
@@ -204,6 +204,26 @@ EOF
 read -r -p '    Press Enter here when done: ' _
 step 8
 fi
+# Existing activity history (read-only, counts only: no file names leave the
+# machine): resources per recording application in the current activity, from
+# the activity manager's own database. The checker requires every quicklist of
+# an application with such history (and no Places group) to list Recent Files.
+python3 - "$dir/activity-history.json" <<'PY'
+import json,os,pathlib,sqlite3,subprocess,sys
+r=subprocess.run(["busctl","--user","--json=short","call","org.kde.ActivityManager","/ActivityManager/Activities",
+                  "org.kde.ActivityManager.Activities","CurrentActivity"],capture_output=True,text=True,timeout=10)
+current=json.loads(r.stdout)["data"][0] if r.returncode==0 else ""
+db=pathlib.Path(os.environ.get("XDG_DATA_HOME") or pathlib.Path.home()/".local/share")/"kactivitymanagerd/resources/database"
+out={"currentActivity":current,"database":db.exists(),"agents":{},"otherActivities":0}
+try:
+    con=sqlite3.connect(f"file:{db}?mode=ro",uri=True,timeout=5)
+    for agent,n in con.execute("SELECT initiatingAgent,COUNT(*) FROM ResourceScoreCache WHERE usedActivity=? GROUP BY initiatingAgent",(current,)):
+        out["agents"][agent]=n
+    out["otherActivities"]=con.execute("SELECT COUNT(*) FROM ResourceScoreCache WHERE usedActivity<>?",(current,)).fetchone()[0]
+except Exception as e:
+    out["error"]=str(e)
+json.dump(out,open(sys.argv[1],"w"),indent=2)
+PY
 ask() { local a; read -r -p "$1 [yes / skipped / describe the problem]: " a; printf '%s' "$a"; }
 newinstance=skipped places=skipped media=skipped mute=skipped redundant=skipped preserved=skipped appearance=skipped
 if [[ $target == all ]]; then

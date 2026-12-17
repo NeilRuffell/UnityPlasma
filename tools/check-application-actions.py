@@ -108,6 +108,36 @@ def physical(d):
         report("PASS" if ok else "FAIL", f"journal-{name}", f"{len(hits)} activation(s)")
         report("PASS" if answer == "yes" else "FAIL", f"operator-{name}", answers.get(answer_key, ""))
 
+    # Existing history: an application the activity manager has recent
+    # resources for in the current activity lists them (Places takes the
+    # documents group instead, as in Plasma). Counts only, no file names.
+    hist = json.loads((d / "activity-history.json").read_text()) if (d / "activity-history.json").exists() else None
+    if hist is None or hist.get("error") or not hist.get("database"):
+        report("FAIL" if target == "recent" else "INFO", "history-database-read", str(hist and hist.get("error")))
+    else:
+        agents = hist.get("agents", {})
+        report("INFO", "history-agents-current-activity", ", ".join(f"{a}={n}" for a, n in sorted(agents.items())) or "none")
+        shown, missing, unloaded = set(), set(), 0
+        for line in lines:
+            m = re.search(r"UNITYQT_APPLICATION_ACTIONS (\{.*\})$", line)
+            if not m:
+                continue
+            try:
+                ev = json.loads(m.group(1))
+            except json.JSONDecodeError:
+                continue
+            desktop = str(ev.get("desktopId", "")).rsplit("/", 1)[-1]
+            agent = desktop[:-len(".desktop")] if desktop.endswith(".desktop") else desktop
+            caps = ev.get("capabilities", [])
+            if agents.get(agent) and "places" not in caps:
+                if ev.get("activityLoaded") is False:
+                    unloaded += 1
+                (shown if "recent" in caps else missing).add(agent)
+        report("PASS" if not unloaded else "FAIL", "history-activity-tracker-loaded", f"{unloaded} quicklist(s) before load")
+        ok = bool(shown) and not missing
+        report("PASS" if ok else ("FAIL" if target == "recent" or missing else "INFO"), "history-shown-as-recent-files",
+               f"shown={sorted(shown)} missing={sorted(missing)}")
+
     live("new-instance", "newinstance", ["new-instance"], 1, "UNITYQT_APPLICATION_LAUNCH")
     live("places", "places", ["place:"], 1, "UNITYQT_APPLICATION_OPEN_URLS")
     live("recent", "recent", ["recent:"], 1, "UNITYQT_APPLICATION_OPEN_URLS")

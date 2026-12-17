@@ -61,7 +61,7 @@ for scale in ${SCALES:-1 1.25 1.5 1.75 2}; do
      DBUS_SESSION_BUS_ADDRESS=unix:path=$d/rt/bus LANG=C.UTF-8 FONTCONFIG_FILE=/etc/fonts/fonts.conf
      PULSE_RUNTIME_PATH=$d/rt/pulse PULSE_SERVER=unix:$d/rt/pulse/native PULSE_STATE_PATH=$d/home/pulse
      QT_QPA_PLATFORM=offscreen:configfile=$d/screens.json QT_SCALE_FACTOR=$scale QT_QUICK_BACKEND=software
-     QT_PLUGIN_PATH=$L/qt6/plugins QML_IMPORT_PATH=$L/qt6/qml "UNITYQT_PACTL=$R $S/usr/bin/pactl" UNITYQT_FIXTURE_ACTIVITY=$activity)
+     QT_PLUGIN_PATH=$L/qt6/plugins QML_IMPORT_PATH=$L/qt6/qml "UNITYQT_PACTL=$R $S/usr/bin/pactl" "UNITYQT_SELF=$R $B/application-actions-test" UNITYQT_FIXTURE_ACTIVITY=$activity)
   env -i "${E[@]}" $R $S/usr/bin/dbus-daemon --config-file="$d/bus.conf" --nofork > "$d/dbus.log" 2>&1 & dbus=$!
   for _ in $(seq 40); do [[ -S $d/rt/bus ]] && break; sleep .1; done
   env -i "${E[@]}" $R $L/libexec/kactivitymanagerd > "$d/kamd.log" 2>&1 & kamd=$!

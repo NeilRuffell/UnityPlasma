@@ -112,11 +112,52 @@ The fixture now seeds that state per scale with generated identifiers. It requir
 5. A second session leaves a valid current activity alone.
 6. The recent-files checks run as before.
 
+## Recent Files absent with a valid activity — root cause and correction, 17 December 2026
+
+### Physical finding
+
+With revision c2ec4e5 installed, `CurrentActivity` returned the listed activity, and it matched the activity of the editor's and archiver's records in the activity database. Recent Files was still absent.
+
+### What was checked and ruled out (plasma-activities-stats and kactivitymanagerd 6.7.5 sources)
+
+- **Agent resolution.** The query's agent is the desktop file name without `.desktop`, as in `Backend::recentDocumentActions`. The daemon stores the client's agent unchanged in `initiatingAgent`. The records matched, so this is not the cause.
+- **URL conversion.** `ResultSet::Result::url()` turns absolute paths into `file://` URLs and parses everything else as a URL. Both forms convert correctly, so this is not the cause.
+- **Quicklist population.** Recents are read when the launcher item resolves to a service and has no Places group. Editors and archivers are not file managers, so this was not the cause either.
+- **ResultSet query (the cause).** `Activity::current()` is turned into a literal activity id by `ActivitiesSync::currentActivity()` when the query runs:
+  - That function reads a shared `ActivitiesCache`. The cache lives only while some `KActivities::Consumer` exists; the ResultSet creates a temporary one and drops it again.
+  - A new cache starts with the offline default, the null activity `00000000-0000-0000-0000-000000000000`, and loads the real current activity asynchronously.
+  - While the cache is loading, the function makes a blocking `CurrentActivity` D-Bus call only when no event loop is running (`QThread::loopLevel() == 0`).
+  - In the shell, every quicklist opens from the running event loop. Nothing else kept a Consumer alive, so every query asked for `activity = '00000000-…'` and matched nothing.
+  - Plasma never hits this because plasmashell always holds Consumers, so the cache stays loaded.
+
+### Reproduction with existing history
+
+`existingHistory()` in the fixture reproduces the shell's situation:
+1. A separate client process records a resource through the activity manager and exits. This is how an editor records history.
+2. The test process never recorded that resource. It reads it outside an event loop: found.
+3. It reads it again from inside a running `QEventLoop`, which is where the shell opens quicklists: **no rows**.
+4. The quicklist opened from the event loop shows no Recent Files either.
+
+Before the correction, steps 3 and 4 failed at all five scales and everything else passed. After it, all five checks pass.
+
+### Correction
+
+- `ApplicationActions::activityTracker()` holds one persistent `KActivities::Consumer`. The launcher popup host creates it at start-up, as plasmashell keeps one.
+- The query is unchanged: `UsedResources|RecentlyUsedFirst|Agent|Type::any()`, filtered by the loaded current activity (`loadedCurrentActivity()`).
+- The activity filter stays. In limbo the current activity is empty, and the null activity counts as not loaded; in both cases there are no rows.
+- An open quicklist reloads its recent documents when the activity manager's `CurrentActivityChanged` or service-status signal arrives. There is no polling.
+- `UNITYQT_APPLICATION_ACTIONS` now carries `activityLoaded`.
+- The build links `PlasmaActivities` (`libPlasmaActivities.so.7`), which `libplasmaactivities-dev` already provides; no new package is needed.
+
+### Why the fixture missed it
+
+Every fixture check ran from `main()` before `exec()`, where loopLevel is 0. The library therefore took its blocking D-Bus fallback, and the event-loop path the shell uses was never exercised. The new checks run the query and the quicklist from inside an event loop, against history recorded by another process.
+
 ## Results (cloud, 17 December 2026)
 
 Evidence levels are stated per line; none of this is physical evidence.
 
-- **Offscreen fixture** `tools/cloud-verify/run-application-actions-test.sh` (`tests/application-actions-test.cpp`, generic fixtures in `tests/fixtures/application-actions/`): 73/73 at each of QT_SCALE_FACTOR 1, 1.25, 1.5, 1.75 and 2, including the 7 activity checks. The first candidate had 66/66, without them.
+- **Offscreen fixture** `tools/cloud-verify/run-application-actions-test.sh` (`tests/application-actions-test.cpp`, generic fixtures in `tests/fixtures/application-actions/`): 78/78 at each of QT_SCALE_FACTOR 1, 1.25, 1.5, 1.75 and 2, including the 7 activity checks and the 5 existing-history checks (76/78 before the tracker correction: both event-loop checks failed). The first candidate had 66/66.
   - Private bus, the real kactivitymanagerd, a private PulseAudio server with a pacat stream, and the real libkmpris QML module with a generic MPRIS player on the bus.
   - Every capability is tested present and absent.
   - Every row is activated and its effect observed: KIO launch marker files (new instance, place URL, recent file path), the activity database emptied by Forget, MPRIS method calls received by the player, and the sink-input Mute state read back with `pactl`.
@@ -125,13 +166,17 @@ Evidence levels are stated per line; none of this is physical evidence.
   - `run-launcher-popups-test.sh`: 88/88 at all five scales. The real launcher QML now loads the real Mpris2Model (`mediaModel:true`).
   - `run-launcher-desktop-test.sh`: PASS at five scales, 5/5 mutations detected.
   - `run-launcher-reorder-test.sh`: PASS at five scales.
-- **Release shell** (`build-shell.sh`): compiles and links. It needs `libPlasmaActivitiesStats.so.1` and `libKF6PulseAudioQt.so.5`, and no libPlasma or libtaskmanager.
+- **Release shell** (`build-shell.sh`): compiles and links. It needs `libPlasmaActivitiesStats.so.1`, `libPlasmaActivities.so.7` and `libKF6PulseAudioQt.so.5`, and no libPlasma or libtaskmanager.
 - **Not run:**
   - Nested KWin. Popup placement code is unchanged, and the new rows are quicklist content.
   - The CMake build on the host (run by the qualification script).
 - Cloud sysroot note: the extracted Kubuntu packages lack Qt's `mkspecs/linux-g++/qplatformdefs.h`, so it was fetched from qtbase v6.11.2 for the cloud compile only. `update-mime-database` is run on the extracted sysroot because KSycoca's MIME offers need its output.
 
 ## Physical qualification
+
+### Targeted re-run after the Recent Files correction
+
+The same command as below. The `--recent` run now also writes `activity-history.json`, read-only from the activity manager's database: resource counts per recording application in the current activity, and no file names. The checker requires every quicklist of an application with such history (and no Places group) to list Recent Files with the tracker loaded (`history-shown-as-recent-files`, `history-activity-tracker-loaded`).
 
 ### Targeted re-run after the activity correction
 

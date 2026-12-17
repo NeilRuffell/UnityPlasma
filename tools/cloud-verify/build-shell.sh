@@ -24,7 +24,7 @@ INC="$INC -idirafter $S/usr/include"
 for h in $SRC/standalone/*.h; do grep -q Q_OBJECT $h && $R $S/usr/lib/qt6/libexec/moc $MOCINC -o moc_$(basename ${h%.h}).cpp $h; done
 CXX="g++ -std=c++20 -fPIC -O1 -Wall -Wextra -Wno-deprecated-declarations -DQT_NO_DEBUG -DUNITYQT_HAVE_WINDOW_EFFECTS -DUNITYQT_HAVE_ACTIVITY_STATS -DUNITYQT_HAVE_PULSEAUDIO_QT $INC"
 srcs="shell-probe.cpp native-menu.cpp window-backend.cpp application-catalog.cpp menu-backend.cpp tray-backend.cpp indicator-backend.cpp workspace-backend.cpp wallpaper-controller.cpp desktop-files.cpp unity-popup.cpp launcher-popups.cpp application-actions.cpp activity-session.cpp"
-LIBS="-L$S/usr/lib/x86_64-linux-gnu -lPlasmaActivitiesStats -lKF6PulseAudioQt -lLayerShellQtInterface -lKF6Service -lKF6KIOGui -lKF6KIOWidgets -lKF6KIOFileWidgets -lKF6JobWidgets -lKF6GuiAddons -lKF6KIOCore -lKF6ConfigCore -lKF6CoreAddons -lKF6GlobalAccel -lKF6WindowSystem -lQt6Quick -lQt6Qml -lQt6Widgets -lQt6Gui -lQt6DBus -lQt6Core -lwayland-client -Wl,-rpath-link,$S/usr/lib/x86_64-linux-gnu -Wl,-rpath-link,$S/lib/x86_64-linux-gnu -Wl,--unresolved-symbols=ignore-in-shared-libs"
+LIBS="-L$S/usr/lib/x86_64-linux-gnu -lPlasmaActivitiesStats -lPlasmaActivities -lKF6PulseAudioQt -lLayerShellQtInterface -lKF6Service -lKF6KIOGui -lKF6KIOWidgets -lKF6KIOFileWidgets -lKF6JobWidgets -lKF6GuiAddons -lKF6KIOCore -lKF6ConfigCore -lKF6CoreAddons -lKF6GlobalAccel -lKF6WindowSystem -lQt6Quick -lQt6Qml -lQt6Widgets -lQt6Gui -lQt6DBus -lQt6Core -lwayland-client -Wl,-rpath-link,$S/usr/lib/x86_64-linux-gnu -Wl,-rpath-link,$S/lib/x86_64-linux-gnu -Wl,--unresolved-symbols=ignore-in-shared-libs"
 build() { # name defines extra-sources
     local name=$1 defs=$2 extra=$3 objs=""
     mkdir -p $name
