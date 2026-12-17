@@ -49,6 +49,7 @@ option(UNITY_STANDALONE_TEST "Build UnityQt independent Wayland surfaces" OFF)
 if(UNITY_STANDALONE_TEST)
     find_package(LayerShellQt REQUIRED)
     find_package(KF6Service REQUIRED)
+    find_package(KF6CoreAddons REQUIRED)
     find_package(KF6KIO REQUIRED)
     find_package(KF6GuiAddons REQUIRED)
     find_package(KF6Config REQUIRED)
@@ -106,6 +107,7 @@ if(UNITY_STANDALONE_TEST)
         "${fake_input_header}" "${fake_input_code}"
         standalone/window-backend.cpp standalone/window-backend.h
         standalone/application-catalog.cpp standalone/application-catalog.h
+        standalone/application-identity.cpp standalone/application-identity.h
         standalone/menu-backend.cpp standalone/menu-backend.h
         standalone/tray-backend.cpp standalone/tray-backend.h
         standalone/indicator-backend.cpp standalone/indicator-backend.h
@@ -124,7 +126,7 @@ if(UNITY_STANDALONE_TEST)
         target_compile_definitions(unityqt-shell-probe PRIVATE UNITYQT_HAVE_WINDOW_EFFECTS)
     endif()
     target_include_directories(unityqt-shell-probe PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
-    target_link_libraries(unityqt-shell-probe PRIVATE PkgConfig::WAYLAND_CLIENT KF6::Service KF6::KIOGui KF6::KIOWidgets KF6::KIOFileWidgets KF6::GuiAddons KF6::ConfigCore)
+    target_link_libraries(unityqt-shell-probe PRIVATE PkgConfig::WAYLAND_CLIENT KF6::Service KF6::CoreAddons KF6::KIOGui KF6::KIOWidgets KF6::KIOFileWidgets KF6::GuiAddons KF6::ConfigCore)
     target_link_libraries(unityqt-shell-probe PRIVATE Qt6::Quick Qt6::Widgets Qt6::DBus LayerShellQt::Interface)
     # Release runtime shares the qualified surface composition and backends,
     # but does not compile the qualification input driver or file commands.
@@ -134,6 +136,7 @@ if(UNITY_STANDALONE_TEST)
         standalone/native-menu.cpp standalone/native-menu.h
         standalone/window-backend.cpp standalone/window-backend.h
         standalone/application-catalog.cpp standalone/application-catalog.h
+        standalone/application-identity.cpp standalone/application-identity.h
         standalone/menu-backend.cpp standalone/menu-backend.h
         standalone/tray-backend.cpp standalone/tray-backend.h
         standalone/indicator-backend.cpp standalone/indicator-backend.h
@@ -153,7 +156,7 @@ if(UNITY_STANDALONE_TEST)
         target_compile_definitions(unityqt-shell PRIVATE UNITYQT_HAVE_WINDOW_EFFECTS)
     endif()
     target_include_directories(unityqt-shell PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
-    target_link_libraries(unityqt-shell PRIVATE PkgConfig::WAYLAND_CLIENT KF6::Service KF6::KIOGui KF6::KIOWidgets KF6::KIOFileWidgets KF6::GuiAddons KF6::ConfigCore
+    target_link_libraries(unityqt-shell PRIVATE PkgConfig::WAYLAND_CLIENT KF6::Service KF6::CoreAddons KF6::KIOGui KF6::KIOWidgets KF6::KIOFileWidgets KF6::GuiAddons KF6::ConfigCore
         Qt6::Quick Qt6::Widgets Qt6::DBus LayerShellQt::Interface)
     if(TARGET KF6::GlobalAccel)
         target_link_libraries(unityqt-shell PRIVATE KF6::GlobalAccel)
@@ -177,6 +180,24 @@ if(UNITY_STANDALONE_TEST)
         add_executable(panel-icon-test tests/panel-icon-test.cpp)
         set_target_properties(panel-icon-test PROPERTIES AUTOMOC ON)
         target_link_libraries(panel-icon-test PRIVATE Qt6::Quick Qt6::Test)
+        # Offscreen fixture for the persistent global menu layout (no KWin).
+        add_executable(panel-menu-layout-test tests/panel-menu-layout-test.cpp)
+        set_target_properties(panel-menu-layout-test PROPERTIES AUTOMOC ON)
+        target_link_libraries(panel-menu-layout-test PRIVATE Qt6::Quick Qt6::Test)
+        # Window app_id/PID to desktop entry resolution (panel application name).
+        add_executable(identity-process-helper tests/identity-process-helper.c)
+        add_executable(application-identity-test tests/application-identity-test.cpp
+            standalone/application-identity.cpp standalone/application-identity.h)
+        set_target_properties(application-identity-test PROPERTIES AUTOMOC ON)
+        add_dependencies(application-identity-test identity-process-helper)
+        target_include_directories(application-identity-test PRIVATE standalone)
+        target_link_libraries(application-identity-test PRIVATE Qt6::Gui KF6::Service KF6::CoreAddons KF6::ConfigCore)
+        # Host qualification only: shell resolver vs installed libtaskmanager.
+        add_executable(identity-parity-probe tests/identity-parity-probe.cpp
+            standalone/application-identity.cpp standalone/application-identity.h)
+        set_target_properties(identity-parity-probe PROPERTIES AUTOMOC ON)
+        target_include_directories(identity-parity-probe PRIVATE standalone)
+        target_link_libraries(identity-parity-probe PRIVATE Qt6::Gui KF6::Service KF6::CoreAddons KF6::ConfigCore ${CMAKE_DL_LIBS})
         # Offscreen fixture for launcher virtual-desktop isolation (no KWin).
         add_executable(launcher-desktop-test tests/launcher-desktop-test.cpp)
         set_target_properties(launcher-desktop-test PROPERTIES AUTOMOC ON)

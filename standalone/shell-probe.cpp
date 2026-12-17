@@ -34,6 +34,7 @@
 #include "wallpaper-controller.h"
 #include "desktop-files.h"
 #include "launcher-popups.h"
+#include "application-identity.h"
 #include "activity-session.h"
 #include <QSet>
 #include <QDBusConnection>
@@ -174,6 +175,8 @@ int main(int argc, char **argv)
 #endif
     std::unique_ptr<ApplicationCatalog> applications;
     if (appGate) applications=std::make_unique<ApplicationCatalog>(nullptr,nativeSession);
+    // Panel application names: window app_id/PID to desktop entry.
+    ApplicationIdentity applicationIdentity;
     // com.canonical.Unity.LauncherEntry exporters (dynamic quicklists) on the session bus.
     std::unique_ptr<LauncherEntryModel> launcherEntries;
     if (live) launcherEntries=std::make_unique<LauncherEntryModel>();
@@ -359,6 +362,7 @@ int main(int argc, char **argv)
                 if (live) view->rootContext()->setContextProperty("unityWindowBackend",backend.get());
                 view->rootContext()->setContextProperty("unityDashWindow",dashWindow);
                 view->rootContext()->setContextProperty("unityApplications",applications.get());
+                view->rootContext()->setContextProperty("unityApplicationIdentity",&applicationIdentity);
                 view->rootContext()->setContextProperty("unityDesktopFiles",desktopFiles);
                 view->rootContext()->setContextProperty("unityNativeActions",nativeSession);
                 view->rootContext()->setContextProperty("unityWallpaperController",wallpaperController.get());

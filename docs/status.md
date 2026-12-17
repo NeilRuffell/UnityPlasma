@@ -1,8 +1,17 @@
 # Remaining work and acceptance gates
 
-## Launcher workspace scroll navigation — candidate, not merged, 16 December 2026
+## Launcher workspace scroll navigation — physically accepted, merged into main (PR #5), 16 December 2026
 
-Branch `claude/launcher-workspace-scroll` (from main `5f4f8d5`); shell-only, no re-login. Operator-requested enhancement, not Unity 7 parity. A vertical wheel over the Workspaces icon moves to the previous or next desktop in KWin's numerical order and honours KWin's `navigationWrappingAround`. One detent moves one desktop, a touchpad gesture moves at most one, and horizontal input does nothing. It uses the existing `WorkspaceBackend` and the same native `current` switch as the workspace menu. Host offscreen fixture: PASS at 5 DPRs. Nested KWin 6.7.5: 28/28. Physically accepted by the operator at `0ebb9d0` (single monitor, 2 desktops, wrap off); journal check PASS after a checker correction. Not merged, pending approval. See [launcher-workspace-scroll.md](launcher-workspace-scroll.md).
+Branch `claude/launcher-workspace-scroll` (from main `5f4f8d5`); shell-only, no re-login. Operator-requested enhancement, not Unity 7 parity. A vertical wheel over the Workspaces icon moves to the previous or next desktop in KWin's numerical order and honours KWin's `navigationWrappingAround`. One detent moves one desktop, a touchpad gesture moves at most one, and horizontal input does nothing. It uses the existing `WorkspaceBackend` and the same native `current` switch as the workspace menu. Host offscreen fixture: PASS at 5 DPRs. Nested KWin 6.7.5: 28/28. Physically accepted by the operator at `0ebb9d0` (single monitor, 2 desktops, wrap off); journal check PASS after a checker correction. Merged into main with operator approval (PR #5). See [launcher-workspace-scroll.md](launcher-workspace-scroll.md).
+
+## Persistent global menu and application name — physically accepted, merged into main (PR #4), 17 December 2026
+
+Branch `claude/project-thread-4p3fva`; shell-only, no re-login. This is an operator-directed departure from Unity 7's hover reveal:
+- the panel shows the active application's name, not the document title;
+- the global menu is always visible, starting right after the name's rendered width;
+- a maximized window shows its window controls in place of the name, with the menu at its existing position.
+
+Fonts, spacing, controls and the menu code are unchanged. The physical layout checks passed. Chromium was misnamed twice by custom resolver rules. The resolver is now a port of Plasma 6.7.5's task-manager resolver, checked case by case against the real `libtaskmanager` (43/43 including helper preconditions). The six host fixture failures at `b28bc03` were a fixture-environment defect: helper copies of the 26.10 multi-call `sleep` exit at once. Production code is unchanged, and the full shell compiles in the cloud sysroot. Cloud offscreen fixture: 28/28 at DPR 1–2. The first physical run failed one fixture assertion at 1.75; that was an assertion rounding defect, now fixed with no runtime change. Panel drag and icon regressions pass. **Physically accepted** (operator report, 17 December 2026): panel layout, application-name qualification with Plasma libtaskmanager parity, live update and login stage PASS. Details in [persistent-global-menu.md](persistent-global-menu.md).
 
 ## Plasma application actions in launcher quicklists — accepted for merge, 17 December 2026
 

@@ -200,14 +200,30 @@ PanelSurface {
     }
 
     readonly property var activeRow: localWindows.find(e=>e.active && !e.minimized) || null
-    titleText: activeRow ? activeRow.caption : "Ubuntu Desktop"
+    // The panel names the active application, not its document title: the
+    // name Plasma's task manager gives the window (AppData.name), from the
+    // shell's single resolver, a port of KDE's libtaskmanager window resolver
+    // (standalone/application-identity.h). No per-application aliases.
+    // Without a result the app_id is shown, and the caption only when the
+    // window publishes no app_id at all.
+    function applicationName(row) {
+        if (!row) return ""
+        const resolver=typeof unityApplicationIdentity !== "undefined" ? unityApplicationIdentity : null
+        const entry=resolver && (row.appId || row.pid>0) ? resolver.resolve(String(row.appId || ""),row.pid || 0) : null
+        if (entry && entry.name) return entry.name
+        if (row.appId) return String(row.appId).replace(/\.desktop$/i, "")
+        return row.caption || ""
+    }
+    titleText: activeRow ? applicationName(activeRow) : "Ubuntu Desktop"
     readonly property var nativeMenus: unityMenuBackend && activeRow &&
         unityMenuBackend.windowKey===activeRow.key ? unityMenuBackend.menus : []
-    // Leave the title visible until the operator approaches the menu.
-    // Qualification keeps fixed menu visibility for deterministic screenshots.
+    // Persistent global menu: the active window's menus are always shown, to
+    // the right of the application name, or beside the window controls when
+    // the window is maximized. No hover reveal. See docs/persistent-global-menu.md.
+    persistentMenus: true
+    menuContentWidth: menuRow.width
     readonly property bool menuPopupOpen: !!unityMenuPopup && unityMenuPopup.popupVisible
-    menuVisible: nativeMenus.length>0 &&
-        (!unityNativeActions || pointerOverPanel || menuPopupOpen)
+    menuVisible: nativeMenus.length>0
     function displayMenuLabel(value) {
         const label=String(value || "")
         let result=""
@@ -300,7 +316,8 @@ PanelSurface {
             const item=menuLabels.itemAt(i)
             if (item) labels.push(item.text)
         }
-        return JSON.stringify({labels:labels,visible:surface.menuVisible,title:surface.titleText})
+        return JSON.stringify({labels:labels,visible:surface.menuVisible,title:surface.titleText,
+            menuX:Math.round(surface.menuSlot.x),controls:surface.controlsVisible})
     }
     controlsAvailable: !!activeRow && activeRow.maximized
     canClose: !!activeRow && activeRow.closable

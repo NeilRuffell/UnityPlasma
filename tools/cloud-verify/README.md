@@ -44,6 +44,24 @@ Phases: `unityqt` (plugin path + gate: three gestures, Escape cancel, refusals),
 `tools/check-panel-drag.py --nested`. The minimal stage has no launcher art, so
 `UNITYQT_RELEASE_READY` is not awaited; only the panel is under test.
 
+## Persistent global menu layout
+
+Offscreen fixture (real panel QML, mock backends, production visibility rules).
+It writes review captures to `$UNITY_CLOUD_DIR/build-menulayout/layout-<scale>-*.png`:
+
+    SCALES="1 1.25 1.5 1.75 2" tools/cloud-verify/run-menu-layout-test.sh
+
+Application name resolver: the port of Plasma 6.7.5 libtaskmanager's window
+resolver on the real KService (private fixture XDG directories, helper
+processes), compared case by case with the real libtaskmanager. Needs
+`libkf6service-dev` and `libtaskmanager6` from sysroot.py, plus
+`plasma-workspace-dev` extracted with `dpkg-deb -x` (sysroot.py skips `plasma*`).
+For `build-shell.sh`, Qt's `mkspecs/linux-g++` and `common/posix`
+`qplatformdefs.h` are fetched from qtbase v6.11.2 because the 26.10 packages
+omit them:
+
+    tools/cloud-verify/run-application-identity-test.sh
+
 ## Launcher virtual-desktop isolation
 
 Offscreen fixture (real launcher QML, five scales, then five mutated copies that
