@@ -1,5 +1,23 @@
 # Remaining work and acceptance gates
 
+## Launcher icon reordering (Unity 7 animated drag) — candidate, awaiting physical qualification, 17 December 2026
+
+Branch `claude/project-thread-j8v93b`; shell-only, no re-login. Dragging a pinned icon now behaves as follows:
+- Neighbours slide apart to show the insertion slot: 200 ms linear, Unity 7.4.5 `CENTER_SAVED`.
+- The dragged icon is a Wayland drag-and-drop icon that follows the pointer outside the launcher.
+- Leaving the launcher closes the gap and returning reopens it: 125 ms.
+- Escape or a release elsewhere restores the order. A drop persists once.
+
+The drag starts after 15 px or a 250 ms hold, as in Unity. Durations follow `Kirigami.Units.longDuration`, which scales with KDE's animation speed; Instant disables the animations. Persistent order is untouched during the drag, and slots come from logical Column coordinates.
+
+No recording was received; upstream source is the reference. Cloud evidence, not physical:
+- Offscreen fixture: 49/49 at DPR 1–2, with 7/7 mutations detected.
+- Nested KWin 6.7.5 with the real Wayland drag: 9/9.
+- Baseline versus candidate under identical input: idle has 0 frames and unchanged CPU; an active drag costs about 2 % of one core more with software rendering.
+- Popups and desktop-isolation regressions pass.
+
+Details and physical command: [launcher-reorder.md](launcher-reorder.md).
+
 ## Launcher tooltips and quicklists — physically accepted, not merged, 16 December 2026
 
 Branch `claude/project-thread-71o2ky`, runtime `c6f5d3c`. The operator accepted it physically (`unityplasma-standalone-launcher-popups-aGzEhBhh.zip`). The archive's five checker failures were 3 answer-parsing false negatives, 1 KWin fade-out sample and 1 unsynchronised leave sample (inconclusive); no runtime defect was found, and the tooling has been corrected. It is not merged, pending final review. Root cause of the clipped tooltips and bottom-anchored menus:

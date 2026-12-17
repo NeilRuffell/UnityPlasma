@@ -9,9 +9,9 @@ SP=${UNITY_CLOUD_DIR:?}; S=$SP/sysroot; B=$SP/build-launcher-reorder; R=$HERE/sr
 rm -rf $B; mkdir -p $B/ui/generated; cd $B
 Q=$S/usr/include/x86_64-linux-gnu/qt6
 INC="-I$B -I$Q"; for m in QtCore QtGui QtQml QtQuick QtTest QtQmlIntegration QtQmlMeta QtQmlModels QtOpenGL QtNetwork; do INC="$INC -I$Q/$m"; done
-$R $S/usr/lib/qt6/libexec/moc $INC -o launcher-reorder-test.moc $SRC/tests/launcher-reorder-test.cpp
-g++ -std=c++20 -fPIC -O1 -Wall -Wextra -DQT_GUI_LIB -DQT_QUICK_LIB -DQT_QML_LIB -DQT_TESTLIB_LIB -DQT_CORE_LIB $INC -idirafter $S/usr/include \
-  $SRC/tests/launcher-reorder-test.cpp -o launcher-reorder-test \
+$R $S/usr/lib/qt6/libexec/moc $INC -o moc_launcher-reorder-mocks.cpp $SRC/tests/launcher-reorder-mocks.h
+g++ -std=c++20 -fPIC -O1 -Wall -Wextra -DQT_GUI_LIB -DQT_QUICK_LIB -DQT_QML_LIB -DQT_TESTLIB_LIB -DQT_CORE_LIB $INC -I$SRC/tests -idirafter $S/usr/include \
+  $SRC/tests/launcher-reorder-test.cpp moc_launcher-reorder-mocks.cpp -o launcher-reorder-test \
   -L$S/usr/lib/x86_64-linux-gnu -lQt6Test -lQt6Quick -lQt6Qml -lQt6Gui -lQt6Core \
   -Wl,-rpath-link,$S/usr/lib/x86_64-linux-gnu -Wl,--unresolved-symbols=ignore-in-shared-libs 2>&1 | grep -E "error|warning" | grep -v sysroot || true
 cp $SRC/containments/launcher/contents/ui/LauncherSurface.qml $SRC/standalone/StandaloneLauncher.qml ui/

@@ -93,7 +93,7 @@ LauncherSurface {
     }
     // Reorder evidence: one journal line per drag state change (start, slot
     // change, leave/enter, drop/cancel), never per pointer motion. Frames are
-    // counted from the drag start until 1 s after the last animation could have
+    // counted from the drag start until 1.1 s after the last animation could have
     // ended; the final second must render nothing (animations settled).
     onPinDragEvidence: event => {
         console.info("UNITYQT_LAUNCHER_DRAG "+JSON.stringify(Object.assign({output:String(surface.Screen.name||"")},event)))
@@ -115,7 +115,9 @@ LauncherSurface {
         }
         function end() {
             if (!active) return
-            settle.interval=Math.max(surface.reorderDuration,surface.dragOutDuration)+1000
+            // Last animation frame may land one frame after the nominal
+            // duration; the following second must be silent.
+            settle.interval=Math.max(surface.reorderDuration,surface.dragOutDuration)+1100
             settleFrom=Date.now()+settle.interval-1000
             settle.restart()
         }

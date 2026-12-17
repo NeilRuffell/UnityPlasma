@@ -78,3 +78,21 @@ Nested KWin (scale 1 and 1.5): BIN holds `release`, `desktop-fixture` and
 persists for a whole phase). Checked by `tools/check-launcher-popups.py --nested`:
 
     tools/cloud-verify/nested-launcher-popups.sh $BIN $UNITY_CLOUD_DIR/nested-popups
+
+## Launcher icon reordering
+
+Offscreen fixture (real launcher QML, five scales, then seven mutated copies
+of LauncherSurface.qml that must fail):
+
+    tools/cloud-verify/run-launcher-reorder-test.sh
+
+Nested KWin with the real Wayland drag and drop, plus a baseline/candidate
+cost comparison under identical input. BIN holds `launcher-reorder-nested`
+(`tests/launcher-reorder-nested.cpp` + moc of `tests/launcher-reorder-mocks.h`
+against sysroot Qt6Quick and `-lLayerShellQtInterface`) and `drag-driver`.
+BASELINE_UI is a directory with main's LauncherSurface.qml,
+StandaloneLauncher.qml and an empty `generated/assets.js`. kwin_wayland needs
+the Depends of `kwin-wayland` and `kwin-common` resolved into the sysroot
+(`sysroot.py` with those dependency names).
+
+    tools/cloud-verify/nested-launcher-reorder.sh $BIN $BASELINE_UI $UNITY_CLOUD_DIR/nested-reorder

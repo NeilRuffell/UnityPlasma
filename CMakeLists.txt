@@ -157,6 +157,10 @@ if(UNITY_STANDALONE_TEST)
         add_executable(launcher-desktop-test tests/launcher-desktop-test.cpp)
         set_target_properties(launcher-desktop-test PROPERTIES AUTOMOC ON)
         target_link_libraries(launcher-desktop-test PRIVATE Qt6::Quick Qt6::Test)
+        # Offscreen fixture for animated launcher pin reordering (no KWin).
+        add_executable(launcher-reorder-test tests/launcher-reorder-test.cpp tests/launcher-reorder-mocks.h)
+        set_target_properties(launcher-reorder-test PROPERTIES AUTOMOC ON)
+        target_link_libraries(launcher-reorder-test PRIVATE Qt6::Quick Qt6::Test)
         # Offscreen fixture for launcher tooltips and quicklists (no KWin):
         # geometry, chrome, content, KIO actions, pins, LauncherEntry exporter.
         add_executable(launcher-popups-test tests/launcher-popups-test.cpp
