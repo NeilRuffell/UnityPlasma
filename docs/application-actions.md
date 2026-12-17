@@ -221,3 +221,7 @@ The checker requires, for each step, a successful activation marker and a "yes" 
 - no media rows with two or more windows.
 
 It takes no KWin snapshots.
+
+## Physical acceptance — 16 December 2026 local
+
+Physical qualification at `d30fd041b8c2164832596ca2860f6fd963773dfa` (16 December 2026 local): `unityplasma-standalone-application-actions-zOoqR68L.zip` reports PASS 0 (8 skipped), five host fixture scales passing, valid current activity and saved state, loaded tracker, Kate Recent Files displayed and two activation markers; operator confirmed successful opening. Earlier physical logs confirmed Dolphin new-window and Places activation and Chrome desktop actions. Media and Mute were not physically qualified; host fixture audio skipped (no private sound server), while cloud audio fixture passed as reported. Ark Recent Files was not individually retested. Operator authorized merge.
