@@ -27,7 +27,7 @@ envargs() {
 }
 wait_for() { local i; for ((i=0;i<$3*4;i++)); do grep -q -- "$2" "$1" 2>/dev/null && return 0; sleep .25; done; echo "timeout: $2" >&2; return 1; }
 st=$OUT/candidate-ui; mkdir -p "$st/generated"
-cp "$SRC"/containments/launcher/contents/ui/LauncherSurface.qml "$SRC"/standalone/StandaloneLauncher.qml "$st/"
+cp "$SRC"/containments/launcher/contents/ui/LauncherSurface.qml "$SRC"/standalone/StandaloneLauncher.qml "$SRC"/standalone/LauncherMediaPlayers.qml "$st/"
 echo 'var files = {};' > "$st/generated/assets.js"
 { git -C "$SRC" rev-parse HEAD; git -C "$SRC" status --porcelain; sha256sum "$BIN"/* "$BASE"/*.qml "$st"/*.qml; } > "$OUT/environment.txt"
 

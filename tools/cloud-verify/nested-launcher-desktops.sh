@@ -69,7 +69,7 @@ state() { helper state "$1"; }
 st=$OUT/stage; mkdir -p "$st/launcher/generated"
 python3 "$SRC/tools/stage-panel.py" "$st/panel" > /dev/null
 cp "$SRC"/standalone/StandalonePanel.qml "$st/panel/contents/ui/"
-cp "$SRC"/containments/launcher/contents/ui/*.qml "$SRC"/standalone/StandaloneLauncher.qml "$SRC"/standalone/StandaloneDash.qml "$SRC"/standalone/StandaloneDesktop.qml "$st/launcher/"
+cp "$SRC"/containments/launcher/contents/ui/*.qml "$SRC"/standalone/StandaloneLauncher.qml "$SRC"/standalone/LauncherMediaPlayers.qml "$SRC"/standalone/StandaloneDash.qml "$SRC"/standalone/StandaloneDesktop.qml "$st/launcher/"
 echo 'var files = {};' > "$st/launcher/generated/assets.js"
 { git -C "$SRC" rev-parse HEAD; git -C "$SRC" status --porcelain; sha256sum "$BIN"/release "$BIN"/desktop-fixture "$BIN"/key-driver; } > "$OUT/environment.txt"
 

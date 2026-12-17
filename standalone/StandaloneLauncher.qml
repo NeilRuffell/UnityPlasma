@@ -42,6 +42,15 @@ LauncherSurface {
     readonly property var pinnedIds: unityNativeActions && unityApplications ? unityApplications.pinIds : []
     customPinMode: unityNativeActions
     popupHost: typeof unityLauncherPopups !== "undefined" ? unityLauncherPopups : null
+    // Plasma's own MPRIS model for quicklist media controls. Optional: a
+    // missing module leaves the Loader empty and removes nothing else.
+    Loader {
+        id: mediaPlayersLoader
+        active: !!surface.popupHost
+        source: "LauncherMediaPlayers.qml"
+        onStatusChanged: if (status===Loader.Error) console.info("UNITYQT_APPLICATION_SERVICE_UNAVAILABLE media")
+    }
+    Binding { when: !!surface.popupHost; target: surface.popupHost; property: "mediaPlayers"; value: mediaPlayersLoader.item }
     dashOpen: !!unityDashWindow && unityDashWindow.visible
     applicationNameFor: function(id) {
         if (!id || !unityApplications) return ""

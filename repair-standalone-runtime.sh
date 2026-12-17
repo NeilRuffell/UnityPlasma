@@ -13,7 +13,7 @@ unit=plasma-plasmashell.service
 python3 tests/test-standalone-routing.py
 cmake -S . -B build/standalone -DUNITY_STANDALONE_TEST=ON
 cmake --build build/standalone --target unityqt-shell -j2
-if ldd build/standalone/unityqt-shell | grep -Ei 'lib(plasma|KF6Plasma|taskmanager)|not found'; then exit 1; fi
+if ldd build/standalone/unityqt-shell | grep -Ei 'lib(plasma\.so|plasmaquick\.so|KF6Plasma|taskmanager)|not found'; then exit 1; fi
 sudo python3 tools/repair-standalone-runtime.py
 systemctl --user reset-failed "$unit"
 systemctl --user start "$unit"

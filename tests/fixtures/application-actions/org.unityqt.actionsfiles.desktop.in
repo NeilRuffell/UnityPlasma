@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Files Fixture
+Categories=System;FileManager;
+MimeType=inode/directory;
+Exec=sh -c 'echo files "$1" > "@MARKER@"' sh %u

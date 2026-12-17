@@ -1,5 +1,23 @@
 # Remaining work and acceptance gates
 
+## Plasma application actions in launcher quicklists — accepted for merge, 17 December 2026
+
+Physical qualification at `d30fd041b8c2164832596ca2860f6fd963773dfa` (16 December 2026 local): `unityplasma-standalone-application-actions-zOoqR68L.zip` reports PASS 0 (8 skipped), five host fixture scales passing, valid current activity and saved state, loaded tracker, Kate Recent Files displayed and two activation markers; operator confirmed successful opening. Earlier physical logs confirmed Dolphin new-window and Places activation and Chrome desktop actions. Media and Mute were not physically qualified; host fixture audio skipped (no private sound server), while cloud audio fixture passed as reported. Ark Recent Files was not individually retested. Operator authorized merge.
+
+Branch `claude/project-thread-er2exi`; shell-only, no re-login. Quicklists gain Plasma's generic application actions, each gated by Plasma 6.7.5's own predicate:
+- Open New Window, for running applications, suppressed by desktop-action identifiers;
+- Places, for file managers;
+- Recent Files, from PlasmaActivities Stats;
+- media controls, from Plasma's own Mpris2Model;
+- Mute, using Plasma's stream matching over KF6PulseAudioQt.
+
+These are shown in Unity rendering, with no application-specific rules. Cloud evidence, not physical:
+- generic fixture 66/66 at DPR 1–2, with every capability present and absent, and activation observed;
+- popups, desktop-isolation and reorder regressions pass;
+- the release shell links without libPlasma or libtaskmanager.
+
+Physical qualification found an empty current activity, which emptied Recent Files. kactivitymanagerd stays in limbo when its saved last-used activity is not in its list, and no session client fixed that. The shell now starts the daemon and selects the first listed activity through `SetCurrentActivity`; the fixture reproduces limbo (now 73/73). Targeted re-run: `--recent`. See [application-actions.md](application-actions.md#activity-manager-limbo--correction-17-december-2026). A second physical run, with a valid activity, still had no Recent Files. Root cause: plasma-activities-stats resolves `Activity::current()` to the null activity when it is queried from the event loop and no `KActivities::Consumer` is alive. The shell now keeps one persistent Consumer, as plasmashell does. The fixture reproduces the fault with history recorded by another process (now 78/78). See [application-actions.md](application-actions.md#recent-files-absent-with-a-valid-activity--root-cause-and-correction-17-december-2026).
+
 ## Launcher icon reordering (Unity 7 animated drag) — physically accepted, not merged, 17 December 2026
 
 Operator accepted the physical behaviour and appearance. Follow-up corrections: fixed Unity durations, with KDE speed integration removed; settled-frame evidence now attributed. The baseline CPU comparison is accepted as inconclusive. See [launcher-reorder.md](launcher-reorder.md#physical-acceptance-and-corrections-17-december-2026). Original candidate summary:

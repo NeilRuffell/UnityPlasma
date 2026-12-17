@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=GNOME Single Fixture
+X-GNOME-SingleWindow=true
+Exec=sh -c 'echo gnome > "@MARKER@"'

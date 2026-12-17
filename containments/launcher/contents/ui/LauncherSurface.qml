@@ -319,7 +319,7 @@ Item {
             desktopId: customPinMode ? desktopId : "",
             pinned: availablePins.indexOf(desktopId)>=0,
             running: list.length>0,
-            windows: list.map(e=>({key:e.key,caption:e.caption,active:!!e.active}))
+            windows: list.map(e=>({key:e.key,caption:e.caption,active:!!e.active,pid:e.pid || 0}))
         },tip.x,tip.y)
     }
     function tileFor(identity) {

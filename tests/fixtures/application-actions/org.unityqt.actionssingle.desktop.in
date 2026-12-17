@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Single Fixture
+SingleMainWindow=true
+Exec=sh -c 'echo single > "@MARKER@"'
