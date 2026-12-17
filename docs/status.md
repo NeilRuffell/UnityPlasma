@@ -1,6 +1,8 @@
 # Remaining work and acceptance gates
 
-## Plasma application actions in launcher quicklists — candidate, not merged, 17 December 2026
+## Plasma application actions in launcher quicklists — accepted for merge, 17 December 2026
+
+Physical qualification at `d30fd041b8c2164832596ca2860f6fd963773dfa` (16 December 2026 local): `unityplasma-standalone-application-actions-zOoqR68L.zip` reports PASS 0 (8 skipped), five host fixture scales passing, valid current activity and saved state, loaded tracker, Kate Recent Files displayed and two activation markers; operator confirmed successful opening. Earlier physical logs confirmed Dolphin new-window and Places activation and Chrome desktop actions. Media and Mute were not physically qualified; host fixture audio skipped (no private sound server), while cloud audio fixture passed as reported. Ark Recent Files was not individually retested. Operator authorized merge.
 
 Branch `claude/project-thread-er2exi`; shell-only, no re-login. Quicklists gain Plasma's generic application actions, each gated by Plasma 6.7.5's own predicate:
 - Open New Window, for running applications, suppressed by desktop-action identifiers;
