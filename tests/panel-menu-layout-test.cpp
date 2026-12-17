@@ -4,6 +4,7 @@
 // resolution, persistent (hover-free) menu visibility, the title-width-derived
 // menu position, maximized controls placement, focus changes, missing menus,
 // long names and constrained widths; it does not exercise KWin or D-BusMenu.
+#include <QFile>
 #include <QGuiApplication>
 #include <QQmlContext>
 #include <QQmlExpression>
@@ -154,13 +155,15 @@ int main(int argc,char **argv)
     const int fileShort=labelX("File");
     check(fileShort>num("titleItem.x")+num("titleItem.width"),"first-menu-right-of-title",QString::number(fileShort));
     capture("restored-short");
-    const double shortMenuX=num("menuSlot.x"), shortTitleWidth=titleLabel->implicitWidth();
+    const double shortMenuX=num("menuSlot.x"), shortTitleWidth=titleLabel->implicitWidth(), titleX=num("titleItem.x");
 
     // 2. Focus change to another application: name and position follow.
     windows.set({row(1,"org.example.Short",false,false),row(2,"org.example.Writer")}); menus.set(2,menuList(4)); settle();
     check(eval("titleText").toString()=="Example Document Writer Professional Edition","focus-change-updates-name",state());
     check(std::abs(num("menuSlot.x")-expectedMenuX())<0.01 && num("menuSlot.x")>shortMenuX,"menu-position-follows-new-title-width",state());
-    check(std::abs((num("menuSlot.x")-shortMenuX)-(std::ceil(6+titleLabel->implicitWidth())-std::ceil(6+shortTitleWidth)))<0.01,
+    // Same rounding as the runtime: the title starts at its DPR-aligned x,
+    // not at 6, so ceil() of the right edge must use that x.
+    check(std::abs((num("menuSlot.x")-shortMenuX)-(std::ceil(titleX+titleLabel->implicitWidth())-std::ceil(titleX+shortTitleWidth)))<0.01,
           "menu-offset-equals-rendered-width-difference",state());
     capture("restored-long");
     // Click dispatch with the new layout.
@@ -181,6 +184,12 @@ int main(int argc,char **argv)
     check(eval("controlsVisible").toBool() && !eval("titleItem.visible").toBool(),"maximized-controls-replace-name",state());
     check(num("menuSlot.x")==4+3*19+4 && eval("menuVisible").toBool(),"maximized-menu-existing-position",state());
     check(num("controlsItem.x")==4,"controls-existing-position",QString::number(num("controlsItem.x")));
+    // With the staged original window artwork (stage-window-art.py), the
+    // existing controls must actually load. Unstaged cloud runs skip this.
+    if (QFile::exists(app.arguments().at(1)+"/generated/buttons/assets.js")) {
+        (void)QTest::qWaitFor([&]{ return eval("controlsReady").toBool(); },2000);
+        check(eval("controlsReady").toBool(),"controls-artwork-loaded",state());
+    }
     capture("maximized");
 
     // 4. Restore: back to name + following menus.

@@ -44,10 +44,13 @@ fi
 cmake -S . -B build/standalone -DUNITY_STANDALONE_TEST=ON > "$dir/fixture-configure.log" 2>&1
 cmake --build build/standalone --target panel-menu-layout-test panel-drag-test -j2 > "$dir/fixture-build.log" 2>&1
 mkdir -p sandbox
-fixture=$(mktemp -d "$PWD/sandbox/panel-menu-fixture-XXXXXXXX")
-cp containments/panel/contents/ui/PanelSurface.qml containments/panel/contents/ui/WindowControls.qml \
-   containments/panel/contents/ui/SessionControls.qml containments/panel/contents/ui/SessionBackend.qml \
-   standalone/StandalonePanel.qml "$fixture/"
+stage=$(mktemp -d "$PWD/sandbox/panel-menu-fixture-XXXXXXXX")
+# Same staging as the shell: generated panel strips and the pinned original
+# window artwork, so the fixture renders and loads the real controls.
+python3 tools/stage-panel.py "$stage/panel" > "$dir/fixture-stage.log" 2>&1
+python3 tools/stage-window-art.py "$stage/panel" "$stage/window-art" >> "$dir/fixture-stage.log" 2>&1
+fixture=$stage/panel/contents/ui
+cp standalone/StandalonePanel.qml "$fixture/"
 fixture_rc=0
 for scale in 1 1.25 1.5 1.75 2; do
     env QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR=$scale build/standalone/panel-menu-layout-test "$fixture" "$dir/fixture-$scale" \
@@ -56,7 +59,7 @@ for scale in 1 1.25 1.5 1.75 2; do
         > "$dir/fixture-drag-$scale.log" 2>&1 || fixture_rc=1
 done
 grep -H '^RESULT' "$dir"/fixture-*.log | sed "s|$dir/||" | tee "$dir/fixture-summary.txt"
-rm -rf "$fixture"
+rm -rf "$stage"
 (( fixture_rc == 0 )) || { echo "Offscreen fixture failed; see fixture-*.log" | tee "$dir/result.txt"; exit 1; }
 # Spectacle waits 4 s so the application window, not this terminal, is active;
 # that also clears KWin's 600 ms popup fade if a menu was just closed.

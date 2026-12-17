@@ -10,7 +10,11 @@ $R $S/usr/lib/qt6/libexec/moc $INC -o panel-menu-layout-test.moc $SRC/tests/pane
 g++ -std=c++20 -fPIC -O1 -Wall -Wextra -DQT_GUI_LIB -DQT_QUICK_LIB -DQT_QML_LIB -DQT_TESTLIB_LIB -DQT_CORE_LIB $INC -idirafter $S/usr/include $SRC/tests/panel-menu-layout-test.cpp -o panel-menu-layout-test \
   -L$S/usr/lib/x86_64-linux-gnu -lQt6Test -lQt6Quick -lQt6Qml -lQt6Gui -lQt6Core \
   -Wl,-rpath-link,$S/usr/lib/x86_64-linux-gnu -Wl,--unresolved-symbols=ignore-in-shared-libs 2>&1 | grep -E "error|warning" | grep -v sysroot || true
-cp $SRC/containments/panel/contents/ui/{PanelSurface,WindowControls}.qml $SRC/standalone/StandalonePanel.qml ui/
+# Staged as on the host: panel strips always; original window artwork when
+# the pinned light-themes package is in reference/cache (qualify-reference.sh).
+rm -rf ui; python3 $SRC/tools/stage-panel.py $B/panel > /dev/null
+python3 $SRC/tools/stage-window-art.py $B/panel $B/window-art > /dev/null || echo "window artwork not staged"
+ln -s $B/panel/contents/ui ui; cp $SRC/standalone/StandalonePanel.qml ui/
 for scale in ${SCALES:-1}; do
   echo "== QT_SCALE_FACTOR=$scale"
   env -i UNITY_CLOUD_DIR=$SP HOME=/tmp PATH=/usr/bin QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR=$scale XDG_RUNTIME_DIR=${UNITY_CLOUD_DIR:?} \

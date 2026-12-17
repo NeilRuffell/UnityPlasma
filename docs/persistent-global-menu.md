@@ -43,7 +43,7 @@ Files changed: `containments/panel/contents/ui/PanelSurface.qml` and `standalone
 
 ## Evidence
 
-Offscreen fixture `tests/panel-menu-layout-test.cpp` loads the real `StandalonePanel.qml` and `PanelSurface.qml` with mock backends and `unityNativeActions: true`, so nothing is forced for determinism. Cloud run on the extracted Kubuntu 26.10 Qt 6.11.2 runtime (`tools/cloud-verify/run-menu-layout-test.sh`): **RESULT PASS, 27/27 checks at each of DPR 1, 1.25, 1.5, 1.75 and 2.** It covers:
+Offscreen fixture `tests/panel-menu-layout-test.cpp` loads the real `StandalonePanel.qml` and `PanelSurface.qml` with mock backends and `unityNativeActions: true`, so nothing is forced for determinism. Cloud run on the extracted Kubuntu 26.10 Qt 6.11.2 runtime (`tools/cloud-verify/run-menu-layout-test.sh`): **RESULT PASS, 28/28 checks at each of DPR 1, 1.25, 1.5, 1.75 and 2.** The 28th check, that the window controls load, runs when the original artwork is staged. It covers:
 - the name rather than the caption, and menus visible with and without hover and after the pointer leaves;
 - the menu start equal to the rendered title width, and the offset between two applications equal to the difference in rendered width;
 - the existing title position;
@@ -55,6 +55,19 @@ Offscreen fixture `tests/panel-menu-layout-test.cpp` loads the real `StandaloneP
 - unchanged title and menu fonts.
 
 Regressions, same runtime and scales: `panel-drag-test` PASS (all checks, including menu and controls exclusion and click regressions) and `panel-icon-test` PASS at 1, 1.5 and 2.
+
+### First physical archive (`unityplasma-standalone-panel-menu-1PzuMkmn.zip`, runtime `d96da19`)
+
+- Guarded live update: PASS.
+- Host drag fixture: PASS at all five scales.
+- Host layout fixture: PASS at 1, 1.25, 1.5 and 2. At 1.75 it failed only on `menu-offset-equals-rendered-width-difference`. The cause was **an assertion defect, not a runtime layout defect**:
+  - the runtime places the title at the DPR-aligned `round(6×1.75)/1.75` = 6.2857 and the menu at `ceil(6.2857 + width) + 4`, giving 29 for "Ed" (17.875) and 360 for the long name (349.656), an offset of 331;
+  - the assertion assumed the title starts at exactly 6, giving `ceil(355.656) − ceil(23.875)` = 332;
+  - the same run's `menu-starts-at-rendered-title-width` check, which uses the real title position, passed.
+
+  The assertion now uses the title's actual position. No runtime change was made.
+- The "Cannot open generated/panel-42.png" and "assets.js unavailable" messages came from the fixture copying bare QML without the generated panel strips and window artwork; the live shell stages both. The host script and cloud runner now stage the fixture with the shell's own `stage-panel.py` and `stage-window-art.py`. Captures therefore show the real background and controls, and the fixture also checks that the controls load.
+- No operator answers or screen captures were recorded, because the script stops after a fixture failure.
 
 Not covered in the cloud: KWin, real D-BusMenu exporters, physical pointer and keyboard menu navigation, real application names and fonts, multi-monitor output.
 
