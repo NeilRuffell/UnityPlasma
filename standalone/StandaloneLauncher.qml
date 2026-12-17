@@ -91,6 +91,78 @@ LauncherSurface {
     onPinChangeRequested: (id,pinned) => {
         if (unityNativeActions && unityApplications) unityApplications.setPinned(id,pinned)
     }
+    // Reorder evidence: one journal line per drag state change (start, slot
+    // change, leave/enter, drop/cancel), never per pointer motion. Per drag,
+    // frames are counted until 1.1 s after the last animation could have
+    // ended. In the final second, frames are attributed: a reorder animation
+    // still running (animatingTiles, measured directly), or another launcher
+    // change (windows/markers, hover, pin rows) that legitimately redraws.
+    onPinDragEvidence: event => {
+        console.info("UNITYQT_LAUNCHER_DRAG "+JSON.stringify(Object.assign({output:String(surface.Screen.name||"")},event)))
+        if (event.event==="start") dragFrames.begin()
+        else if (["drop","drop-unchanged","cancel","drop-timeout","abort"].indexOf(event.event)>=0) dragFrames.end()
+    }
+    QtObject {
+        id: dragFrames
+        property bool active: false
+        property double started: 0
+        property double last: 0
+        property double settleFrom: 0
+        property int frames: 0
+        property int settledFrames: 0
+        property int settledAnimatingFrames: 0
+        property var otherChanges: ({})
+        property double maxInterval: 0
+        function begin() {
+            settle.stop()
+            active=true; started=Date.now(); last=0; frames=0; settledFrames=0; settledAnimatingFrames=0
+            maxInterval=0; settleFrom=0; otherChanges={}
+        }
+        function end() {
+            if (!active) return
+            settle.interval=Math.max(surface.reorderDuration,surface.dragOutDuration)+1100
+            settleFrom=Date.now()+settle.interval-1000
+            settle.restart()
+        }
+        function settling() { return active && settleFrom && Date.now()>=settleFrom }
+        function change(kind) {
+            if (!settling()) return
+            const c=Object.assign({},otherChanges); c[kind]=(c[kind]||0)+1; otherChanges=c
+        }
+        function frame() {
+            const now=Date.now()
+            if (last) maxInterval=Math.max(maxInterval,now-last)
+            last=now
+            frames++
+            if (settleFrom && now>=settleFrom) {
+                settledFrames++
+                if (surface.animatingTiles()>0) settledAnimatingFrames++
+            }
+        }
+    }
+    Connections {
+        target: dragFrames.active ? surface.Window.window : null
+        function onFrameSwapped() { dragFrames.frame() }
+    }
+    Connections {
+        target: dragFrames.active ? surface : null
+        function onLocalWindowsChanged() { dragFrames.change("windows") }
+        function onHoveredTileChanged() { dragFrames.change("hover") }
+        function onCustomPinRowsChanged() { dragFrames.change("pinRows") }
+        function onDashOpenChanged() { dragFrames.change("dash") }
+        function onLauncherBackgroundColorChanged() { dragFrames.change("background") }
+    }
+    Timer {
+        id: settle
+        onTriggered: {
+            dragFrames.active=false
+            console.info("UNITYQT_LAUNCHER_DRAG_FRAMES "+JSON.stringify({output:String(surface.Screen.name||""),
+                frames:dragFrames.frames,maxIntervalMs:dragFrames.maxInterval,
+                elapsedMs:Date.now()-dragFrames.started,settledFrames:dragFrames.settledFrames,
+                settledAnimatingFrames:dragFrames.settledAnimatingFrames,animatingTiles:surface.animatingTiles(),
+                settledOtherChanges:dragFrames.otherChanges,longDuration:surface.reorderDuration}))
+        }
+    }
     onPinDropRequested: (id,index) => {
         if (unityNativeActions && unityApplications) unityApplications.movePinTo(id,index)
     }
