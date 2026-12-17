@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Label Fixture
+Exec=sh -c 'echo label > "@MARKER@"'
+Actions=compose;
+
+[Desktop Action compose]
+Name=New Window
+Exec=sh -c 'echo compose > "@MARKER@"'

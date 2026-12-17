@@ -94,7 +94,7 @@ cmake -S . -B build/standalone -DUNITY_STANDALONE_TEST=ON > "$dir/fixture-config
 cmake --build build/standalone --target launcher-reorder-test -j2 > "$dir/fixture-build.log" 2>&1
 fixture=$(mktemp -d "$PWD/sandbox/launcher-reorder-fixture-XXXXXXXX")
 mkdir -p "$fixture/ui/generated"
-cp containments/launcher/contents/ui/LauncherSurface.qml standalone/StandaloneLauncher.qml "$fixture/ui/"
+cp containments/launcher/contents/ui/LauncherSurface.qml standalone/StandaloneLauncher.qml standalone/LauncherMediaPlayers.qml "$fixture/ui/"
 echo 'var files = {};' > "$fixture/ui/generated/assets.js"
 printf '{"screens":[{"name":"eDP-1","x":0,"y":0,"width":1366,"height":768,"logicalDpi":96,"logicalBaseDpi":96,"dpr":1}]}\n' > "$fixture/screens.json"
 fixture_rc=0

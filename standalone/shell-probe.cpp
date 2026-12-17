@@ -35,6 +35,7 @@
 #include "desktop-files.h"
 #include "launcher-popups.h"
 #include "application-identity.h"
+#include "activity-session.h"
 #include <QSet>
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
@@ -179,6 +180,10 @@ int main(int argc, char **argv)
     // com.canonical.Unity.LauncherEntry exporters (dynamic quicklists) on the session bus.
     std::unique_ptr<LauncherEntryModel> launcherEntries;
     if (live) launcherEntries=std::make_unique<LauncherEntryModel>();
+    // The shell is the session's activity client (no plasmashell): start the
+    // activity manager and leave its limbo state (activity-session.h).
+    std::unique_ptr<ActivitySession> activitySession;
+    if (live) activitySession=std::make_unique<ActivitySession>();
 #ifdef UNITYQT_RELEASE_RUNTIME
     const bool menuGate=true;
 #else

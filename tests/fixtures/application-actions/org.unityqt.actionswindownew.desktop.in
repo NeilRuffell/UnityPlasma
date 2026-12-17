@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=WindowNew Fixture
+Exec=sh -c 'echo windownew > "@MARKER@"'
+Actions=WindowNew;
+
+[Desktop Action WindowNew]
+Name=Fixture Window
+Exec=sh -c 'echo windownew-action > "@MARKER@"'

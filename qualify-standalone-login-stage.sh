@@ -32,7 +32,7 @@ cmake -S . -B build/standalone -DUNITY_STANDALONE_TEST=ON > "$dir/configure.log"
 cmake --build build/standalone --target unityqt-shell launcher-art -j2 > "$dir/build.log" 2>&1
 install -m755 build/standalone/unityqt-shell "$payload/unityqt-shell"
 ldd "$payload/unityqt-shell" > "$dir/linkage.txt"
-if grep -Ei 'lib(plasma|KF6Plasma|taskmanager)|not found' "$dir/linkage.txt"; then exit 1; fi
+if grep -Ei 'lib(plasma\.so|plasmaquick\.so|KF6Plasma|taskmanager)|not found' "$dir/linkage.txt"; then exit 1; fi
 strings "$payload/unityqt-shell" > "$dir/strings.tmp"
 if grep -E 'UNITYQT_NESTED_INPUT_BOUND|task-command.txt|dash-command.txt|session-controls-request|org_kde_kwin_fake_input' "$dir/strings.tmp" > "$dir/forbidden-symbols.txt"; then rm "$dir/strings.tmp"; exit 1; fi
 rm "$dir/strings.tmp"
@@ -43,7 +43,7 @@ theme=$(kreadconfig6 --file kdeglobals --group Icons --key Theme --default breez
 env QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR=1 build/standalone/launcher-art "$payload/launcher/contents/ui/generated" "$theme" > "$dir/art.log" 2>&1
 rm "$payload/panel/contents/ui/SessionControls.qml" "$payload/panel/contents/ui/SessionBackend.qml"
 cp standalone/StandalonePanel.qml "$payload/panel/contents/ui/"
-cp standalone/StandaloneLauncher.qml standalone/StandaloneDash.qml standalone/StandaloneDesktop.qml "$payload/launcher/contents/ui/"
+cp standalone/StandaloneLauncher.qml standalone/LauncherMediaPlayers.qml standalone/StandaloneDash.qml standalone/StandaloneDesktop.qml "$payload/launcher/contents/ui/"
 install -m755 standalone/start-session "$payload/start-session"
 cp standalone/login-session.desktop standalone/org.unityqt.shell.desktop "$payload/"
 git rev-parse HEAD > "$payload/revision"

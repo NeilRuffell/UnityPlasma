@@ -1,13 +1,31 @@
 # Remaining work and acceptance gates
 
-## Persistent global menu and application name — candidate, not merged, 17 December 2026
+## Persistent global menu and application name — physically accepted, accepted for merge, 17 December 2026
 
 Branch `claude/project-thread-4p3fva`; shell-only, no re-login. This is an operator-directed departure from Unity 7's hover reveal:
 - the panel shows the active application's name, not the document title;
 - the global menu is always visible, starting right after the name's rendered width;
 - a maximized window shows its window controls in place of the name, with the menu at its existing position.
 
-Fonts, spacing, controls and the menu code are unchanged. The physical layout checks passed. Chromium was misnamed twice by custom resolver rules. The resolver is now a port of Plasma 6.7.5's task-manager resolver, checked case by case against the real `libtaskmanager` (43/43 including helper preconditions). The six host fixture failures at `b28bc03` were a fixture-environment defect: helper copies of the 26.10 multi-call `sleep` exit at once. Production code is unchanged, and the full shell compiles in the cloud sysroot. Cloud offscreen fixture: 28/28 at DPR 1–2. The first physical run failed one fixture assertion at 1.75; that was an assertion rounding defect, now fixed with no runtime change. Panel drag and icon regressions pass. **Physical validation outstanding**; command and details in [persistent-global-menu.md](persistent-global-menu.md).
+Fonts, spacing, controls and the menu code are unchanged. The physical layout checks passed. Chromium was misnamed twice by custom resolver rules. The resolver is now a port of Plasma 6.7.5's task-manager resolver, checked case by case against the real `libtaskmanager` (43/43 including helper preconditions). The six host fixture failures at `b28bc03` were a fixture-environment defect: helper copies of the 26.10 multi-call `sleep` exit at once. Production code is unchanged, and the full shell compiles in the cloud sysroot. Cloud offscreen fixture: 28/28 at DPR 1–2. The first physical run failed one fixture assertion at 1.75; that was an assertion rounding defect, now fixed with no runtime change. Panel drag and icon regressions pass. **Physically accepted** (operator report, 17 December 2026): panel layout, application-name qualification with Plasma libtaskmanager parity, live update and login stage PASS. Details in [persistent-global-menu.md](persistent-global-menu.md).
+
+## Plasma application actions in launcher quicklists — accepted for merge, 17 December 2026
+
+Physical qualification at `d30fd041b8c2164832596ca2860f6fd963773dfa` (16 December 2026 local): `unityplasma-standalone-application-actions-zOoqR68L.zip` reports PASS 0 (8 skipped), five host fixture scales passing, valid current activity and saved state, loaded tracker, Kate Recent Files displayed and two activation markers; operator confirmed successful opening. Earlier physical logs confirmed Dolphin new-window and Places activation and Chrome desktop actions. Media and Mute were not physically qualified; host fixture audio skipped (no private sound server), while cloud audio fixture passed as reported. Ark Recent Files was not individually retested. Operator authorized merge.
+
+Branch `claude/project-thread-er2exi`; shell-only, no re-login. Quicklists gain Plasma's generic application actions, each gated by Plasma 6.7.5's own predicate:
+- Open New Window, for running applications, suppressed by desktop-action identifiers;
+- Places, for file managers;
+- Recent Files, from PlasmaActivities Stats;
+- media controls, from Plasma's own Mpris2Model;
+- Mute, using Plasma's stream matching over KF6PulseAudioQt.
+
+These are shown in Unity rendering, with no application-specific rules. Cloud evidence, not physical:
+- generic fixture 66/66 at DPR 1–2, with every capability present and absent, and activation observed;
+- popups, desktop-isolation and reorder regressions pass;
+- the release shell links without libPlasma or libtaskmanager.
+
+Physical qualification found an empty current activity, which emptied Recent Files. kactivitymanagerd stays in limbo when its saved last-used activity is not in its list, and no session client fixed that. The shell now starts the daemon and selects the first listed activity through `SetCurrentActivity`; the fixture reproduces limbo (now 73/73). Targeted re-run: `--recent`. See [application-actions.md](application-actions.md#activity-manager-limbo--correction-17-december-2026). A second physical run, with a valid activity, still had no Recent Files. Root cause: plasma-activities-stats resolves `Activity::current()` to the null activity when it is queried from the event loop and no `KActivities::Consumer` is alive. The shell now keeps one persistent Consumer, as plasmashell does. The fixture reproduces the fault with history recorded by another process (now 78/78). See [application-actions.md](application-actions.md#recent-files-absent-with-a-valid-activity--root-cause-and-correction-17-december-2026).
 
 ## Launcher icon reordering (Unity 7 animated drag) — physically accepted, not merged, 17 December 2026
 

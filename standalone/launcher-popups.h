@@ -10,6 +10,7 @@
 #include <QTimer>
 #include <QVariantList>
 #include <QVariantMap>
+#include <QUrl>
 #include <memory>
 #include "unity-popup.h"
 
@@ -62,10 +63,20 @@ struct QuicklistInput {
     QVariantList windows;         // {key,caption,active} on the current desktop
     QVariantList remoteRows;      // LauncherEntryModel::quicklist
     QVariantList desktopActions;  // ApplicationCatalog::desktopActions
+    // Generic Plasma application actions (application-actions.h).
+    bool newInstance=false;       // TaskManager CanLaunchNewInstance
+    QVariantList places;          // [{title, groupStart}] file managers only
+    int morePlaces=0;             // Plasma "N more Places…"
+    QVariantList recents;         // [{title}] activity-manager resources
+    QString recentTitle,forgetTitle;
+    QVariantMap media;            // MPRIS PlayerContainer state; empty = none
+    int audio=-1;                 // -1 no stream, 0 playing audible, 1 all muted
 };
-// ApplicationLauncherIcon::GetMenus order: exporter items, desktop actions,
-// separator, bold identity, separator, windows (two or more), separator,
-// Lock/Unlock, Quit. Separators only between non-empty groups.
+// ApplicationLauncherIcon::GetMenus order: exporter items, desktop actions
+// (then Plasma's "Open New Window"), separator, Plasma places or recent
+// documents, separator, Plasma media controls and Mute, separator, bold
+// identity, separator, windows (two or more), separator, Lock/Unlock, Quit.
+// Separators only between non-empty groups.
 QList<UnityPopup::Item> buildQuicklist(const QuicklistInput &input);
 
 class LauncherPopupHost final : public QObject {
@@ -73,6 +84,9 @@ class LauncherPopupHost final : public QObject {
     Q_PROPERTY(bool tooltipVisible READ tooltipVisible NOTIFY stateChanged)
     Q_PROPERTY(bool quicklistVisible READ quicklistVisible NOTIFY stateChanged)
     Q_PROPERTY(QString quicklistIdentity READ quicklistIdentity NOTIFY stateChanged)
+    // Plasma's own MPRIS model, loaded by the launcher when installed
+    // (LauncherMediaPlayers.qml): playerFor(desktopId,pid) -> PlayerContainer.
+    Q_PROPERTY(QObject *mediaPlayers MEMBER m_mediaPlayers NOTIFY servicesChanged)
 public:
     LauncherPopupHost(QWindow *launcher,ApplicationCatalog *catalog,LauncherEntryModel *entries);
     ~LauncherPopupHost() override;
@@ -84,7 +98,7 @@ public:
     Q_INVOKABLE void hoverIcon(const QString &id,const QString &text,int anchorX,int anchorY,bool suppressed=false);
     Q_INVOKABLE void launcherHovered(bool hovered);
     Q_INVOKABLE void iconClicked();
-    // app: {name, desktopId, pinned, running, windows:[{key,caption,active}]}
+    // app: {name, desktopId, pinned, running, windows:[{key,caption,active,pid}]}
     Q_INVOKABLE bool openQuicklist(const QString &identity,const QVariantMap &app,int anchorX,int anchorY);
     Q_INVOKABLE void closeQuicklist();
     Q_INVOKABLE QVariantMap evidence() const;
@@ -92,16 +106,23 @@ public:
     UnityPopup::Quicklist *quicklist() const { return m_quicklist; }
 signals:
     void stateChanged();
+    void servicesChanged();
     void windowRequested(int key);
     void applicationRequested(const QString &identity);
     void pinRequested(const QString &desktopId,bool pinned);
     void quitRequested(const QString &identity);
+private slots:
+    void refreshQuicklist();
+    void reloadApplicationActions();
 private:
     void showTooltip();
     void hideTooltip();
     void resetTooltips();
     void activated(const QString &key);
     QList<UnityPopup::Item> currentItems() const;
+    void collectApplicationActions();
+    void watch(QObject *object,const QList<const char *> &properties);
+    void activateApplicationAction(const QString &key,const QString &desktopId);
     QPointer<QWindow> m_launcher;
     QPointer<ApplicationCatalog> m_catalog;
     QPointer<LauncherEntryModel> m_entries;
@@ -113,4 +134,17 @@ private:
     bool m_skipTimeout=false;
     QString m_identity;
     QVariantMap m_app;
+    // Application-action snapshot taken when the quicklist opens (Plasma
+    // builds its context menu the same way).
+    QObject *m_mediaPlayers=nullptr;
+    bool m_showAllPlaces=false,m_newInstance=false;
+    QVariantList m_placeRows;
+    QList<QUrl> m_placeUrls;
+    int m_morePlaces=0;
+    QList<QPair<QUrl,QString>> m_recents;
+    QString m_recentAgent,m_recentTitle,m_forgetTitle;
+    QPointer<QObject> m_player;
+    QList<QPointer<QObject>> m_streams;
+    QList<QMetaObject::Connection> m_watches;
+    QPoint m_anchor;
 };

@@ -41,7 +41,7 @@ cmake --build build/standalone --target unityqt-shell-probe unityqt-window-fixtu
 if [[ "${UNITYQT_RELEASE_GATE:-}" == 1 ]]; then
     cmake --build build/standalone --target unityqt-shell -j2 >> "$dir/build.log" 2>&1
     ldd build/standalone/unityqt-shell > "$dir/release-linkage.txt"
-    if grep -Ei 'lib(plasma|KF6Plasma|taskmanager)' "$dir/release-linkage.txt"; then exit 1; fi
+    if grep -Ei 'lib(plasma\.so|plasmaquick\.so|KF6Plasma|taskmanager)' "$dir/release-linkage.txt"; then exit 1; fi
     # Qualification-only protocol and command-file symbols must not leak.
     strings build/standalone/unityqt-shell > "$dir/release-strings.tmp"
     if grep -E 'UNITYQT_NESTED_INPUT_BOUND|task-command.txt|dash-command.txt|session-controls-request|org_kde_kwin_fake_input' "$dir/release-strings.tmp" > "$dir/release-forbidden-symbols.txt"; then
@@ -50,7 +50,7 @@ if [[ "${UNITYQT_RELEASE_GATE:-}" == 1 ]]; then
     rm "$dir/release-strings.tmp"
 fi
 ldd build/standalone/unityqt-shell-probe > "$dir/linkage.txt"
-if grep -Ei 'lib(plasma|KF6Plasma)' "$dir/linkage.txt"; then exit 1; fi
+if grep -Ei 'lib(plasma\.so|plasmaquick\.so|KF6Plasma)' "$dir/linkage.txt"; then exit 1; fi
 theme="$(kreadconfig6 --file kdeglobals --group Icons --key Theme --default breeze)"
 python3 tools/stage-panel.py "$stage/panel" > "$dir/panel-stage.log" 2>&1
 # The standalone panel shares WindowControls.qml with the original fixture.
@@ -62,7 +62,7 @@ env QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR=1 build/standalone/launcher-art \
 # task/session backend, or native power dispatch in the staged UI.
 rm "$stage/panel/contents/ui/SessionControls.qml" "$stage/panel/contents/ui/SessionBackend.qml"
 cp standalone/StandalonePanel.qml "$stage/panel/contents/ui/"
-cp standalone/StandaloneLauncher.qml standalone/StandaloneDash.qml "$stage/launcher/contents/ui/"
+cp standalone/StandaloneLauncher.qml standalone/LauncherMediaPlayers.qml standalone/StandaloneDash.qml "$stage/launcher/contents/ui/"
 export UNITYQT_EVIDENCE="$dir" UNITYQT_STAGE="$stage"
 export UNITY_HOST_BUS="${DBUS_SESSION_BUS_ADDRESS:-}"
 host_socket="${WAYLAND_DISPLAY:?Run from your current Wayland desktop}"

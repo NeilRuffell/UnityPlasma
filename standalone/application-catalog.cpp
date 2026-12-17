@@ -129,6 +129,21 @@ bool ApplicationCatalog::launchAction(const QString &identity,const QString &act
     return false;
 }
 
+bool ApplicationCatalog::launchService(const QString &identity,const KService::Ptr &service,const QList<QUrl> &urls)
+{
+    if (!service || !mayLaunch(identity,m_services.value(identity))) return false;
+    // Plasma Backend place/recent activation: the same KIO job, given URLs.
+    auto *job=new KIO::ApplicationLauncherJob(service,this);
+    job->setUrls(urls);
+    const QString target=service->storageId();
+    connect(job,&KJob::result,this,[identity,target,urls](KJob *result){
+        qInfo()<<"UNITYQT_APPLICATION_OPEN_URLS"<<identity<<target<<QUrl::toStringList(urls)
+               <<(result->error() ? "error: "+result->errorString() : QStringLiteral("started"));
+    });
+    job->start();
+    return true;
+}
+
 bool ApplicationCatalog::savePins(const QStringList &ids)
 {
     if (!m_nativeLaunch) return false;

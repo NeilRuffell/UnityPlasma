@@ -11,7 +11,7 @@ root=/usr/local/share/unityqt-standalone
 busctl --user status org.kde.StatusNotifierWatcher --no-pager || :
 old=$(sha256sum "$root/unityqt-shell" | cut -d' ' -f1)
 cmake --build build/standalone --target unityqt-shell -j2
-if ldd build/standalone/unityqt-shell | grep -Ei 'lib(plasma|KF6Plasma|taskmanager)|not found'; then exit 1; fi
+if ldd build/standalone/unityqt-shell | grep -Ei 'lib(plasma\.so|plasmaquick\.so|KF6Plasma|taskmanager)|not found'; then exit 1; fi
 sudo python3 tools/repair-standalone-tray.py "$old"
 systemctl --user reset-failed "$unit"
 systemctl --user start "$unit"

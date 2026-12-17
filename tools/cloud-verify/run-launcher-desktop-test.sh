@@ -14,7 +14,7 @@ g++ -std=c++20 -fPIC -O1 -Wall -Wextra -DQT_GUI_LIB -DQT_QUICK_LIB -DQT_QML_LIB 
   $SRC/tests/launcher-desktop-test.cpp -o launcher-desktop-test \
   -L$S/usr/lib/x86_64-linux-gnu -lQt6Test -lQt6Quick -lQt6Qml -lQt6Gui -lQt6Core \
   -Wl,-rpath-link,$S/usr/lib/x86_64-linux-gnu -Wl,--unresolved-symbols=ignore-in-shared-libs 2>&1 | grep -E "error|warning" | grep -v sysroot || true
-cp $SRC/containments/launcher/contents/ui/LauncherSurface.qml $SRC/standalone/StandaloneLauncher.qml ui/
+cp $SRC/containments/launcher/contents/ui/LauncherSurface.qml $SRC/standalone/StandaloneLauncher.qml $SRC/standalone/LauncherMediaPlayers.qml ui/
 # No launcher art in the cloud stage: an empty asset table (tiles show no images).
 echo 'var files = {};' > ui/generated/assets.js
 # Named output (as KWin names wl_outputs) so the per-output desktop path is exercised.

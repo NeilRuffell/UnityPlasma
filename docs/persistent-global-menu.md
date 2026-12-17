@@ -1,6 +1,6 @@
 # Persistent global menu and application name
 
-Status (17 December 2026): **candidate on `claude/project-thread-4p3fva`, not merged.** Shell-only change; `update-standalone.sh` applies it with no logout or re-login. Cloud offscreen fixture evidence only; **physical validation is outstanding.**
+Status (17 December 2026): **physically accepted on the single-monitor host; PR #4 accepted for merge.** Shell-only change; `update-standalone.sh` applies it with no logout or re-login. Main's launcher application actions (PR #3) were merged into this branch with no functional overlap.
 
 ## Operator direction
 
@@ -118,21 +118,21 @@ The script does the following:
 
 Not covered in the cloud: KWin, real D-BusMenu exporters, physical pointer and keyboard menu navigation, real application names and fonts, multi-monitor output.
 
-## Physical validation (required)
+## Physical acceptance (17 December 2026)
 
-From the running UnityQt session (no logout):
+By operator report, on runtime `e93c5b1` (the resolver code is unchanged since `7923d6c`):
+- panel layout qualification PASS, with all eight operator checks passing in the earlier round;
+- application-name qualification PASS, including parity of every live window with the installed Plasma 6.7.5 `libtaskmanager`;
+- live update and login stage PASS.
+
+The final result for Chromium Classic came from the user-local desktop entry gaining the missing `StartupWMClass`. That is the same thing Plasma needs, and UnityQt has no application-specific change for it.
+
+To re-run after a later change, from the UnityQt session:
 
 ```bash
-cd ~/Projects/UnityPlasma/source && git fetch origin claude/project-thread-4p3fva && git checkout claude/project-thread-4p3fva && git pull --ff-only && bash update-standalone.sh && bash qualify-standalone-panel-menu.sh
+cd ~/Projects/UnityPlasma/source && git pull --ff-only && bash update-standalone.sh && bash qualify-standalone-panel-menu.sh && bash qualify-standalone-app-name.sh
 ```
 
-`qualify-standalone-panel-menu.sh` does the following:
-- reruns both fixtures on the host Qt at five scales;
-- takes three delayed full-screen captures (restored, maximized, and an application without a menu). Spectacle waits 4 s so the target window is active and KWin's 600 ms popup fade has passed;
-- asks eight questions on name, menus, controls, missing menus, focus, menu interaction, fonts and panel drag. Answers such as "yes perfect" count by their first word.
-
-The evidence is `~/unityplasma-standalone-panel-menu-XXXXXXXX.zip`.
-
-Rollback: check out `main` and run `bash update-standalone.sh`.
+To roll back, check out an earlier `main` and run `bash update-standalone.sh`.
 
 Multi-monitor and mixed-DPI checks remain with the deferred monitor work.

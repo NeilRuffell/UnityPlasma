@@ -14,7 +14,7 @@ g++ -std=c++20 -fPIC -O1 -Wall -Wextra -DQT_GUI_LIB -DQT_QUICK_LIB -DQT_QML_LIB 
   $SRC/tests/launcher-reorder-test.cpp moc_launcher-reorder-mocks.cpp -o launcher-reorder-test \
   -L$S/usr/lib/x86_64-linux-gnu -lQt6Test -lQt6Quick -lQt6Qml -lQt6Gui -lQt6Core \
   -Wl,-rpath-link,$S/usr/lib/x86_64-linux-gnu -Wl,--unresolved-symbols=ignore-in-shared-libs 2>&1 | grep -E "error|warning" | grep -v sysroot || true
-cp $SRC/containments/launcher/contents/ui/LauncherSurface.qml $SRC/standalone/StandaloneLauncher.qml ui/
+cp $SRC/containments/launcher/contents/ui/LauncherSurface.qml $SRC/standalone/StandaloneLauncher.qml $SRC/standalone/LauncherMediaPlayers.qml ui/
 echo 'var files = {};' > ui/generated/assets.js
 echo '{"screens":[{"name":"eDP-1","x":0,"y":0,"width":1366,"height":768,"logicalDpi":96,"logicalBaseDpi":96,"dpr":1}]}' > screens.json
 run() { # UI_DIR SCALE

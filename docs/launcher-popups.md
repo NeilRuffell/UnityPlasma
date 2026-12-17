@@ -63,6 +63,7 @@ The task message referred to attached screenshots, but **none were received**. V
   - The former "Move Up/Down" quicklist rows were removed; pin dragging remains.
   - Quit closes the group's windows on the current desktop, as before.
   - There is no "Add to Dash", and per-action `OnlyShowIn` is not filtered.
+  - Plasma's generic application actions (Open New Window, Places, Recent Files, media controls, Mute) were added later; see [application-actions.md](application-actions.md).
 - Submenus in exporter quicklists are not shown, as in Unity's launcher quicklist.
 - A desktop switch closes an open quicklist, so stale window rows are never activated.
 - Multi-monitor: each launcher surface has its own host, and popups are parented to that output's surface. Quicklist screen-edge displacement uses that launcher's height. This is not physically tested (no second monitor).
