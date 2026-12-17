@@ -1,5 +1,9 @@
 # Remaining work and acceptance gates
 
+## Launcher Trash state and quicklist — candidate, 17 December 2026
+
+Branch `claude/launcher-trash-state`; shell-only, no re-login. The Trash icon follows KIO's merged `trash:/` (all mounted volumes) through KDirNotify, with theme `user-trash`/`user-trash-full` icons on the unchanged tile. The quicklist has Unity 7.4.5's single "Empty Trash…" row, enabled only when non-empty. Emptying uses `KIO::DeleteOrTrashJob(EmptyTrash, DefaultConfirmation)`: KDE confirmation preference and dialog, KIO error dialogs, no file manager window, no concurrent jobs. Host evidence (fixture and isolated KIO, not physical): `qualify-standalone-launcher-trash.sh` exit 0 — backend PASS in a disposable Trash; popups (with the Trash section), reorder, desktop-isolation and workspace-scroll fixtures PASS at 1–2 DPR. The real Trash was untouched. Physical acceptance is outstanding. See [launcher-trash.md](launcher-trash.md).
+
 ## Launcher workspace scroll navigation — physically accepted, merged into main (PR #5), 16 December 2026
 
 Branch `claude/launcher-workspace-scroll` (from main `5f4f8d5`); shell-only, no re-login. Operator-requested enhancement, not Unity 7 parity. A vertical wheel over the Workspaces icon moves to the previous or next desktop in KWin's numerical order and honours KWin's `navigationWrappingAround`. One detent moves one desktop, a touchpad gesture moves at most one, and horizontal input does nothing. It uses the existing `WorkspaceBackend` and the same native `current` switch as the workspace menu. Host offscreen fixture: PASS at 5 DPRs. Nested KWin 6.7.5: 28/28. Physically accepted by the operator at `0ebb9d0` (single monitor, 2 desktops, wrap off); journal check PASS after a checker correction. Merged into main with operator approval (PR #5). See [launcher-workspace-scroll.md](launcher-workspace-scroll.md).
