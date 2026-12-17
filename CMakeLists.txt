@@ -185,6 +185,17 @@ if(UNITY_STANDALONE_TEST)
         add_executable(launcher-reorder-test tests/launcher-reorder-test.cpp tests/launcher-reorder-mocks.h)
         set_target_properties(launcher-reorder-test PROPERTIES AUTOMOC ON)
         target_link_libraries(launcher-reorder-test PRIVATE Qt6::Quick Qt6::Test)
+        # Offscreen fixture for Workspaces-icon wheel navigation (no KWin).
+        add_executable(launcher-workspace-scroll-test tests/launcher-workspace-scroll-test.cpp tests/launcher-reorder-mocks.h)
+        set_target_properties(launcher-workspace-scroll-test PROPERTIES AUTOMOC ON)
+        target_link_libraries(launcher-workspace-scroll-test PRIVATE Qt6::Quick Qt6::Test)
+        # Real-KWin (nested, private bus) workspace navigation order, wrapping,
+        # single desktop and configuration changes through WorkspaceBackend.
+        add_executable(workspace-navigation-test tests/workspace-navigation-test.cpp
+            standalone/workspace-backend.cpp standalone/workspace-backend.h)
+        set_target_properties(workspace-navigation-test PROPERTIES AUTOMOC ON)
+        target_include_directories(workspace-navigation-test PRIVATE standalone)
+        target_link_libraries(workspace-navigation-test PRIVATE Qt6::Widgets Qt6::DBus Qt6::Test)
         # Offscreen fixture for launcher tooltips and quicklists (no KWin):
         # geometry, chrome, content, KIO actions, pins, LauncherEntry exporter.
         add_executable(launcher-popups-test tests/launcher-popups-test.cpp

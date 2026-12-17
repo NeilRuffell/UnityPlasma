@@ -65,7 +65,7 @@ WorkspaceBackend::WorkspaceBackend(QObject *parent):QObject(parent)
     m_timer.setInterval(50);
     connect(&m_timer,&QTimer::timeout,this,&WorkspaceBackend::refresh);
     auto bus=QDBusConnection::sessionBus();
-    for (const auto &name:QStringList{"currentChanged","countChanged","desktopDataChanged","desktopCreated","desktopRemoved"})
+    for (const auto &name:QStringList{"currentChanged","countChanged","desktopDataChanged","desktopCreated","desktopRemoved","navigationWrappingAroundChanged"})
         if (!bus.connect(service,path,interface,name,this,SLOT(signalReceived(QDBusMessage))))
             qWarning()<<"UNITYQT_WORKSPACE_SIGNAL_UNAVAILABLE"<<name;
     schedule();
@@ -94,10 +94,12 @@ void WorkspaceBackend::refresh()
         const auto reply=w->reply();w->deleteLater();m_pending=false;
         QVariantList next;
         QString current;
+        bool wrap=false;
         if (reply.type()==QDBusMessage::ReplyMessage && reply.arguments().size()==1) {
             const auto map=qdbus_cast<QVariantMap>(reply.arguments().first());
             next=decodeDesktops(map.value("desktops"));
             current=unwrap(map.value("current")).toString();
+            wrap=unwrap(map.value("navigationWrappingAround")).toBool();
             if (std::none_of(next.begin(),next.end(),[&](const QVariant &row){
                 return row.toMap().value("id").toString()==current;
             })) {
@@ -105,6 +107,12 @@ void WorkspaceBackend::refresh()
                 next.clear();current.clear();
             }
         } else qWarning()<<"UNITYQT_WORKSPACE_READ_FAILED"<<reply.errorMessage();
+        if (!m_mutating && m_queued.isEmpty()) m_navTarget.clear();
+        if (wrap!=m_wrap) {
+            m_wrap=wrap;
+            qInfo()<<"UNITYQT_WORKSPACE_WRAP"<<m_wrap;
+            emit changed();
+        }
         if (next!=m_desktops || current!=m_current) {
             const bool switched=!m_current.isEmpty() && !current.isEmpty() && current!=m_current;
             m_desktops=next;m_current=current;
@@ -141,7 +149,14 @@ void WorkspaceBackend::mutate(QDBusMessage message,const QString &operation)
         const auto reply=w->reply();w->deleteLater();m_mutating=false;
         if (reply.type()==QDBusMessage::ReplyMessage)
             qInfo()<<"UNITYQT_WORKSPACE_ACTION"<<operation;
-        else qWarning()<<"UNITYQT_WORKSPACE_ACTION_FAILED"<<operation<<reply.errorMessage();
+        else {
+            qWarning()<<"UNITYQT_WORKSPACE_ACTION_FAILED"<<operation<<reply.errorMessage();
+            m_queued.clear();m_navTarget.clear();
+        }
+        if (!m_queued.isEmpty()) {
+            const auto id=m_queued;m_queued.clear();
+            requestSwitch(id);
+        }
         schedule();
     });
 }
@@ -150,9 +165,41 @@ void WorkspaceBackend::select(const QString &id)
     if (id==m_current || std::none_of(m_desktops.begin(),m_desktops.end(),[&](const QVariant &v){
         return v.toMap().value("id").toString()==id;
     })) return;
+    requestSwitch(id);
+}
+void WorkspaceBackend::requestSwitch(const QString &id)
+{
     auto msg=QDBusMessage::createMethodCall(service,path,properties,"Set");
     msg<<interface<<QStringLiteral("current")<<QVariant::fromValue(QDBusVariant(id));
     mutate(msg,QStringLiteral("switch"));
+}
+QString WorkspaceBackend::navigationTarget(const QVariantList &desktops,const QString &from,int step,bool wrap)
+{
+    const int count=desktops.size();
+    if (count<2 || step==0) return {};
+    int index=-1;
+    for (int i=0;i<count;++i)
+        if (desktops.at(i).toMap().value("id").toString()==from) {index=i;break;}
+    if (index<0) return {};
+    int target=index+(step>0?1:-1);
+    if (target<0 || target>=count) {
+        if (!wrap) return {};
+        target=(target+count)%count;
+    }
+    return desktops.at(target).toMap().value("id").toString();
+}
+void WorkspaceBackend::navigate(int step)
+{
+    const auto from=m_navTarget.isEmpty()?m_current:m_navTarget;
+    const auto target=navigationTarget(m_desktops,from,step,m_wrap);
+    if (target.isEmpty()) {
+        qInfo()<<"UNITYQT_WORKSPACE_NAVIGATE"<<step<<"none"<<m_desktops.size()<<m_wrap;
+        return;
+    }
+    qInfo()<<"UNITYQT_WORKSPACE_NAVIGATE"<<step<<"to"<<target;
+    m_navTarget=target;
+    if (m_mutating) m_queued=target;
+    else requestSwitch(target);
 }
 void WorkspaceBackend::add()
 {

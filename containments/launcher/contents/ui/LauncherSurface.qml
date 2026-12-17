@@ -23,6 +23,8 @@ Item {
     property int workspaceNumber: 0
     property string workspaceName: ""
     signal workspacesRequested(int y)
+    // Vertical wheel over the Workspaces icon: -1 previous, +1 next desktop.
+    signal workspaceScrolled(int step)
     signal trashRequested()
     property bool trashDropEnabled: false
     signal trashDropRequested(var urls)
@@ -753,6 +755,44 @@ Item {
             onContainsMouseChanged: containsMouse ? root.hoverTile(workspaceButton) : root.hoverLeft(workspaceButton)
             onPressed: if (root.popupHost) root.popupHost.iconClicked()
             onClicked: root.workspacesRequested(Math.round(workspaceButton.y))
+            // Desktop navigation as in Plasma's Pager: 120 angle units (one
+            // conventional detent) per step, so high-resolution wheels
+            // accumulate partial deltas. A touchpad gesture switches at most
+            // once and kinetic momentum is ignored. Horizontal scrolling is
+            // passed on untouched; vertical scrolling is always consumed.
+            property real wheelRemainder: 0
+            property double wheelTime: 0
+            property bool wheelGestureUsed: false
+            onWheel: wheel => {
+                const dy=wheel.angleDelta.y
+                const now=Date.now()
+                const touchpad=wheel.phase!==Qt.NoScrollPhase || wheel.pixelDelta.y!==0
+                if (wheel.phase===Qt.ScrollBegin || wheel.phase===Qt.ScrollEnd || now-wheelTime>(touchpad?300:1000)) {
+                    wheelRemainder=0
+                    wheelGestureUsed=false
+                }
+                wheelTime=now
+                if (dy===0 || Math.abs(wheel.angleDelta.x)>Math.abs(dy)) {
+                    wheel.accepted=false
+                    return
+                }
+                wheel.accepted=true
+                if (wheel.phase===Qt.ScrollMomentum || (touchpad && wheelGestureUsed)) return
+                if (wheelRemainder!==0 && (wheelRemainder>0)!==(dy>0)) wheelRemainder=0
+                wheelRemainder+=dy
+                let steps=0
+                while (Math.abs(wheelRemainder)>=120) {
+                    const up=wheelRemainder>0
+                    wheelRemainder+=up?-120:120
+                    steps+=up?-1:1
+                }
+                if (touchpad && steps!==0) {
+                    steps=steps<0?-1:1
+                    wheelRemainder=0
+                    wheelGestureUsed=true
+                }
+                for (; steps!==0; steps+=steps<0?1:-1) root.workspaceScrolled(steps<0?-1:1)
+            }
         }
     }
     Tile {
