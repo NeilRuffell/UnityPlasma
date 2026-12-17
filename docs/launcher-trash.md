@@ -1,6 +1,6 @@
-# Launcher Trash state and quicklist — candidate, 17 December 2026
+# Launcher Trash state and quicklist — physically accepted, merged into main (PR #6), 17 December 2026
 
-Branch `claude/launcher-trash-state`. Shell-only change (no re-login). Not physically qualified, not merged.
+Branch `claude/launcher-trash-state`. Shell-only change (no re-login).
 
 ## Historical reference (Unity 7.4.5+16.04.20190312, orig.tar.gz SHA256 8e8efc3a0e11067bdc140673abac1c87725a2ef87b3449d6dbf0ced7f2680150)
 `launcher/TrashLauncherIcon.cpp` and `tests/test_trash_launcher_icon.cpp`:
@@ -27,4 +27,6 @@ Branch `claude/launcher-trash-state`. Shell-only change (no re-login). Not physi
 - Launcher fixtures PASS at 1, 1.25, 1.5, 1.75 and 2 DPR: popups including the Trash section and theme icon resolution, reorder, desktop isolation, workspace scroll.
 - The real Trash was not touched.
 
-Physical qualification: outstanding.
+## Physical acceptance
+
+Physically accepted by the operator on 17 December 2026 at `1324d02` (single monitor; guarded shell-only update). Live journal: startup `ready full 45`, Empty Trash cancelled, then accepted and finished, `ready empty 0`, no listing errors (`qualify-standalone-launcher-trash.sh --live` PASS). Merged into main with operator approval (PR #6).
