@@ -15,6 +15,7 @@
 
 | Area | Branch | Evidence status |
 |---|---|---|
+| Plasma application actions in quicklists | claude/project-thread-er2exi | Offscreen `run-application-actions-test.sh` 66/66 at each of DPR 1–2 (private bus, real kactivitymanagerd, private PulseAudio, real libkmpris QML module), plus a static no-application-rules check; popups 88/88, desktop and reorder regressions PASS; release link check. Physical pending. [Details](application-actions.md) |
 | Launcher tooltips and quicklists; indicator/tray tooltip removal | claude/project-thread-71o2ky | Offscreen `run-launcher-popups-test.sh` 88/88 at each of DPR 1–2 plus static checks; `run-launcher-desktop-test.sh` PASS with 5/5 mutations; nested KWin `nested-launcher-popups.sh` 45/45 (scales 1 and 1.5). Physical `unityplasma-standalone-launcher-popups-aGzEhBhh.zip` at `c6f5d3c`: host fixture 5/5 scales, operator accepted; archive exit 1 (5 checker failures, reconciled as tooling defects); corrected checker gives PASS 0 with 1 inconclusive. [Details](launcher-popups.md#physical-results--16-december-2026) |
 
 ## Current physical checkpoints

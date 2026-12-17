@@ -1,5 +1,21 @@
 # Remaining work and acceptance gates
 
+## Plasma application actions in launcher quicklists — candidate, not merged, 17 December 2026
+
+Branch `claude/project-thread-er2exi`; shell-only, no re-login. Quicklists gain Plasma's generic application actions, each gated by Plasma 6.7.5's own predicate:
+- Open New Window, for running applications, suppressed by desktop-action identifiers;
+- Places, for file managers;
+- Recent Files, from PlasmaActivities Stats;
+- media controls, from Plasma's own Mpris2Model;
+- Mute, using Plasma's stream matching over KF6PulseAudioQt.
+
+These are shown in Unity rendering, with no application-specific rules. Cloud evidence, not physical:
+- generic fixture 66/66 at DPR 1–2, with every capability present and absent, and activation observed;
+- popups, desktop-isolation and reorder regressions pass;
+- the release shell links without libPlasma or libtaskmanager.
+
+Physical qualification needs three -dev packages first. See [application-actions.md](application-actions.md).
+
 ## Launcher icon reordering (Unity 7 animated drag) — physically accepted, not merged, 17 December 2026
 
 Operator accepted the physical behaviour and appearance. Follow-up corrections: fixed Unity durations, with KDE speed integration removed; settled-frame evidence now attributed. The baseline CPU comparison is accepted as inconclusive. See [launcher-reorder.md](launcher-reorder.md#physical-acceptance-and-corrections-17-december-2026). Original candidate summary:
