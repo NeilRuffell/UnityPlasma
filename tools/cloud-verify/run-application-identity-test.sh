@@ -15,10 +15,12 @@ if [[ -f $S/usr/include/taskmanager/tasktools.h ]]; then
     parity="-DUNITYQT_TASKMANAGER_PARITY"; libs="-ltaskmanager"
     INC="$INC -I$S/usr/include/KF6/KItemModels -I$Q/QtQml -I$Q/QtQuick"
 fi
+# The helper runs directly (spawned by the test), so it is built natively.
+gcc -O1 -Wall -o $B/identity-process-helper $SRC/tests/identity-process-helper.c
 $R $S/usr/lib/qt6/libexec/moc $INC -o moc_application-identity.cpp $SRC/standalone/application-identity.h
 g++ -std=c++20 -fPIC -O1 -Wall -Wextra -DQT_CORE_LIB -DQT_GUI_LIB $parity $INC \
   $SRC/tests/application-identity-test.cpp $SRC/standalone/application-identity.cpp moc_application-identity.cpp -o application-identity-test \
   -L$S/usr/lib/x86_64-linux-gnu $libs -lKF6Service -lKF6CoreAddons -lKF6ConfigCore -lQt6Gui -lQt6Core \
   -Wl,-rpath-link,$S/usr/lib/x86_64-linux-gnu -Wl,--unresolved-symbols=ignore-in-shared-libs 2>&1 | grep -E "error|warning" | grep -v sysroot || true
-env -i UNITY_CLOUD_DIR=$SP HOME=/tmp PATH=/usr/bin:/bin QT_PLUGIN_PATH=$S/usr/lib/x86_64-linux-gnu/qt6/plugins \
+env -i UNITY_CLOUD_DIR=$SP HOME=/tmp UNITYQT_IDENTITY_HELPER=$B/identity-process-helper PATH=/usr/bin:/bin QT_PLUGIN_PATH=$S/usr/lib/x86_64-linux-gnu/qt6/plugins \
   $R $B/application-identity-test 2>&1 | grep -vE "locale|UTF-8|reconfigure|manual page|for more information"

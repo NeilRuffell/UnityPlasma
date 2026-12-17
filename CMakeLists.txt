@@ -161,9 +161,11 @@ if(UNITY_STANDALONE_TEST)
         set_target_properties(panel-menu-layout-test PROPERTIES AUTOMOC ON)
         target_link_libraries(panel-menu-layout-test PRIVATE Qt6::Quick Qt6::Test)
         # Window app_id/PID to desktop entry resolution (panel application name).
+        add_executable(identity-process-helper tests/identity-process-helper.c)
         add_executable(application-identity-test tests/application-identity-test.cpp
             standalone/application-identity.cpp standalone/application-identity.h)
         set_target_properties(application-identity-test PROPERTIES AUTOMOC ON)
+        add_dependencies(application-identity-test identity-process-helper)
         target_include_directories(application-identity-test PRIVATE standalone)
         target_link_libraries(application-identity-test PRIVATE Qt6::Gui KF6::Service KF6::CoreAddons KF6::ConfigCore)
         # Host qualification only: shell resolver vs installed libtaskmanager.

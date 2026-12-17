@@ -58,12 +58,18 @@ Files changed: `containments/panel/contents/ui/PanelSurface.qml` and `standalone
 
 ## Evidence
 
-Resolver fixture `tests/application-identity-test.cpp` exercises the production lookup. That means the real KService/KSycoca on private XDG directories that hold only fixture entries, plus real helper processes for the PID paths. Cloud run on the extracted Kubuntu 26.10 KService and **libtaskmanager 6.7.5** (`tools/cloud-verify/run-application-identity-test.sh`): **RESULT PASS, 37/37.** Every case is also resolved by the real `TaskManager::windowUrlFromMetadata` and `appDataFromUrl`, and URL, name and id must be identical. It covers:
+Resolver fixture `tests/application-identity-test.cpp` exercises the production lookup. That means the real KService/KSycoca on private XDG directories that hold only fixture entries, plus real helper processes for the PID paths. Cloud run on the extracted Kubuntu 26.10 KService and **libtaskmanager 6.7.5** (`tools/cloud-verify/run-application-identity-test.sh`): **RESULT PASS, 43/43** (37 resolver and parity checks, plus 6 helper preconditions). Every case is also resolved by the real `TaskManager::windowUrlFromMetadata` and `appDataFromUrl`, and URL, name and id must be identical. It covers:
 - **Native:** an exact desktop ID with a localized `Name[fr]`, and a case-insensitive ID.
 - **Mismatched Wayland `app_id`s:** `StartupWMClass` (including case), `Name`, the reverse-DNS suffix, the exact `Exec` command line, and the `Exec` basename.
 - **Packaging formats:** a `NoDisplay` entry, Snap (`BAMF_DESKTOP_FILE_HINT`), Flatpak (exported desktop ID in a second data directory), AppImage (`APPDIR`), and a custom user entry overriding a system entry.
 - **Fallbacks:** an unknown process (binary name), a Chromium-like self-named scope that is not used, an empty `app_id`, and an ambiguous `StartupWMClass` (Plasma's choice).
 - **Entry point:** the panel's `resolve()` and its cache.
+
+**Process-based fixture failures on the host (fourth round, `b28bc03`): fixture-environment defect, production resolver unchanged.**
+- **Symptom.** The six failures were exactly the six cases that spawn a helper process: exact command line, command basename, Snap, AppImage, unknown process, and self-named scope.
+- **Cause.** The helpers were copies of the system `sleep`. On Ubuntu 26.10 that is the `rust-coreutils` multi-call binary (`coreutils` pre-depends on `coreutils-from-uutils`), which selects the utility from `argv[0]`. Copied under another name it exits at once: running the 26.10 binary as `uqt-exact` prints "coreutils: unknown program 'uqt-exact'" and exits 1. The cloud container's GNU `sleep` hid this.
+- **Proof against Plasma.** The cloud fixture was rerun with helpers that exit immediately, as on the host. It produced exactly those six resolver failures, and in every one the real `libtaskmanager` 6.7.5 returned the identical result: the binary name, from the dead process's remaining `/proc/PID/stat`. The resolver matched Plasma; there was no running process to resolve.
+- **Fix, fixture only.** A dedicated `identity-process-helper` (built by CMake as a dependency of the test) stays alive under any name. Each spawn now asserts, as a separately reported precondition, that the helper is running with the intended command line. No assertion was weakened and no runtime code changed.
 
 Full shell compile and link in the cloud sysroot (`build-shell.sh`): release and probe executables linked, with no new warnings.
 

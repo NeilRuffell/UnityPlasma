@@ -13,6 +13,7 @@
 // results must be identical.
 #include "application-identity.h"
 #include <QDir>
+#include <QFileInfo>
 #include <QFile>
 #include <QGuiApplication>
 #include <QProcess>
@@ -56,10 +57,17 @@ int main(int argc,char **argv)
     qputenv("PATH",(bin+":/usr/bin:/bin").toUtf8());
     qputenv("LANGUAGE","fr");
     qputenv("LC_ALL","fr_FR.UTF-8");
-    // Helper executables: copies of sleep under distinct names.
-    const QString sleepPath=QFile::exists("/usr/bin/sleep") ? "/usr/bin/sleep" : "/bin/sleep";
+    // Helper executables: copies of identity-process-helper (built next to this
+    // test) under distinct names. Not copies of sleep: on Ubuntu 26.10 that is
+    // the rust-coreutils multi-call binary, which exits at once under any
+    // other name, leaving no process to resolve.
+    const QString helper=qEnvironmentVariableIsSet("UNITYQT_IDENTITY_HELPER") ?
+        qEnvironmentVariable("UNITYQT_IDENTITY_HELPER") :
+        QFileInfo(QString::fromLocal8Bit(argv[0])).absolutePath()+"/identity-process-helper";
     for (const auto &n:{"uqt-exact","uqt-base","uqt-unknown","uqt-snap","uqt-image","uqt-scope"})
-        if (!QFile::copy(sleepPath,bin+"/"+n)) return 3;
+        if (!QFile::copy(helper,bin+"/"+n) || !QFile::setPermissions(bin+"/"+n,QFile::ReadOwner|QFile::WriteOwner|QFile::ExeOwner)) {
+            std::fprintf(stderr,"cannot install helper %s\n",qPrintable(helper)); return 3;
+        }
     const QString A=sys+"/applications/";
     // Native, desktop ID = app_id, localized.
     write(A+"org.example.Native.desktop","Name=Native\nName[fr]=Natif\nExec=native %U\n");
@@ -92,6 +100,12 @@ int main(int argc,char **argv)
         p->start(program,args);
         if (!p->waitForStarted()) std::abort();
         QThread::msleep(50); // exec complete: /proc shows the helper
+        // Fixture precondition, reported separately from resolver results:
+        // the helper must still be running with the intended command line.
+        QFile cmd(QStringLiteral("/proc/%1/cmdline").arg(p->processId()));
+        const QByteArray line=cmd.open(QIODevice::ReadOnly) ? cmd.readAll().replace('\0',' ').trimmed() : QByteArray();
+        const QByteArray want=(program+" "+args.join(' ')).toLocal8Bit();
+        check(p->state()==QProcess::Running && line==want,"fixture-helper-running-"+QFileInfo(program).fileName(),QString::fromLocal8Bit(line));
         return quint32(p->processId());
     };
     const quint32 exactPid=spawn(bin+"/uqt-exact",{"3001"});
