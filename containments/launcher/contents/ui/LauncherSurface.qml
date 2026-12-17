@@ -33,50 +33,227 @@ Item {
     property var popupHost: null
     property bool dashOpen: false
     property var applicationNameFor: function(id) { return "" }
+    // Pin reordering (Unity 7.4.5 launcher/Launcher.cpp: ACTION_DRAG_ICON).
+    // The persistent order (customPinRows / availablePins) is never changed
+    // during the drag: tiles only receive a temporary Translate offset, and the
+    // insertion slot is computed from the Column's logical layout, never from
+    // animated delegate positions. The dragged icon is a Wayland drag-and-drop
+    // icon surface, so the compositor moves it with the pointer, also outside
+    // the 64 px launcher. One write (pinDropRequested) happens at the drop.
+    readonly property string pinDragMime: "application/x-unityqt-launcher-pin"
+    readonly property int dragDeadzone: 15          // MOUSE_DEADZONE
+    readonly property int dragHoldInterval: 250     // START_DRAGICON_DURATION
+    // Kirigami.Units follows KDE's global animation speed (qqc2-desktop-style
+    // KConfigAnimationSpeedProvider: 200 ms x AnimationDurationFactor, at
+    // least 1 ms); 1 ms means animations are disabled.
+    property int animationDuration: Kirigami.Units.longDuration
+    readonly property int reorderDuration: animationDuration                 // ANIM_DURATION 200 (CENTER_SAVED)
+    readonly property int dragOutDuration: Math.round(animationDuration*5/8) // ANIM_DURATION_SHORT 125 (drag_icon_animation_)
+    readonly property bool reorderAnimated: animationDuration>1 && !settlingDrop
+    property bool settlingDrop: false
+    // Fixtures without a platform drag set this false and deliver drag events themselves.
+    property bool systemDrag: true
     property string draggedPin: ""
-    property int dragTarget: -1
+    property int dragSource: -1      // Repeater index of the dragged pin
+    property int dragTarget: -1      // insertion slot in the order without the dragged pin
+    property bool dragInside: false
+    property bool dropPending: false
     property real draggedCenterY: 0
+    property real dragCenterOffset: 0
+    property var landing: null       // {identity, centerY}: settle animation after a drop
+    property bool dragIconShown: false // the drag icon has replaced the tile
+    signal pinDragEvidence(var event)
+    function pinRowIndex(identity) {
+        for (let i=0;i<customPinRows.length;++i) if (customPinRows[i].identity===identity) return i
+        return -1
+    }
+    // Logical centre of row 0 in launcher coordinates: Column layout plus scroll,
+    // no delegate transforms.
+    function firstSlotCenter() { return launcherColumn.mapToItem(root,0,tileSize/2).y }
+    function slotCenter(index) { return firstSlotCenter()+index*pitch }
+    // Row offset = removal of the dragged row (closes its slot) + insertion gap
+    // at dragTarget. The removal and the target gap animate as a reorder
+    // (CENTER_SAVED, 200 ms); leaving or re-entering the launcher collapses or
+    // reopens the gap as Unity's dragged icon shrinks (125 ms). Both linear.
+    function removalOffset(index) { return dragSource>=0 && index>dragSource ? -pitch : 0 }
+    function insertionOffset(index) {
+        if (dragSource<0 || index===dragSource) return 0
+        return (index<dragSource ? index : index-1)>=dragTarget ? pitch : 0
+    }
+    readonly property real liveOffset: dragSource>=0 && !dragInside ? -pitch : 0
+    function dragEvidence(kind) {
+        pinDragEvidence({event:kind,identity:draggedPin,source:dragSource,target:dragTarget,inside:dragInside,
+                         duration:animationDuration})
+    }
+    function setDragInside(inside) {
+        if (dragInside===inside) return
+        dragInside=inside
+        dragEvidence(inside ? "enter" : "leave")
+    }
     function updatePinDrag(centerY) {
         draggedCenterY=centerY
-        const first=customRepeater.itemAt(0)
-        if (!first || !draggedPin || customRepeater.count===0) {
-            dragTarget=-1
-            return
-        }
-        const firstCenter=first.mapToItem(root,0,first.height/2).y
-        dragTarget=Math.max(0,Math.min(customRepeater.count-1,
-                                     Math.round((centerY-firstCenter)/pitch)))
+        const n=customRepeater.count
+        if (!draggedPin || dragSource<0 || n===0) return
+        const target=Math.max(0,Math.min(n-1,Math.round((centerY-firstSlotCenter())/pitch)))
+        if (target===dragTarget) return
+        dragTarget=target
+        dragEvidence("target")
     }
     function beginPinDrag(identity,centerY) {
-        if (!customPinMode || availablePins.indexOf(identity)<0) return false
+        if (draggedPin || dropPending || !customPinMode || availablePins.indexOf(identity)<0) return false
+        const source=pinRowIndex(identity)
+        if (source<0) return false
         closeQuicklist()
         hoverTile(null)
+        dragSource=source
+        dragTarget=source
+        dragInside=true
         draggedPin=identity
-        updatePinDrag(centerY)
+        draggedCenterY=centerY
+        dragEvidence("start")
         return true
     }
-    function finishPinDrag(commit) {
-        const identity=draggedPin
-        const target=dragTarget
+    // pinIds index that places the dragged pin at visible slot `target`
+    // (pins absent from the catalog keep their relative position).
+    function pinIndexForTarget(identity,target) {
+        const ids=availablePins.filter(id=>id!==identity)
+        const rows=customPinRows.filter(r=>r.identity!==identity)
+        if (!rows.length) return 0
+        return target<rows.length ? ids.indexOf(rows[target].identity) : ids.indexOf(rows[rows.length-1].identity)+1
+    }
+    function resetPinDrag() {
         draggedPin=""
+        dragSource=-1
         dragTarget=-1
-        if (commit && identity && target>=0 && target!==availablePins.indexOf(identity))
-            Qt.callLater(function(){ root.pinDropRequested(identity,target) })
+        dragInside=false
+        dropPending=false
+        dragIconShown=false
+        pendingDrop.stop()
+    }
+    // commit: dropped on the launcher. Anything else (Escape, drop elsewhere,
+    // compositor cancel) restores the original order.
+    function finishPinDrag(commit) {
+        if (!draggedPin || dropPending) return
+        const identity=draggedPin
+        const index=pinIndexForTarget(identity,dragTarget)
+        const moved=commit && dragInside && dragTarget!==dragSource && index>=0 && index!==availablePins.indexOf(identity)
+        landing=dragInside ? {identity:identity,centerY:draggedCenterY} : null
+        dragEvidence(moved ? "drop" : commit && dragInside ? "drop-unchanged" : "cancel")
+        if (moved) {
+            // Keep the gap until the persisted order arrives (one model rebuild).
+            dropPending=true
+            pendingDrop.restart()
+            Qt.callLater(function(){ root.pinDropRequested(identity,index) })
+            return
+        }
+        const tile=tileFor("pin:"+identity)
+        resetPinDrag()
+        if (tile && landing) tile.land(landing.centerY)
+        landing=null
+    }
+    onCustomPinRowsChanged: {
+        if (dropPending) {
+            // The new order is in place; the rebuilt delegates sit at their slots.
+            settlingDrop=true
+            resetPinDrag()
+            Qt.callLater(function() {
+                root.settlingDrop=false
+                const done=root.landing
+                root.landing=null
+                const tile=done ? root.tileFor("pin:"+done.identity) : null
+                if (tile) tile.land(done.centerY)
+            })
+        } else if (draggedPin) {
+            dragSource=pinRowIndex(draggedPin)
+            if (dragSource<0) { dragEvidence("abort"); resetPinDrag() }
+            else dragTarget=Math.min(dragTarget,customPinRows.length-1)
+        }
     }
     Timer {
+        // Persistence failed or produced no change: release the gap.
+        id: pendingDrop
+        interval: 1000
+        onTriggered: if (root.dropPending) {
+            root.dragEvidence("drop-timeout")
+            const tile=root.tileFor("pin:"+root.draggedPin)
+            const done=root.landing
+            root.resetPinDrag()
+            root.landing=null
+            if (tile && done) tile.land(done.centerY)
+        }
+    }
+    // Automatic scrolling while the pointer rests in a 24 px edge band
+    // (Unity SCROLL_AREA_HEIGHT); runs only there.
+    readonly property bool scrollEdge: {
+        if (!draggedPin || !dragInside || dropPending || pinFlick.contentHeight<=pinFlick.height) return false
+        const top=pinFlick.mapToItem(root,0,0).y
+        return draggedCenterY<top+24 || draggedCenterY>top+pinFlick.height-24
+    }
+    Timer {
+        objectName: "launcherScrollTimer"
         interval: 50
         repeat: true
-        running: root.draggedPin!=="" && pinFlick.contentHeight>pinFlick.height
+        running: root.scrollEdge
         onTriggered: {
             const top=pinFlick.mapToItem(root,0,0).y
-            const bottom=top+pinFlick.height
-            const direction=root.draggedCenterY<top+24 ? -1 : root.draggedCenterY>bottom-24 ? 1 : 0
+            const direction=root.draggedCenterY<top+24 ? -1 : root.draggedCenterY>top+pinFlick.height-24 ? 1 : 0
             if (!direction) return
             const next=Math.max(0,Math.min(pinFlick.contentHeight-pinFlick.height,pinFlick.contentY+direction*12))
             if (next!==pinFlick.contentY) {
                 pinFlick.contentY=next
                 root.updatePinDrag(root.draggedCenterY)
             }
+        }
+    }
+    // Carries the system drag. Its image is the dragged tile, grabbed once.
+    Item {
+        id: dragProxy
+        width: root.tileSize
+        height: root.tileSize
+        visible: false
+        Drag.dragType: Drag.Automatic
+        Drag.supportedActions: Qt.MoveAction
+        Drag.proposedAction: Qt.MoveAction
+        Drag.mimeData: ({ [root.pinDragMime]: root.draggedPin })
+        Drag.onDragFinished: dropAction => {
+            if (root.draggedPin && !root.dropPending) root.finishPinDrag(false)
+        }
+    }
+    function startSystemDrag(tile,hotX,hotY,stillPressed) {
+        if (!systemDrag) { dragIconShown=true; return }
+        const identity=draggedPin
+        // One grab of the existing tile (icon texture, tile art, shine) at the
+        // window's device pixel ratio; no per-motion rendering.
+        if (!tile.grabToImage(result => {
+                if (root.draggedPin!==identity || root.dropPending) return
+                if (!stillPressed()) { root.finishPinDrag(false); return }
+                dragProxy.Drag.imageSource=result.url
+                dragProxy.Drag.hotSpot=Qt.point(hotX,hotY)
+                root.dragIconShown=true
+                dragProxy.Drag.active=true
+            })) finishPinDrag(false)
+    }
+    DropArea {
+        id: pinDropArea
+        objectName: "launcherPinDrop"
+        anchors.fill: parent
+        z: 10
+        keys: [root.pinDragMime]
+        enabled: root.customPinMode
+        onEntered: drag => {
+            if (!root.draggedPin || root.dropPending) { drag.accepted=false; return }
+            drag.accept(Qt.MoveAction)
+            root.setDragInside(true)
+            root.updatePinDrag(drag.y+root.dragCenterOffset)
+        }
+        onPositionChanged: drag => { if (root.draggedPin) root.updatePinDrag(drag.y+root.dragCenterOffset) }
+        onExited: if (root.draggedPin && !root.dropPending) root.setDragInside(false)
+        onDropped: drop => {
+            if (!root.draggedPin || root.dropPending) return
+            drop.accept(Qt.MoveAction)
+            root.setDragInside(true)
+            root.updatePinDrag(drop.y+root.dragCenterOffset)
+            root.finishPinDrag(true)
         }
     }
     signal pinLaunchRequested(string id)
@@ -275,9 +452,36 @@ Item {
         }
         property string customPinIdentity: ""
         readonly property bool draggingThis: customPinIdentity!=="" && root.draggedPin===customPinIdentity
-        readonly property bool dropTarget: customPinIdentity!=="" && root.draggedPin!=="" &&
-            root.dragTarget===root.availablePins.indexOf(customPinIdentity)
-        opacity: draggingThis ? 0.5 : 1
+        // The compositor draws the dragged icon; its own tile is not drawn
+        // (Unity RenderArg.skip) until it lands.
+        opacity: draggingThis && root.dragIconShown ? 0 : 1
+        property int index: -1   // Repeater row (required in the pin and task delegates)
+        readonly property real reorderShift: customPinIdentity!=="" ? root.removalOffset(index)+root.insertionOffset(index) : 0
+        readonly property real gapShift: customPinIdentity!=="" ? (root.dragInside ? 0 : -root.insertionOffset(index))
+                                                                : liveTask ? root.liveOffset : 0
+        transform: [
+            Translate {
+                y: tile.reorderShift
+                Behavior on y { enabled: root.reorderAnimated; NumberAnimation { duration: root.reorderDuration; easing.type: Easing.Linear } }
+            },
+            Translate {
+                y: tile.gapShift
+                Behavior on y { enabled: root.reorderAnimated; NumberAnimation { duration: root.dragOutDuration; easing.type: Easing.Linear } }
+            },
+            Translate { id: landingShift }
+        ]
+        // Unity LauncherDragWindow returns to the icon's slot (quick ease-out).
+        function land(centerY) {
+            const from=centerY-root.slotCenter(index)
+            if (!root.reorderAnimated || Math.abs(from)<1) return
+            landingAnimation.from=from
+            landingAnimation.restart()
+        }
+        NumberAnimation {
+            id: landingAnimation
+            target: landingShift; property: "y"; to: 0
+            duration: root.dragOutDuration; easing.type: Easing.OutQuad
+        }
         readonly property string pinKey: customPinIdentity || tileId
         readonly property bool customArt: customPinIdentity!=="" && tileId==="live"
         property string groupIdentity: pin ? "pin:"+pinKey : ""
@@ -310,7 +514,7 @@ Item {
         }
         Rectangle {
             anchors.fill: parent
-            visible: tile.dropTarget || (tile.tileId==="trash" && trashDrop.containsDrag)
+            visible: tile.tileId==="trash" && trashDrop.containsDrag
             color: "transparent"
             border.color: Kirigami.Theme.highlightColor
             border.width: 2
@@ -339,38 +543,57 @@ Item {
             anchors.fill: parent
             hoverEnabled: root.liveMode
             property point pressRoot: Qt.point(0,0)
+            property point pressLocal: Qt.point(0,0)
             property real centerOffset: 0
             property bool mayDrag: false
             property bool dragConsumed: false
             // A pin owns its pointer grab; ordinary tasks still permit Flickable scrolling.
             preventStealing: tile.customPinIdentity!==""
             onContainsMouseChanged: containsMouse ? root.hoverTile(tile) : root.hoverLeft(tile)
+            // Unity Launcher::RecvMouseDrag / MouseDownLogic: an icon drag starts
+            // after 15 px on either axis or a 250 ms hold, from the press point.
+            function startDrag() {
+                if (dragConsumed || !mayDrag) return
+                dragConsumed=root.beginPinDrag(tile.customPinIdentity,pressRoot.y+centerOffset)
+                if (!dragConsumed) return
+                root.dragCenterOffset=centerOffset
+                root.startSystemDrag(tile,pressLocal.x,pressLocal.y,function(){ return pointer.pressed })
+            }
+            Timer {
+                id: holdTimer
+                interval: root.dragHoldInterval
+                onTriggered: if (pointer.pressed) pointer.startDrag()
+            }
             onPressed: mouse => {
                 if (root.popupHost) root.popupHost.iconClicked()
                 dragConsumed=false
-                mayDrag=mouse.button===Qt.LeftButton && tile.customPinIdentity!==""
+                mayDrag=mouse.button===Qt.LeftButton && tile.customPinIdentity!=="" && root.customPinMode
                 pressRoot=mapToItem(root,mouse.x,mouse.y)
+                pressLocal=Qt.point(mouse.x,mouse.y)
                 centerOffset=height/2-mouse.y
+                if (mayDrag) holdTimer.restart()
             }
             onPositionChanged: mouse => {
                 if (!pressed || !mayDrag) return
                 const pos=mapToItem(root,mouse.x,mouse.y)
-                const dx=pos.x-pressRoot.x, dy=pos.y-pressRoot.y
-                if (!dragConsumed && dx*dx+dy*dy>=64)
-                    dragConsumed=root.beginPinDrag(tile.customPinIdentity,pos.y+centerOffset)
-                if (dragConsumed && root.draggedPin===tile.customPinIdentity)
+                if (!dragConsumed && (Math.abs(pos.x-pressRoot.x)>=root.dragDeadzone ||
+                                      Math.abs(pos.y-pressRoot.y)>=root.dragDeadzone)) startDrag()
+                // Without a platform drag (fixtures) the pointer grab drives the drag.
+                if (dragConsumed && !root.systemDrag && root.draggedPin===tile.customPinIdentity) {
+                    root.setDragInside(pos.x>=0 && pos.x<root.width && pos.y>=0 && pos.y<root.height)
                     root.updatePinDrag(pos.y+centerOffset)
+                }
             }
             onReleased: mouse => {
-                if (dragConsumed && root.draggedPin===tile.customPinIdentity) {
-                    const pos=mapToItem(root,mouse.x,mouse.y)
-                    root.updatePinDrag(pos.y+centerOffset)
+                holdTimer.stop()
+                if (dragConsumed && !root.systemDrag && root.draggedPin===tile.customPinIdentity)
                     root.finishPinDrag(true)
-                }
                 mayDrag=false
             }
             onCanceled: {
-                if (dragConsumed && root.draggedPin===tile.customPinIdentity)
+                holdTimer.stop()
+                // A platform drag takes the pointer grab; it ends in Drag.onDragFinished.
+                if (dragConsumed && !root.systemDrag && root.draggedPin===tile.customPinIdentity)
                     root.finishPinDrag(false)
                 mayDrag=false
             }
@@ -428,6 +651,7 @@ Item {
     }
     Flickable {
         id: pinFlick
+        objectName: "launcherPinFlick"
         anchors.top: dashTile.bottom
         anchors.topMargin: root.pitch-root.tileSize
         anchors.bottom: workspaceButton.visible ? workspaceButton.top : trashTile.top
@@ -455,6 +679,7 @@ Item {
                 onItemRemoved: (index,item) => root.pinGeneration++
                 Tile {
                     required property var modelData
+                    required index
                     tileId: modelData.role || "live"
                     customPinIdentity: modelData.identity
                     displayName: modelData.name || ""
@@ -468,6 +693,7 @@ Item {
                 model: root.liveMode ? (root.customPinMode ? root.liveGroups : root.liveGroups.slice(0,root.liveSlots)) : []
                 Tile {
                     required property var modelData
+                    required index
                     tileId: "live"
                     liveTask: true
                     groupIdentity: modelData.identity
