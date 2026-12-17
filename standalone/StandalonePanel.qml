@@ -201,12 +201,11 @@ PanelSurface {
 
     readonly property var activeRow: localWindows.find(e=>e.active && !e.minimized) || null
     // The panel names the active application, not its document title: the
-    // localized Name of the window's desktop entry, from the shell's single
-    // app_id/PID resolver (standalone/application-identity.h; desktop ID, then
-    // the snap/Flatpak sandbox scope, then a unique StartupWMClass, then a
-    // verified systemd application launch scope). No
-    // per-application aliases. Without a desktop entry the app_id is shown,
-    // and the caption only when the window publishes no app_id at all.
+    // name Plasma's task manager gives the window (AppData.name), from the
+    // shell's single resolver, a port of KDE's libtaskmanager window resolver
+    // (standalone/application-identity.h). No per-application aliases.
+    // Without a result the app_id is shown, and the caption only when the
+    // window publishes no app_id at all.
     function applicationName(row) {
         if (!row) return ""
         const resolver=typeof unityApplicationIdentity !== "undefined" ? unityApplicationIdentity : null

@@ -64,7 +64,7 @@ public:
 // Stands in for ApplicationIdentity (tested separately in
 // application-identity-test): a fixed app_id -> desktop entry Name table, as
 // the resolver would return it, including a desktop ID that differs from the
-// app_id (resolved by sandbox scope in the real resolver).
+// app_id (resolved by the libtaskmanager port in the real resolver).
 class MockIdentity : public QObject {
     Q_OBJECT
 public:

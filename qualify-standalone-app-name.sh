@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
-# Physical check of the panel application name resolver
-# (standalone/application-identity.*; docs/persistent-global-menu.md).
+# Physical check of the panel application name resolver, a port of Plasma
+# 6.7.5 libtaskmanager's window resolver (standalone/application-identity.*;
+# docs/persistent-global-menu.md).
 # Run inside a UnityQt login after `bash update-standalone.sh` at this
 # revision. No input is injected and nothing is installed or restarted.
 # Evidence: host fixtures (resolver; panel layout at five scales), the
-# shell's UNITYQT_APP_IDENTITY journal lines with each window process's
-# cgroup and matched desktop entry, two delayed captures, operator answers.
+# shell's UNITYQT_APP_IDENTITY journal lines, and for each of those windows
+# the installed Plasma libtaskmanager's own result next to the shell's
+# (identity-parity-probe, run with the shell's environment), two delayed
+# captures and operator answers.
 set -euo pipefail
 cd "$(dirname "$0")"
 unit=plasma-plasmashell.service
@@ -44,7 +47,7 @@ fi
 inv=$(systemctl --user show "$unit" -p InvocationID --value)
 # Fixtures on the host Qt/KService (evidence level: fixture).
 cmake -S . -B build/standalone -DUNITY_STANDALONE_TEST=ON > "$dir/fixture-configure.log" 2>&1
-cmake --build build/standalone --target application-identity-test panel-menu-layout-test -j2 > "$dir/fixture-build.log" 2>&1
+cmake --build build/standalone --target application-identity-test identity-parity-probe panel-menu-layout-test -j2 > "$dir/fixture-build.log" 2>&1
 fixture_rc=0
 build/standalone/application-identity-test > "$dir/fixture-identity.log" 2>&1 || fixture_rc=1
 mkdir -p sandbox
@@ -73,29 +76,31 @@ capture() {
 }
 capture chromium "1/2 Open Chromium (any way you like) in a normal, not maximized, window."
 capture other "2/2 Open any other application (for example Dolphin or Kate), not maximized."
-# Every window identity the shell resolved in this login, with the window
-# process's cgroup and the desktop entry file it matched (generic, all apps).
+# Every window identity the shell resolved in this login, re-resolved by the
+# installed Plasma libtaskmanager and by the shell's port, with the shell
+# process's own environment (same XDG data directories and KSycoca).
 journalctl --user --no-pager -o cat "_SYSTEMD_INVOCATION_ID=$inv" | grep 'UNITYQT_APP_IDENTITY' > "$dir/identity.log" || :
-python3 - "$dir/identity.log" "$dir/identity-detail.txt" <<'PY'
-import os,pathlib,re,sys
-dirs=[os.environ.get("XDG_DATA_HOME",os.path.expanduser("~/.local/share"))]+os.environ.get("XDG_DATA_DIRS","/usr/share").split(":")
-out=[]
-for line in pathlib.Path(sys.argv[1]).read_text().splitlines():
-    m=re.search(r"UNITYQT_APP_IDENTITY (\S*) (\d+) -> (\S+)",line)
-    if not m: continue
-    app,pid,target=m.groups()
-    out.append("== "+line)
-    try: out.append("cgroup: "+pathlib.Path(f"/proc/{pid}/cgroup").read_text().strip())
-    except OSError: out.append("cgroup: process gone")
-    if target!="none":
-        for d in dirs:
-            f=pathlib.Path(d,"applications",target)
-            if f.is_file():
-                out.append(f"entry {f}:")
-                out+=["  "+l for l in f.read_text(errors="replace").splitlines()
-                      if l.split("=",1)[0] in ("Name","Exec","StartupWMClass","NoDisplay") or l.startswith("[")][:12]
-                break
-pathlib.Path(sys.argv[2]).write_text("\n".join(out)+"\n")
+shell_pid=$(systemctl --user show "$unit" -p MainPID --value)
+parity_rc=0
+python3 - "$dir/identity.log" "$dir/identity-parity.jsonl" "$shell_pid" "$PWD/build/standalone/identity-parity-probe" <<'PY' || parity_rc=$?
+import json,pathlib,re,subprocess,sys
+log,out,shell,probe=sys.argv[1:]
+env=dict(kv.split("=",1) for kv in pathlib.Path(f"/proc/{shell}/environ").read_bytes().decode(errors="replace").split("\0") if "=" in kv)
+env["QT_QPA_PLATFORM"]="offscreen"
+seen=set(); rows=[]
+for line in pathlib.Path(log).read_text().splitlines():
+    m=re.search(r"UNITYQT_APP_IDENTITY (\S*) (\d+) -> ",line)
+    if not m or m.groups() in seen: continue
+    seen.add(m.groups())
+    if not pathlib.Path(f"/proc/{m.group(2)}").exists():
+        rows.append(json.dumps({"appId":m.group(1),"pid":int(m.group(2)),"gone":True})); continue
+    r=subprocess.run([probe,m.group(1),m.group(2)],env=env,capture_output=True,text=True,timeout=60)
+    rows.append((r.stdout.strip().splitlines() or [json.dumps({"appId":m.group(1),"error":r.stderr[-400:]})])[-1])
+pathlib.Path(out).write_text("\n".join(rows)+"\n")
+live=[json.loads(r) for r in rows if '"gone"' not in r]
+bad=[r.get("appId") for r in live if r.get("parity") is not True]
+print("identity parity with Plasma libtaskmanager:",len(live)-len(bad),"/",len(live),"windows;", "mismatch: "+", ".join(bad) if bad else "all match")
+sys.exit(1 if bad or not live else 0)
 PY
 ask() { local a; read -r -p "$1 [yes / describe the problem]: " a; printf '%s' "$a"; }
 answers=(
@@ -118,6 +123,8 @@ bad=[k for k,v in a.items() if (v.strip().split() or [""])[0].lower().strip(".,!
 print("operator problems:",", ".join(bad) if bad else "none")
 sys.exit(1 if bad else 0)
 PY
-then echo "PASS fixtures and operator answers" | tee "$dir/result.txt"
-else echo "FAIL operator reported a problem; see operator.json and identity-detail.txt" | tee "$dir/result.txt"; exit 1
+then
+    if (( parity_rc == 0 )); then echo "PASS fixtures, Plasma parity and operator answers" | tee "$dir/result.txt"
+    else echo "FAIL Plasma parity; see identity-parity.jsonl" | tee "$dir/result.txt"; exit 1; fi
+else echo "FAIL operator reported a problem; see operator.json and identity-parity.jsonl" | tee "$dir/result.txt"; exit 1
 fi

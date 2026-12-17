@@ -29,25 +29,26 @@ Files changed: `containments/panel/contents/ui/PanelSurface.qml` and `standalone
   - otherwise the name gets whatever the menus leave, but never less than a third of that space;
   - an elided name ends with "…" (`Text.ElideRight` on the label and its outline);
   - menus past the indicators are clipped by the existing menu host, exactly as before.
-- **Application name** comes from one resolver, `ApplicationIdentity` (`standalone/application-identity.*`), exposed to the panel as `unityApplicationIdentity`. It maps a window's Wayland `app_id` and client PID to the window's desktop entry and shows that entry's localized `Name` (KService). It checks, in order:
-  1. the desktop ID equal to the `app_id`, the xdg-shell convention;
-  2. the desktop ID named by the client's own sandbox scope in `/proc/PID/cgroup`. snapd's `snap.<snap>.<app>-<uuid>.scope` maps to `<snap>_<app>.desktop`, and Flatpak's `app-flatpak-<id>-N.scope` maps to `<id>.desktop`. These scopes are created by snapd and Flatpak for the application itself. Ordinary `app-*.scope` units are deliberately ignored, because they can belong to the launcher or the terminal that started a process;
-  3. the single desktop entry whose `StartupWMClass` equals the `app_id`, ignoring case. If two entries match, this step does not guess;
-  4. the desktop ID named by the client's systemd XDG application launch scope. The forms are `app-[<launcher>-]<desktop ID>-<random>.scope` and `app-[<launcher>-]<desktop ID>[@<random>].service`, with `-` inside the ID escaped as `\x2d` ([systemd desktop environment integration](https://systemd.io/DESKTOP_ENVIRONMENTS/)). KIO and other XDG launchers create this scope for the desktop entry they start, but every child process inherits it. So it is used only when the window's process is the launch itself, and both of these must hold:
-     - it has no controlling terminal (`/proc/PID/stat` `tty_nr` is 0), which rejects programs started from a shell in a terminal's scope;
-     - every process in the scope (`/sys/fs/cgroup/<scope>/cgroup.procs`) that started before it is one of its ancestors. This rejects windows that a still-running application spawned later, and still allows a wrapper script or an exec chain.
+- **Application name** comes from one resolver, `ApplicationIdentity` (`standalone/application-identity.*`), exposed to the panel as `unityApplicationIdentity`. It is a port of **Plasma 6.7.5's own task-manager resolver**, called the same way `WaylandTasksModel` calls it: `appDataFromUrl(windowUrlFromMetadata(appId, pid, resourceName))`, with `resourceName` empty for Wayland clients. The panel shows the resulting `AppData.name`. Source: plasma-workspace `v6.7.5` `libtaskmanager/tasktools.cpp`, matching the installed `kwin-wayland`/`libtaskmanager6` 6.7.5. The port keeps KDE's LGPL SPDX header and attribution.
+  - **Port, not link.** `libtaskmanager` is installed, but its headers ship only in `plasma-workspace-dev`, which is not a build dependency, and the library is Plasma's task-model library. So the four functions are ported with identical behaviour:
+    - `windowUrlFromMetadata`, in this order:
+      1. `StartupWMClass`, ignoring case;
+      2. an `app_id` that is a path;
+      3. `DesktopEntryName`, ignoring case;
+      4. `Name`;
+      5. the process;
+      6. a unique reverse-DNS `*.<app_id>` entry;
 
-     A unique `StartupWMClass` wins over the scope. The scope can settle an ambiguous `StartupWMClass`, because it names the entry that was actually launched.
+      when several entries match, KDE's menu-ID ordering decides.
+    - `servicesFromPid`: Snap `BAMF_DESKTOP_FILE_HINT`, AppImage `APPDIR`, then the command line.
+    - `servicesFromCmdLine`: `Exec` matching with and without path and arguments, then the binary as a last resort.
+    - The id, name and URL part of `appDataFromUrl`.
 
-  `NoDisplay` entries still name their application. Without a matching entry the `app_id` is shown, and the caption only when the window publishes no `app_id` and no sandbox scope matches. Each new window identity logs one `UNITYQT_APP_IDENTITY app_id pid -> desktop-id method` journal line. There are no per-application patches, aliases, exceptions or offsets.
-
-  **Chromium root cause, second correction (17 December 2026).** On the host, Chromium is not a snap. Its window has `app_id` `chromium-browser` and runs in `app-org.chromium.Chromium-235835.scope`, a launch scope that KIO created for `org.chromium.Chromium.desktop`. Steps 1–3 could not match, and step 4 did not exist, so the resolver returned none. Step 4 was added to the same resolver.
-
-  **Chromium root cause, first assumption (superseded).** The first candidate matched `app_id` only against the launcher catalog's desktop IDs and `StartupWMClass`. Ubuntu's Chromium is a snap:
-  - its desktop entry is `chromium_chromium.desktop` with `StartupWMClass=chromium` ([Launchpad bug 1750243](https://bugs.launchpad.net/ubuntu/+source/chromium-browser/+bug/1750243));
-  - its Wayland `app_id` is `chromium-browser`.
-
-  Neither rule matched, so the raw `app_id` was shown. The catalog's `NoDisplay` filter was not the cause, but the resolver no longer depends on that filtered catalog. Chromium now resolves through its snap scope. The host check records the actual entry and cgroup.
+    Parity is not assumed: the cloud fixture compares every case against the real `libtaskmanager.so.6.7.5`, and the host check compares every live window against the installed library.
+  - **Functions not present in 6.7.5.** `serviceFromMetadata()` and `servicesFromEnvironment()` exist only on plasma-workspace master. They split the same logic differently (desktop entry name before `StartupWMClass`, X11 class too). They are not part of the 6.7.5 platform, so they were not ported.
+  - **Removed.** The previous custom cgroup, sandbox-scope and launch-scope rules are gone. Plasma does not use systemd scopes for identity.
+  - **Chromium.** The observed `app-org.chromium.Chromium-235835.scope` has a numeric suffix. KIO 6.29's scope names are `app-<desktop name>-<UUID>.scope` (`kio` `v6.29.0` `src/gui/systemd/scopedprocessrunner.cpp`), so this scope was not created by KIO for an installed `org.chromium.Chromium.desktop`. It appears to be a name Chromium chooses for itself, which matches the earlier finding that the resolver found no such entry. A self-chosen scope name is not evidence of an installed entry, and Plasma ignores it. The window now resolves exactly as Plasma resolves it. The host check prints Plasma's own result, the shell's result, the process command line and every installed entry that any rule could relate to the window, so the actual entry is identified from evidence rather than assumed.
+  - **Fallbacks.** Plasma's result can be a binary name when no entry matches (`AppData.name` from the URL). Without any result, the `app_id` is shown, and the caption only when there is no `app_id`. Each new window logs one `UNITYQT_APP_IDENTITY app_id pid -> url name=…` journal line. There are no per-application patches, aliases, exceptions or offsets.
 - **Unchanged.**
   - Fonts: `nativeTitleFont`, `nativeLabelFont`, the colours, outlines and render type.
   - Menu entry padding and highlight, and the menu popup, keyboard and submenu code.
@@ -57,22 +58,14 @@ Files changed: `containments/panel/contents/ui/PanelSurface.qml` and `standalone
 
 ## Evidence
 
-Resolver fixture `tests/application-identity-test.cpp` runs on the real KService with private XDG directories that hold only fixture desktop entries. Cloud run on the extracted Kubuntu 26.10 KService (`tools/cloud-verify/run-application-identity-test.sh`): **RESULT PASS, 43/43.** It covers:
-- the observed `app-org.chromium.Chromium-235835.scope` with `app_id` `chromium-browser` resolving to "Chromium" for the launched process, and rejected from a terminal or as a later child of a running application;
-- generic launch scopes: localized, launcher-prefixed, escaped dash, `.service` with and without an instance, an unknown ID, a non-application unit;
-- the precedence of the exact ID and a unique `StartupWMClass` over the scope, and the scope settling an ambiguous `StartupWMClass`;
-- a terminal-launched tool and a child of a terminal tab, which are not named after the terminal;
-- the launched-process rule on synthetic process tables: leader, wrapper parent, a later child of a running app, outside the scope, a sibling started in the same tick;
-- Chromium's snap case: `app_id` `chromium-browser` resolves to `chromium_chromium.desktop` "Chromium" through its snap scope;
-- Chromium with no scope is not guessed;
-- Chromium by desktop ID and by `StartupWMClass`;
-- an exact ID with a localized `Name[fr]`, a `.desktop` suffix, and the exact ID winning over a scope;
-- a `NoDisplay` entry;
-- a unique `StartupWMClass` with different case, and an ambiguous one that is not guessed;
-- a Flatpak scope, including an escaped dash;
-- snap names containing dashes, and a snap service unit;
-- unverified launch scopes rejected;
-- an unknown snap, an empty `app_id`, no match, the live `/proc` path and the cache.
+Resolver fixture `tests/application-identity-test.cpp` exercises the production lookup. That means the real KService/KSycoca on private XDG directories that hold only fixture entries, plus real helper processes for the PID paths. Cloud run on the extracted Kubuntu 26.10 KService and **libtaskmanager 6.7.5** (`tools/cloud-verify/run-application-identity-test.sh`): **RESULT PASS, 37/37.** Every case is also resolved by the real `TaskManager::windowUrlFromMetadata` and `appDataFromUrl`, and URL, name and id must be identical. It covers:
+- **Native:** an exact desktop ID with a localized `Name[fr]`, and a case-insensitive ID.
+- **Mismatched Wayland `app_id`s:** `StartupWMClass` (including case), `Name`, the reverse-DNS suffix, the exact `Exec` command line, and the `Exec` basename.
+- **Packaging formats:** a `NoDisplay` entry, Snap (`BAMF_DESKTOP_FILE_HINT`), Flatpak (exported desktop ID in a second data directory), AppImage (`APPDIR`), and a custom user entry overriding a system entry.
+- **Fallbacks:** an unknown process (binary name), a Chromium-like self-named scope that is not used, an empty `app_id`, and an ambiguous `StartupWMClass` (Plasma's choice).
+- **Entry point:** the panel's `resolve()` and its cache.
+
+Full shell compile and link in the cloud sysroot (`build-shell.sh`): release and probe executables linked, with no new warnings.
 
 Offscreen fixture `tests/panel-menu-layout-test.cpp` loads the real `StandalonePanel.qml` and `PanelSurface.qml` with mock backends and `unityNativeActions: true`, so nothing is forced for determinism. Cloud run on the extracted Kubuntu 26.10 Qt 6.11.2 runtime (`tools/cloud-verify/run-menu-layout-test.sh`): **RESULT PASS, 28/28 checks at each of DPR 1, 1.25, 1.5, 1.75 and 2.** The 28th check, that the window controls load, runs when the original artwork is staged. It covers:
 - the name rather than the caption, and menus visible with and without hover and after the pointer leaves;
@@ -100,9 +93,12 @@ Regressions, same runtime and scales: `panel-drag-test` PASS (all checks, includ
 - The "Cannot open generated/panel-42.png" and "assets.js unavailable" messages came from the fixture copying bare QML without the generated panel strips and window artwork; the live shell stages both. The host script and cloud runner now stage the fixture with the shell's own `stage-panel.py` and `stage-window-art.py`. Captures therefore show the real background and controls, and the fixture also checks that the controls load.
 - No operator answers or screen captures were recorded, because the script stops after a fixture failure.
 
-### Second physical round
+### Second and third physical rounds
 
-All eight operator checks passed, as did the layout, drag, live-update and login-stage gates. One defect was found: Chromium was shown as `chromium-browser`. The resolver above fixes it; this is a runtime change. Validate it with:
+- **Second round.** All eight operator checks passed, as did the layout, drag, live-update and login-stage gates. Chromium was shown as `chromium-browser`.
+- **Third round, at `063f669`.** Chromium resolved to none (`tty=0 launch=1`), so the custom scope rules were wrong. They were replaced by the Plasma port above.
+
+Validate with:
 
 ```bash
 cd ~/Projects/UnityPlasma/source && git pull --ff-only && bash update-standalone.sh && bash qualify-standalone-app-name.sh
@@ -111,7 +107,7 @@ cd ~/Projects/UnityPlasma/source && git pull --ff-only && bash update-standalone
 The script does the following:
 - runs the resolver fixture and the panel layout fixture at five scales;
 - takes two delayed captures, one of Chromium and one of another application;
-- records the shell's `UNITYQT_APP_IDENTITY` lines with each window process's cgroup and the matched desktop entry;
+- for every window the shell resolved, runs `identity-parity-probe` with the shell process's own environment. The probe prints the installed Plasma `libtaskmanager` result (loaded with `dlopen`) next to the shell's, plus the command line, Snap and AppImage hints and all related entries. Any mismatch fails;
 - asks three questions.
 
 Not covered in the cloud: KWin, real D-BusMenu exporters, physical pointer and keyboard menu navigation, real application names and fonts, multi-monitor output.

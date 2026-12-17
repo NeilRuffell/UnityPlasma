@@ -1,177 +1,339 @@
+/*
+    SPDX-FileCopyrightText: 2016 Eike Hein <hein@kde.org>
+    SPDX-FileCopyrightText: 2023 Harald Sitter <sitter@kde.org>
+    SPDX-FileCopyrightText: 2026 UnityQt contributors
+
+    SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
+
+    Port of plasma-workspace v6.7.5 libtaskmanager/tasktools.cpp
+    (https://invent.kde.org/plasma/plasma-workspace/-/blob/v6.7.5/libtaskmanager/tasktools.cpp):
+    windowUrlFromMetadata(), servicesFromPid(), servicesFromCmdLine() verbatim
+    in behaviour; appDataFromUrl() reduced to the id/name/url it computes
+    (icon and generic-name handling omitted, as the panel shows only the name).
+*/
 #include "application-identity.h"
 #include <KApplicationTrader>
-#include <KService>
+#include <KDesktopFile>
+#include <KProcessList>
 #include <QDebug>
 #include <QDir>
 #include <QFile>
-#include <QHash>
-#include <QRegularExpression>
-#include <QSet>
-
-namespace {
-QString stripDesktop(QString id)
-{
-    if (id.endsWith(QLatin1String(".desktop"),Qt::CaseInsensitive)) id.chop(8);
-    return id;
-}
-KService::Ptr byDesktopId(const QString &id)
-{
-    if (id.isEmpty()) return {};
-    auto s=KService::serviceByDesktopName(id);
-    if (!s) s=KService::serviceByDesktopName(id.toLower());
-    return s && s->isValid() && s->isApplication() ? s : KService::Ptr();
-}
-QVariantMap entry(const KService::Ptr &s,const char *method)
-{
-    return {{"desktopId",s->storageId()},{"name",s->name()},{"method",QString::fromLatin1(method)}};
-}
-QStringList cgroupPaths(const QString &cgroup)
-{
-    QStringList paths;
-    for (const QString &line:cgroup.split(QLatin1Char('\n'),Qt::SkipEmptyParts))
-        paths.append(line.section(QLatin1Char(':'),2).trimmed());
-    return paths;
-}
-QString unescapeUnit(QString s)
-{
-    // systemd unit-name escaping: \xNN for bytes outside [A-Za-z0-9:_.].
-    static const QRegularExpression hex(QStringLiteral("\\\\x([0-9a-fA-F]{2})"));
-    QString out;
-    qsizetype last=0;
-    for (auto it=hex.globalMatch(s);it.hasNext();) {
-        const auto m=it.next();
-        out+=s.mid(last,m.capturedStart()-last)+QChar(m.captured(1).toInt(nullptr,16));
-        last=m.capturedEnd();
-    }
-    return out+s.mid(last);
-}
-// /proc/PID/stat: ppid, tty_nr and starttime follow the parenthesised comm.
-bool readStat(int pid,int *ppid,int *tty,qulonglong *start)
-{
-    QFile f(QStringLiteral("/proc/%1/stat").arg(pid));
-    if (!f.open(QIODevice::ReadOnly)) return false;
-    const QByteArray s=f.readAll();
-    const auto close=s.lastIndexOf(')');
-    if (close<0) return false;
-    const auto fields=s.mid(close+2).split(' ');
-    if (fields.size()<20) return false;
-    if (ppid) *ppid=fields.at(1).toInt();
-    if (tty) *tty=fields.at(4).toInt();
-    if (start) *start=fields.at(19).toULongLong();
-    return true;
-}
-}
+#include <QFileInfo>
+#include <QStandardPaths>
 
 ApplicationIdentity::ApplicationIdentity(QObject *parent):QObject(parent) {}
 
-QStringList ApplicationIdentity::sandboxDesktopIds(const QString &cgroup)
+ApplicationIdentity::AppData ApplicationIdentity::appDataFromUrl(const QUrl &url)
 {
-    // snapd: snap.<snap>.<app>-<uuid>.scope (or .service for daemons).
-    static const QRegularExpression snap(QStringLiteral("(?:^|/)snap\\.([a-z0-9-]+)\\.([A-Za-z0-9-]+?)(?:-[0-9a-f-]{8,})?\\.(?:scope|service)$"));
-    // Flatpak: app-flatpak-<escaped id>-<n>.scope.
-    static const QRegularExpression flatpak(QStringLiteral("(?:^|/)app-flatpak-(.+)-[0-9]+\\.scope$"));
-    QStringList ids;
-    for (const QString &path:cgroupPaths(cgroup)) {
-        if (const auto m=snap.match(path); m.hasMatch())
-            ids.append(m.captured(1)+QLatin1Char('_')+m.captured(2));
-        else if (const auto f=flatpak.match(path); f.hasMatch())
-            ids.append(unescapeUnit(f.captured(1)));
-    }
-    ids.removeDuplicates();
-    return ids;
-}
+    AppData data;
+    data.url = url;
 
-QStringList ApplicationIdentity::launchScopeDesktopIds(const QString &cgroup)
-{
-    // systemd XDG application units (systemd.io/DESKTOP_ENVIRONMENTS):
-    // app-[<launcher>-]<ApplicationID>-<RANDOM>.scope and
-    // app-[<launcher>-]<ApplicationID>[@<RANDOM>].service. Unescaped '-'
-    // separates fields; the ID itself has '-' escaped as \x2d.
-    static const QRegularExpression scope(QStringLiteral("(?:^|/)app-(.+)-[^-/]+\\.scope$"));
-    static const QRegularExpression service(QStringLiteral("(?:^|/)app-([^@/]+)(?:@[^/]*)?\\.service$"));
-    QStringList ids;
-    for (const QString &path:cgroupPaths(cgroup)) {
-        auto m=scope.match(path);
-        if (!m.hasMatch()) m=service.match(path);
-        if (!m.hasMatch()) continue;
-        const QStringList fields=m.captured(1).split(QLatin1Char('-'));
-        // Launcher-prefixed form only when exactly one prefix field remains.
-        if (fields.size()==1) ids.append(unescapeUnit(fields.at(0)));
-        else if (fields.size()==2 && fields.at(0)!=QLatin1String("flatpak")) ids.append(unescapeUnit(fields.at(1)));
-    }
-    ids.removeDuplicates();
-    return ids;
-}
+    // applications: URLs are used to refer to applications by their KService::menuId
+    // (i.e. .desktop file name) rather than the absolute path to a .desktop file.
+    if (url.scheme() == QLatin1String("applications")) {
+        const KService::Ptr service = KService::serviceByMenuId(url.path());
 
-bool ApplicationIdentity::launchedProcess(int pid,const QList<Process> &scope)
-{
-    QHash<int,Process> byPid;
-    for (const auto &p:scope) byPid.insert(p.pid,p);
-    if (!byPid.contains(pid)) return false;
-    QSet<int> ancestors;
-    for (int p=byPid.value(pid).ppid,guard=0;p>0 && guard<4096;++guard) {
-        ancestors.insert(p);
-        p=byPid.contains(p) ? byPid.value(p).ppid : 0;
-    }
-    const qulonglong start=byPid.value(pid).start;
-    for (const auto &p:scope)
-        if (p.pid!=pid && p.start<start && !ancestors.contains(p.pid)) return false;
-    return true;
-}
-
-ApplicationIdentity::Context ApplicationIdentity::processContext(int pid)
-{
-    Context c;
-    if (pid<=0) return c;
-    QFile f(QStringLiteral("/proc/%1/cgroup").arg(pid));
-    if (f.open(QIODevice::ReadOnly)) c.cgroup=QString::fromUtf8(f.readAll());
-    int tty=0;
-    if (readStat(pid,nullptr,&tty,nullptr)) c.controllingTerminal=tty!=0;
-    // cgroup v2 unified hierarchy: the scope's processes.
-    for (const QString &path:cgroupPaths(c.cgroup)) {
-        QFile procs(QStringLiteral("/sys/fs/cgroup")+path+QStringLiteral("/cgroup.procs"));
-        if (path.isEmpty() || !procs.open(QIODevice::ReadOnly)) continue;
-        QList<Process> scope;
-        for (const QByteArray &line:procs.readAll().split('\n')) {
-            Process p;
-            p.pid=line.trimmed().toInt();
-            if (p.pid>0 && readStat(p.pid,&p.ppid,nullptr,&p.start)) scope.append(p);
+        if (service && url.path() == service->menuId()) {
+            data.name = service->name();
+            data.id = service->storageId();
         }
-        c.scopeLaunch=launchedProcess(pid,scope);
-        break;
     }
-    return c;
+
+    if (url.isLocalFile()) {
+        if (KDesktopFile::isDesktopFile(url.toLocalFile())) {
+            const KService::Ptr service = KService::serviceByStorageId(url.fileName());
+
+            // Resolve to non-absolute menuId-based URL if possible.
+            if (service) {
+                const QString &menuId = service->menuId();
+
+                if (!menuId.isEmpty()) {
+                    data.url = QUrl(QLatin1String("applications:") + menuId);
+                }
+            }
+
+            if (service && QUrl::fromLocalFile(service->entryPath()) == url) {
+                data.name = service->name();
+                data.id = service->storageId();
+            } else {
+                KDesktopFile f(url.toLocalFile());
+                if (f.tryExec()) {
+                    data.name = f.readName();
+                    data.id = QUrl::fromLocalFile(f.fileName()).fileName();
+                }
+            }
+
+            if (data.id.endsWith(u".desktop")) {
+                data.id = data.id.left(data.id.length() - 8);
+            }
+        } else {
+            data.id = url.fileName();
+        }
+    }
+    // ("preferred:" URLs are launcher URLs; windows never resolve to them.)
+
+    if (data.name.isEmpty()) {
+        data.name = url.fileName();
+    }
+
+    return data;
 }
 
-QVariantMap ApplicationIdentity::resolveWithContext(const QString &appId,const Context &context) const
+QUrl ApplicationIdentity::windowUrlFromMetadata(const QString &appId, quint32 pid, const QString &xWindowsWMClassName)
 {
-    const QString id=stripDesktop(appId.trimmed());
-    if (auto s=byDesktopId(id)) return entry(s,"desktop-id");
-    for (const QString &candidate:sandboxDesktopIds(context.cgroup))
-        if (auto s=byDesktopId(candidate)) return entry(s,"sandbox-scope");
-    if (!id.isEmpty()) {
-        const auto matches=KApplicationTrader::query([&](const KService::Ptr &s){
-            return s && s->isValid() &&
-                s->property<QString>(QStringLiteral("StartupWMClass")).compare(id,Qt::CaseInsensitive)==0;
-        });
-        if (matches.size()==1) return entry(matches.first(),"startup-wm-class");
+    QUrl url;
+    KService::List services;
+    bool triedPid = false;
+
+    // See tasktools.cpp: prefer a service whose menuId starts with the key
+    // when several match (e.g. native vs Wine copies of the same entry).
+    auto sortServicesByMenuId = [](KService::List &services, const QString &key) {
+        if (services.count() == 1) {
+            return;
+        }
+
+        for (const auto &service : services) {
+            if (service->menuId().startsWith(key, Qt::CaseInsensitive)) {
+                services.prepend(service);
+                return;
+            }
+        }
+    };
+
+    if (!(appId.isEmpty() && xWindowsWMClassName.isEmpty())) {
+        if (!appId.isEmpty()) {
+            // StartupWMClass first: it is set deliberately to say which windows
+            // an entry maps (startup-notification-spec).
+            if (services.isEmpty() && !xWindowsWMClassName.isEmpty()) {
+                services = KApplicationTrader::query([&xWindowsWMClassName](const KService::Ptr &service) {
+                    return service->property<QString>(QStringLiteral("StartupWMClass")).compare(xWindowsWMClassName, Qt::CaseInsensitive) == 0;
+                });
+                sortServicesByMenuId(services, xWindowsWMClassName);
+            }
+
+            if (services.isEmpty()) {
+                services = KApplicationTrader::query([&appId](const KService::Ptr &service) {
+                    return service->property<QString>(QStringLiteral("StartupWMClass")).compare(appId, Qt::CaseInsensitive) == 0;
+                });
+                sortServicesByMenuId(services, appId);
+            }
+
+            // The appId looks like a path.
+            if (services.isEmpty() && appId.startsWith(QLatin1String("/"))) {
+                // Check if it's a path to a .desktop file.
+                if (KDesktopFile::isDesktopFile(appId) && QFile::exists(appId)) {
+                    return QUrl::fromLocalFile(appId);
+                }
+
+                // Check if the appId passes as a .desktop file path if we add the extension.
+                const QString appIdPlusExtension(appId + QStringLiteral(".desktop"));
+
+                if (KDesktopFile::isDesktopFile(appIdPlusExtension) && QFile::exists(appIdPlusExtension)) {
+                    return QUrl::fromLocalFile(appIdPlusExtension);
+                }
+            }
+
+            // Try matching appId against DesktopEntryName.
+            if (services.isEmpty()) {
+                services = KApplicationTrader::query([&appId](const KService::Ptr &service) {
+                    return service->desktopEntryName().compare(appId, Qt::CaseInsensitive) == 0;
+                });
+                sortServicesByMenuId(services, appId);
+            }
+
+            // Try matching appId against 'Name' (may be localized).
+            if (services.isEmpty()) {
+                services = KApplicationTrader::query([&appId](const KService::Ptr &service) {
+                    return !service->noDisplay() && service->name().compare(appId, Qt::CaseInsensitive) == 0;
+                });
+                sortServicesByMenuId(services, appId);
+            }
+        }
+
+        // Ok, absolute *last* chance, try matching via pid (but only if we have not already tried this!) ...
+        if (services.isEmpty() && !triedPid) {
+            services = servicesFromPid(pid);
+        }
     }
-    if (!context.controllingTerminal && context.scopeLaunch)
-        for (const QString &candidate:launchScopeDesktopIds(context.cgroup))
-            if (auto s=byDesktopId(candidate)) return entry(s,"launch-scope");
-    return {};
+
+    // Try to improve on a possible from-binary fallback with a loosely
+    // matched reverse-domain-name DesktopEntryName ('*.appId'), accepted only
+    // when exactly one entry matches.
+    if (!appId.isEmpty() /* BUG 472576 */ && (services.isEmpty() || services.at(0)->desktopEntryName().isEmpty())) {
+        auto matchingServices = KApplicationTrader::query([&appId](const KService::Ptr &service) {
+            return !service->noDisplay() && service->desktopEntryName().contains(appId, Qt::CaseInsensitive);
+        });
+
+        QMutableListIterator<KService::Ptr> it(matchingServices);
+        while (it.hasNext()) {
+            auto service = it.next();
+            if (!service->desktopEntryName().endsWith(u'.' + appId)) {
+                it.remove();
+            }
+        }
+        if (matchingServices.length() == 1) {
+            services = matchingServices;
+        }
+    }
+
+    if (!services.isEmpty()) {
+        const QString &menuId = services.at(0)->menuId();
+
+        if (!menuId.isEmpty()) {
+            url.setUrl(QString(u"applications:" + menuId));
+            return url;
+        }
+
+        QString path = services.at(0)->entryPath();
+
+        if (path.isEmpty()) {
+            path = services.at(0)->exec();
+        }
+
+        if (!path.isEmpty()) {
+            QString query = url.query();
+            url = QUrl::fromLocalFile(path);
+            url.setQuery(query);
+            return url;
+        }
+    }
+
+    return url;
+}
+
+KService::List ApplicationIdentity::servicesFromPid(quint32 pid)
+{
+    if (pid == 0) {
+        return {};
+    }
+
+    // BAMF_DESKTOP_FILE_HINT holds the actual desktop file path for Snaps;
+    // APPDIR is the mounted AppImage holding its desktop file.
+    QFile environFile(QStringLiteral("/proc/%1/environ").arg(QString::number(pid)));
+    if (environFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        constexpr QByteArrayView bamfDesktopFileHint{"BAMF_DESKTOP_FILE_HINT"};
+        constexpr QByteArrayView appDir{"APPDIR"};
+        const QByteArray environ = environFile.readAll();
+        for (const QByteArray &lineData : environ.split('\0')) {
+            const QByteArrayView line(lineData);
+            const auto equalsIdx = line.indexOf('=');
+            if (equalsIdx == -1) {
+                continue;
+            }
+
+            const QByteArrayView key = line.sliced(0, equalsIdx);
+            if (key == bamfDesktopFileHint) {
+                KService::Ptr service = KService::serviceByDesktopPath(QString::fromUtf8(line.sliced(equalsIdx + 1)));
+                if (service) {
+                    return {service};
+                }
+                break;
+            } else if (key == appDir) {
+                // For AppImage
+                const QByteArrayView value = line.sliced(equalsIdx + 1);
+                const auto desktopFileList = QDir(QString::fromUtf8(value)).entryInfoList(QStringList{QStringLiteral("*.desktop")}, QDir::Files);
+                if (!desktopFileList.empty()) {
+                    return {QExplicitlySharedDataPointer<KService>(new KService(desktopFileList[0].absoluteFilePath()))};
+                }
+                break;
+            }
+        }
+    }
+
+    auto proc = KProcessList::processInfo(pid);
+    if (!proc.isValid()) {
+        return {};
+    }
+
+    const QString cmdLine = proc.command();
+
+    if (cmdLine.isEmpty()) {
+        return {};
+    }
+
+    return servicesFromCmdLine(cmdLine, proc.name());
+}
+
+KService::List ApplicationIdentity::servicesFromCmdLine(const QString &_cmdLine, const QString &processName)
+{
+    QString cmdLine = _cmdLine;
+    KService::List services;
+
+    const int firstSpace = cmdLine.indexOf(u' ');
+    int slash = 0;
+
+    services = KApplicationTrader::query([&cmdLine](const KService::Ptr &service) {
+        return service->exec() == cmdLine;
+    });
+
+    if (services.isEmpty()) {
+        // Could not find with complete command line, so strip out the path part ...
+        slash = cmdLine.lastIndexOf(u'/', firstSpace);
+
+        if (slash > 0) {
+            const QStringView midCmd = QStringView(cmdLine).mid(slash + 1);
+            services = KApplicationTrader::query([&midCmd](const KService::Ptr &service) {
+                return service->exec() == midCmd;
+            });
+        }
+    }
+
+    if (services.isEmpty() && firstSpace > 0) {
+        // Could not find with arguments, so try without ...
+        cmdLine.truncate(firstSpace);
+
+        services = KApplicationTrader::query([&cmdLine](const KService::Ptr &service) {
+            return service->exec() == cmdLine;
+        });
+
+        if (services.isEmpty()) {
+            slash = cmdLine.lastIndexOf(u'/');
+
+            if (slash > 0) {
+                const QStringView midCmd = QStringView(cmdLine).mid(slash + 1);
+                services = KApplicationTrader::query([&midCmd](const KService::Ptr &service) {
+                    return service->exec() == midCmd;
+                });
+            }
+        }
+    }
+
+    if (services.isEmpty()) {
+        const QStringList runtimes = {QStringLiteral("perl")};
+
+        bool ignore = runtimes.contains(cmdLine);
+
+        if (!ignore && slash > 0) {
+            ignore = runtimes.contains(cmdLine.mid(slash + 1));
+        }
+
+        if (ignore) {
+            return servicesFromCmdLine(_cmdLine.mid(firstSpace + 1), processName);
+        }
+    }
+
+    if (services.isEmpty() && !processName.isEmpty() && !QStandardPaths::findExecutable(cmdLine).isEmpty()) {
+        // cmdLine now exists without arguments if there were any.
+        services << QExplicitlySharedDataPointer<KService>(new KService(processName, cmdLine, QString()));
+    }
+
+    return services;
 }
 
 QVariantMap ApplicationIdentity::resolve(const QString &appId,int pid)
 {
     const QString key=appId+QLatin1Char('\n')+QString::number(pid);
     if (auto it=m_cache.constFind(key); it!=m_cache.constEnd()) return *it;
-    const Context context=processContext(pid);
-    const QVariantMap result=resolveWithContext(appId,context);
+    // WaylandTasksModel: appDataFromUrl(windowUrlFromMetadata(appId, pid, resourceName));
+    // resourceName is the X11 WM_CLASS name and is empty for Wayland clients.
+    const QUrl url=windowUrlFromMetadata(appId,quint32(qMax(0,pid)));
+    const AppData data=appDataFromUrl(url);
+    QVariantMap result;
+    if (!url.isEmpty() && !data.name.isEmpty())
+        result={{"name",data.name},{"desktopId",data.id},{"url",url.toString()}};
     // One journal line per window identity: the evidence for name resolution.
     qInfo().noquote()<<"UNITYQT_APP_IDENTITY"<<appId<<pid<<"->"
-        <<(result.isEmpty() ? QStringLiteral("none") : result.value("desktopId").toString()+" "+result.value("method").toString())
-        <<"tty="+QString::number(context.controllingTerminal)<<"launch="+QString::number(context.scopeLaunch);
+        <<(result.isEmpty() ? QStringLiteral("none") : url.toString()+" name="+data.name);
     m_cache.insert(key,result);
     return result;
 }
