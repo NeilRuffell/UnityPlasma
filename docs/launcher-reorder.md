@@ -105,7 +105,8 @@ The nested binary (`tests/launcher-reorder-nested.cpp`) and the drag driver are 
 
 The operator accepted the physical drag behaviour and appearance. The operator's report had two outstanding items:
 - **Baseline CPU comparison missing.** Accepted as inconclusive and not repeated.
-- **Settled-frame check failed.** The archive was not available to this review. The first candidate's evidence counted every launcher frame in the settle window, with no attribution: a frame from a legitimate change, such as the terminal becoming active and moving a running marker, could not be told apart from a lingering animation. The tooling now measures running reorder animations on the tiles directly and records other launcher changes in that window. Its checker:
+- **Archive findings, from the operator's independent analysis.** All five fixture runs passed. All accepted drag interactions passed. The pin order was restored, and idle CPU stayed stable at 0.35 %.
+- **Settled-frame check failed.** The previous checker counted 1–24 settled frames on some drags without recording whether reorder animations were still active. Some larger counts coincided with other launcher activity, including desktop and window-state updates. The source of every extra frame cannot be established from that archive. **Recorded as inconclusive, not a confirmed runtime defect.** The archive was not available to this review. The first candidate's evidence counted every launcher frame in the settle window, with no attribution: a frame from a legitimate change, such as the terminal becoming active and moving a running marker, could not be told apart from a lingering animation. The tooling now measures running reorder animations on the tiles directly and records other launcher changes in that window. Its checker:
   - fails only on a running animation;
   - reports unattributed frames as inconclusive;
   - treats older archives' settled frames as inconclusive.
