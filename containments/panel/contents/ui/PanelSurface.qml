@@ -72,11 +72,26 @@ Item {
     readonly property bool pointerOverPanel: panelHover.hovered
     property bool menuVisible: false
     property alias menuSlot: menuHost
+    // UnityQt persistent global menu (operator direction, intentional departure
+    // from Unity 7 hover reveal). Off for the historical fixtures and the Plasma
+    // containment. When on: a non-maximized active window shows the title
+    // (application name) with its menus immediately to the right, starting from
+    // the title's rendered width; a maximized active window shows the window
+    // controls permanently with its menus at their existing position.
+    // See docs/persistent-global-menu.md.
+    property bool persistentMenus: false
+    // Rendered width of the hosted menu entries, used to share a constrained
+    // panel between the title and the menus.
+    property real menuContentWidth: 0
+    // Distance from the title's rendered right edge to the menu host; equals
+    // the existing distance from the window controls to the menu host.
+    readonly property int menuTitleGap: 4
     // Interactive regions exposed so the standalone panel can exclude them
     // from the maximized-window drag area.
     readonly property alias controlsItem: controlsLoader
+    readonly property alias titleItem: titleGroup
     readonly property alias indicatorArea: indicatorRow
-    readonly property bool controlsVisible: controlsAvailable && (panelHover.hovered || externalHover || forceControls || menuVisible)
+    readonly property bool controlsVisible: controlsAvailable && (panelHover.hovered || externalHover || forceControls || menuVisible || persistentMenus)
     readonly property bool controlsReady: controlsLoader.status === Loader.Ready
         && controlsLoader.item !== null && controlsLoader.item.artworkReady
     signal controlRequested(string action)
@@ -109,11 +124,18 @@ Item {
     readonly property real titleScaleX: useSystemFonts ? 1 : largeFontTrial ? 1/3 :
         (typographyMode === "fractional-x" || typographyMode === "fractional-qt" ? 44/45 : 1)
     readonly property real titleScaleY: largeFontTrial ? 1/3 : 1
+    // Space between the title start and the indicators. With persistent menus
+    // the title yields to the menus' rendered width, but keeps at least a third
+    // of that space; the menus are clipped beyond it.
+    readonly property real titleAvailable: Math.max(0, indicatorRow.x - titleGroup.x - 8)
+    readonly property real titleLimit: root.persistentMenus && root.menuVisible ?
+        Math.max(titleAvailable - menuTitleGap - menuContentWidth, titleAvailable / 3) : titleAvailable
+    readonly property bool titleTruncated: titleLabel.implicitWidth * root.titleScaleX > titleGroup.width + 0.5
+    readonly property bool menuFollowsTitle: root.persistentMenus && titleGroup.visible
     Item {
         id: titleGroup
-        visible: !root.controlsVisible && !root.menuVisible
-        width: Math.min(titleLabel.implicitWidth * root.titleScaleX,
-                        Math.max(0, indicatorRow.x - x - 8))
+        visible: !root.controlsVisible && (!root.menuVisible || root.persistentMenus)
+        width: Math.min(titleLabel.implicitWidth * root.titleScaleX, root.titleLimit)
         clip: true
         height: titleLabel.implicitHeight * root.titleScaleY
         x: root.alignedTitle ? Math.round(6 * root.titleDpr) / root.titleDpr : 6
@@ -129,6 +151,8 @@ Item {
                 text: titleLabel.text
                 font: titleLabel.font
                 renderType: titleLabel.renderType
+                width: titleLabel.width
+                elide: titleLabel.elide
                 color: "#333333"
                 transform: Scale { xScale: root.titleScaleX; yScale: root.titleScaleY }
             }
@@ -137,6 +161,8 @@ Item {
             id: titleLabel
             objectName: "titleLabel"
             text: root.titleText
+            width: root.titleTruncated ? titleGroup.width / root.titleScaleX : implicitWidth
+            elide: root.titleTruncated ? Text.ElideRight : Text.ElideNone
             font: root.useSystemFonts ? root.nativeTitleFont :
                 Qt.font({family: "Ubuntu", pixelSize: root.largeFontTrial ? 44 : 15, bold: true})
             renderType: root.typographyMode === "fractional-qt" || root.largeFontTrial ?
@@ -148,7 +174,8 @@ Item {
     // The stock appmenu applet is hosted here, not in a general widget layout.
     Item {
         id: menuHost
-        x: root.controlsVisible ? 4 + 3*19 + 4 : 4
+        x: root.controlsVisible ? 4 + 3*19 + 4 :
+            root.menuFollowsTitle ? Math.ceil(titleGroup.x + titleGroup.width) + root.menuTitleGap : 4
         width: Math.max(0, indicatorRow.x-x-8)
         height: root.height
         visible: root.menuVisible

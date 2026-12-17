@@ -44,6 +44,13 @@ Phases: `unityqt` (plugin path + gate: three gestures, Escape cancel, refusals),
 `tools/check-panel-drag.py --nested`. The minimal stage has no launcher art, so
 `UNITYQT_RELEASE_READY` is not awaited; only the panel is under test.
 
+## Persistent global menu layout
+
+Offscreen fixture (real panel QML, mock backends, production visibility rules).
+It writes review captures to `$UNITY_CLOUD_DIR/build-menulayout/layout-<scale>-*.png`:
+
+    SCALES="1 1.25 1.5 1.75 2" tools/cloud-verify/run-menu-layout-test.sh
+
 ## Launcher virtual-desktop isolation
 
 Offscreen fixture (real launcher QML, five scales, then five mutated copies that

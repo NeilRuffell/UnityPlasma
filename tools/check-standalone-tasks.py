@@ -15,7 +15,9 @@ def state(n,active,minimized):
     assert all(s["active"]==active and s["minimized"]==minimized for s in present),rows
     panel=next(s for s in present if s["kind"]=="panel")
     if active:
-        assert panel["title"]=="UnityQt Reload Fixture" and panel["controls"],panel
+        # The panel names the application, not the caption "UnityQt Reload
+        # Fixture": the fixture has no desktop entry, so its app_id is shown.
+        assert panel["title"]=="org.unityqt.reloadfixture" and panel["controls"],panel
         assert panel["controlsVisible"] and panel["controlsReady"],panel
         import struct
         data=(p/"after"/f"task-controls-{n}.png").read_bytes()

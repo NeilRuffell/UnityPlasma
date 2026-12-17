@@ -1,5 +1,14 @@
 # Remaining work and acceptance gates
 
+## Persistent global menu and application name — candidate, not merged, 17 December 2026
+
+Branch `claude/project-thread-4p3fva`; shell-only, no re-login. This is an operator-directed departure from Unity 7's hover reveal:
+- the panel shows the active application's name, not the document title;
+- the global menu is always visible, starting right after the name's rendered width;
+- a maximized window shows its window controls in place of the name, with the menu at its existing position.
+
+Fonts, spacing, controls and the menu code are unchanged. Cloud offscreen fixture: 27/27 at DPR 1–2. Panel drag and icon regressions pass. **Physical validation outstanding**; command and details in [persistent-global-menu.md](persistent-global-menu.md).
+
 ## Launcher icon reordering (Unity 7 animated drag) — physically accepted, not merged, 17 December 2026
 
 Operator accepted the physical behaviour and appearance. Follow-up corrections: fixed Unity durations, with KDE speed integration removed; settled-frame evidence now attributed. The baseline CPU comparison is accepted as inconclusive. See [launcher-reorder.md](launcher-reorder.md#physical-acceptance-and-corrections-17-december-2026). Original candidate summary:

@@ -153,6 +153,10 @@ if(UNITY_STANDALONE_TEST)
         add_executable(panel-icon-test tests/panel-icon-test.cpp)
         set_target_properties(panel-icon-test PROPERTIES AUTOMOC ON)
         target_link_libraries(panel-icon-test PRIVATE Qt6::Quick Qt6::Test)
+        # Offscreen fixture for the persistent global menu layout (no KWin).
+        add_executable(panel-menu-layout-test tests/panel-menu-layout-test.cpp)
+        set_target_properties(panel-menu-layout-test PROPERTIES AUTOMOC ON)
+        target_link_libraries(panel-menu-layout-test PRIVATE Qt6::Quick Qt6::Test)
         # Offscreen fixture for launcher virtual-desktop isolation (no KWin).
         add_executable(launcher-desktop-test tests/launcher-desktop-test.cpp)
         set_target_properties(launcher-desktop-test PROPERTIES AUTOMOC ON)

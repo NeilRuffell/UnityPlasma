@@ -1,0 +1,78 @@
+# Persistent global menu and application name
+
+Status (17 December 2026): **candidate on `claude/project-thread-4p3fva`, not merged.** Shell-only change; `update-standalone.sh` applies it with no logout or re-login. Cloud offscreen fixture evidence only; **physical validation is outstanding.**
+
+## Operator direction
+
+This is an intentional departure from Unity 7. Unity 7.4.5 (`panel/PanelMenuView.cpp`) shows the window title and reveals the menus only while the pointer is over the panel. The operator asked for a modernised layout instead:
+
+| Active window | Left of panel | Global menu |
+|---|---|---|
+| Not maximized | Application name, at the existing title position | Always visible, starting right after the name's rendered width |
+| Maximized | Existing window controls in place of the name | Always visible, at the existing maximized position (`4 + 3×19 + 4` = 65 logical px) |
+| No exported menu | Name (not maximized) or controls (maximized) | None |
+| No active window | "Ubuntu Desktop", as before | None |
+
+No hovering is needed for any of it. The operator mentioned a reference image for layout and positioning, but none was attached to the request, so this follows the written specification.
+
+## Implementation
+
+Files changed: `containments/panel/contents/ui/PanelSurface.qml` and `standalone/StandalonePanel.qml`. It reuses the existing native menu import, `NativeMenu` QMenu popups, menu-label delegates, title text and `WindowControls.qml`. The historical fixtures and the Plasma containment `main.qml` keep `persistentMenus: false`, so their behaviour is unchanged.
+
+- **`persistentMenus`** (PanelSurface, default off). When on:
+  - the window controls stay visible whenever the active window is maximized, instead of only on hover;
+  - the title stays visible alongside the menus;
+  - the menu host's `x` is `ceil(title.x + title.width) + 4`. The gap of 4 is the same as the existing gap between the window controls and the menu host, so the visible gap between the name and the first menu text is 10 logical px in both layouts.
+- **Rendered width.** Positioning uses the title `Text` item's laid-out width (`implicitWidth`, multiplied by the existing fixture scale, which is 1 in the native shell). It does not count characters.
+- **Constrained widths and long names.** The space between the title start and the indicators is shared:
+  - the name keeps its full width when the name and menus fit;
+  - otherwise the name gets whatever the menus leave, but never less than a third of that space;
+  - an elided name ends with "…" (`Text.ElideRight` on the label and its outline);
+  - menus past the indicators are clipped by the existing menu host, exactly as before.
+- **Application name** (StandalonePanel `applicationName`). This is the desktop entry's localized `Name` from the existing `ApplicationCatalog`, matched to the Wayland `app_id` by exact desktop ID or by a unique `StartupWMClass`. That is the generic rule the launcher also uses, without the launcher's default-pin aliases. Fallbacks:
+  - no visible desktop entry (for example a `NoDisplay` entry): the `app_id` is shown;
+  - no `app_id` at all: the window caption is the only remaining identity, so it is shown.
+
+  There are no per-application patches, exceptions or offsets.
+- **Unchanged.**
+  - Fonts: `nativeTitleFont`, `nativeLabelFont`, the colours, outlines and render type.
+  - Menu entry padding and highlight, and the menu popup, keyboard and submenu code.
+  - Window control artwork, size and position (x = 4).
+  - The per-output panel instances.
+- **Panel drag-to-restore** is unchanged in behaviour. Its bounds already excluded the visible controls and menus, so with persistent menus the drag area starts right of the last menu entry.
+
+## Evidence
+
+Offscreen fixture `tests/panel-menu-layout-test.cpp` loads the real `StandalonePanel.qml` and `PanelSurface.qml` with mock backends and `unityNativeActions: true`, so nothing is forced for determinism. Cloud run on the extracted Kubuntu 26.10 Qt 6.11.2 runtime (`tools/cloud-verify/run-menu-layout-test.sh`): **RESULT PASS, 27/27 checks at each of DPR 1, 1.25, 1.5, 1.75 and 2.** It covers:
+- the name rather than the caption, and menus visible with and without hover and after the pointer leaves;
+- the menu start equal to the rendered title width, and the offset between two applications equal to the difference in rendered width;
+- the existing title position;
+- focus changes, click dispatch to the native dropdown, and maximize and restore;
+- maximized controls at x 4 with menus at 65;
+- no exported menu in both states;
+- the desktop ID, `StartupWMClass`, `app_id` and caption fallbacks, and no active window;
+- a long name at a 560 px panel (elided, keeping at least a third of the space, with menus inside the panel) and no elision when wide;
+- unchanged title and menu fonts.
+
+Regressions, same runtime and scales: `panel-drag-test` PASS (all checks, including menu and controls exclusion and click regressions) and `panel-icon-test` PASS at 1, 1.5 and 2.
+
+Not covered in the cloud: KWin, real D-BusMenu exporters, physical pointer and keyboard menu navigation, real application names and fonts, multi-monitor output.
+
+## Physical validation (required)
+
+From the running UnityQt session (no logout):
+
+```bash
+cd ~/Projects/UnityPlasma/source && git fetch origin claude/project-thread-4p3fva && git checkout claude/project-thread-4p3fva && git pull --ff-only && bash update-standalone.sh && bash qualify-standalone-panel-menu.sh
+```
+
+`qualify-standalone-panel-menu.sh` does the following:
+- reruns both fixtures on the host Qt at five scales;
+- takes three delayed full-screen captures (restored, maximized, and an application without a menu). Spectacle waits 4 s so the target window is active and KWin's 600 ms popup fade has passed;
+- asks eight questions on name, menus, controls, missing menus, focus, menu interaction, fonts and panel drag. Answers such as "yes perfect" count by their first word.
+
+The evidence is `~/unityplasma-standalone-panel-menu-XXXXXXXX.zip`.
+
+Rollback: check out `main` and run `bash update-standalone.sh`.
+
+Multi-monitor and mixed-DPI checks remain with the deferred monitor work.
