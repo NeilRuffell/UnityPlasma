@@ -78,6 +78,11 @@ struct QuicklistInput {
 // identity, separator, windows (two or more), separator, Lock/Unlock, Quit.
 // Separators only between non-empty groups.
 QList<UnityPopup::Item> buildQuicklist(const QuicklistInput &input);
+// TrashLauncherIcon::GetMenus: one "Empty Trash…" row, always visible, enabled
+// only when the Trash has contents (and, here, no Empty Trash job is running).
+// No identity row, no file-manager window rows (deviation: KDE exposes no
+// public per-window location API comparable to Nautilus').
+QList<UnityPopup::Item> buildTrashQuicklist(bool empty,bool emptying);
 
 class LauncherPopupHost final : public QObject {
     Q_OBJECT
@@ -99,6 +104,7 @@ public:
     Q_INVOKABLE void launcherHovered(bool hovered);
     Q_INVOKABLE void iconClicked();
     // app: {name, desktopId, pinned, running, windows:[{key,caption,active,pid}]}
+    //   or, for the Trash icon: {kind:"trash", empty, emptying}
     Q_INVOKABLE bool openQuicklist(const QString &identity,const QVariantMap &app,int anchorX,int anchorY);
     Q_INVOKABLE void closeQuicklist();
     Q_INVOKABLE QVariantMap evidence() const;
@@ -111,6 +117,7 @@ signals:
     void applicationRequested(const QString &identity);
     void pinRequested(const QString &desktopId,bool pinned);
     void quitRequested(const QString &identity);
+    void trashEmptyRequested();
 private slots:
     void refreshQuicklist();
     void reloadApplicationActions();

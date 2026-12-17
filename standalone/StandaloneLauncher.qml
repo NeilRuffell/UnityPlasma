@@ -100,6 +100,11 @@ LauncherSurface {
     trashDropEnabled: unityNativeActions && typeof unityDesktopFiles !== "undefined" && !!unityDesktopFiles
     onTrashDropRequested: urls => { if (trashDropEnabled) unityDesktopFiles.trashUrls(urls) }
     onTrashRequested: if (unityNativeActions && unityApplications) unityApplications.openTrash()
+    readonly property bool trashStateAvailable: typeof unityTrash !== "undefined" && !!unityTrash
+    trashIconName: trashStateAvailable && unityTrash.ready ? unityTrash.iconName : ""
+    trashEmpty: !trashStateAvailable || unityTrash.empty
+    trashEmptying: trashStateAvailable && unityTrash.emptying
+    onTrashEmptyRequested: if (unityNativeActions && trashStateAvailable) unityTrash.emptyTrash()
     onPinChangeRequested: (id,pinned) => {
         if (unityNativeActions && unityApplications) unityApplications.setPinned(id,pinned)
     }

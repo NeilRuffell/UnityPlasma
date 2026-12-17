@@ -26,6 +26,12 @@ Item {
     // Vertical wheel over the Workspaces icon: -1 previous, +1 next desktop.
     signal workspaceScrolled(int step)
     signal trashRequested()
+    // Live Trash state (Unity TrashLauncherIcon): theme icon name, "" keeps the
+    // fixture art. Empty Trash is requested from the Trash quicklist.
+    property string trashIconName: ""
+    property bool trashEmpty: true
+    property bool trashEmptying: false
+    signal trashEmptyRequested()
     property bool trashDropEnabled: false
     signal trashDropRequested(var urls)
     signal pinChangeRequested(string id, bool pinned)
@@ -324,6 +330,13 @@ Item {
             windows: list.map(e=>({key:e.key,caption:e.caption,active:!!e.active,pid:e.pid || 0}))
         },tip.x,tip.y)
     }
+    // TrashLauncherIcon::GetMenus, evaluated when the quicklist opens.
+    function openTrashQuicklist(anchor) {
+        if (!liveMode || !anchor || !popupHost || !trashEnabled) return
+        menuIdentity="trash"
+        const tip=tipPosition(anchor)
+        popupHost.openQuicklist("trash",{kind:"trash",empty:trashEmpty,emptying:trashEmptying},tip.x,tip.y)
+    }
     function tileFor(identity) {
         for (const repeater of [customRepeater,liveRepeater]) {
             for (let i=0;i<repeater.count;++i) {
@@ -366,6 +379,7 @@ Item {
         function onApplicationRequested(identity) { root.activateGroup(identity) }
         function onPinRequested(id,pinned) { if (id) root.pinChangeRequested(id,pinned) }
         function onQuitRequested(identity) { root.closeGroup(identity) }
+        function onTrashEmptyRequested() { if (root.trashEnabled) root.trashEmptyRequested() }
     }
     // TooltipManager input: the icon under the pointer.
     property Item hoveredTile: null
@@ -491,6 +505,9 @@ Item {
         }
         readonly property string pinKey: customPinIdentity || tileId
         readonly property bool customArt: customPinIdentity!=="" && tileId==="live"
+        // Trash in live mode: neutral Trash tile without its baked icon, plus
+        // the theme's user-trash / user-trash-full icon.
+        readonly property bool trashArt: tileId==="trash" && root.liveMode && root.trashIconName!==""
         property string groupIdentity: pin ? "pin:"+pinKey : ""
         property var groupWindows: liveTask ? root.entriesFor(groupIdentity) : pin ? root.pinEntries(pinKey) : []
         readonly property int markerCount: running ? Math.max(1,Math.min(3,groupWindows.length)) : 0
@@ -504,19 +521,19 @@ Item {
             id: tileImage
             anchors.centerIn: parent
             width: 62; height: 62
-            source: Qt.resolvedUrl("generated/tile-" + ((tile.liveTask || tile.customArt) ? "live-shell" :
+            source: Qt.resolvedUrl("generated/tile-" + (tile.trashArt ? "trash-shell" : (tile.liveTask || tile.customArt) ? "live-shell" :
                 root.liveMode && tile.pin ? tile.tileId + (tile.running ? "-running" : "-stopped") : tile.tileId) + ".png")
             smooth: true
         }
         Kirigami.Icon {
             anchors.centerIn: parent
             width: root.iconSize; height: root.iconSize
-            visible: tile.liveTask || tile.customArt
-            source: tile.taskIcon || "application-x-executable"
+            visible: tile.liveTask || tile.customArt || tile.trashArt
+            source: tile.trashArt ? root.trashIconName : tile.taskIcon || "application-x-executable"
         }
         Image {
             anchors.fill: parent
-            visible: tile.liveTask || tile.customArt
+            visible: tile.liveTask || tile.customArt || tile.trashArt
             source: root.art("shine")
         }
         Rectangle {
@@ -608,6 +625,10 @@ Item {
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             onClicked: mouse => {
                 if (dragConsumed) return
+                if (tile.tileId==="trash" && mouse.button===Qt.RightButton) {
+                    root.openTrashQuicklist(tile)
+                    return
+                }
                 if (tile.tileId==="dash" || tile.tileId==="trash") {
                     if (mouse.button===Qt.LeftButton) tile.activate()
                     return

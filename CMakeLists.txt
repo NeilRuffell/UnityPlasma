@@ -118,6 +118,7 @@ if(UNITY_STANDALONE_TEST)
         standalone/launcher-popups.cpp standalone/launcher-popups.h
         standalone/application-actions.cpp standalone/application-actions.h
         standalone/activity-session.cpp standalone/activity-session.h
+        standalone/trash-state.cpp standalone/trash-state.h
         "${protocol_header}" "${protocol_code}" "${desktop_header}" "${desktop_code}")
     set_target_properties(unityqt-shell-probe PROPERTIES AUTOMOC ON)
     unityqt_application_actions(unityqt-shell-probe)
@@ -147,6 +148,7 @@ if(UNITY_STANDALONE_TEST)
         standalone/launcher-popups.cpp standalone/launcher-popups.h
         standalone/application-actions.cpp standalone/application-actions.h
         standalone/activity-session.cpp standalone/activity-session.h
+        standalone/trash-state.cpp standalone/trash-state.h
         "${protocol_header}" "${protocol_code}" "${desktop_header}" "${desktop_code}")
     set_target_properties(unityqt-shell PROPERTIES AUTOMOC ON)
     unityqt_application_actions(unityqt-shell)
@@ -233,6 +235,13 @@ if(UNITY_STANDALONE_TEST)
             target_link_libraries(launcher-popups-test PRIVATE KF6::WindowSystem)
             target_compile_definitions(launcher-popups-test PRIVATE UNITYQT_HAVE_WINDOW_EFFECTS)
         endif()
+        # Isolated Trash backend qualification (real KIO trash worker; destructive
+        # only inside its sandbox, see qualify-standalone-launcher-trash.sh).
+        add_executable(trash-state-test tests/trash-state-test.cpp
+            standalone/trash-state.cpp standalone/trash-state.h)
+        set_target_properties(trash-state-test PROPERTIES AUTOMOC ON)
+        target_include_directories(trash-state-test PRIVATE standalone)
+        target_link_libraries(trash-state-test PRIVATE Qt6::Widgets Qt6::Test KF6::KIOCore KF6::KIOWidgets KF6::ConfigCore)
         # Offscreen fixture for the generic Plasma application actions
         # (new instance, places, recent documents, MPRIS, audio mute).
         find_package(PlasmaActivities QUIET)

@@ -33,6 +33,7 @@
 #include "workspace-backend.h"
 #include "wallpaper-controller.h"
 #include "desktop-files.h"
+#include "trash-state.h"
 #include "launcher-popups.h"
 #include "application-identity.h"
 #include "activity-session.h"
@@ -180,6 +181,9 @@ int main(int argc, char **argv)
     // com.canonical.Unity.LauncherEntry exporters (dynamic quicklists) on the session bus.
     std::unique_ptr<LauncherEntryModel> launcherEntries;
     if (live) launcherEntries=std::make_unique<LauncherEntryModel>();
+    // Launcher Trash state and Empty Trash through KIO (one per shell).
+    std::unique_ptr<TrashState> trashState;
+    if (live) trashState=std::make_unique<TrashState>();
     // The shell is the session's activity client (no plasmashell): start the
     // activity manager and leave its limbo state (activity-session.h).
     std::unique_ptr<ActivitySession> activitySession;
@@ -371,6 +375,7 @@ int main(int argc, char **argv)
                 LauncherPopupHost *launcherPopups=nullptr;
                 if (!top && live) launcherPopups=new LauncherPopupHost(view.get(),applications.get(),launcherEntries.get());
                 view->rootContext()->setContextProperty("unityLauncherPopups",launcherPopups);
+                view->rootContext()->setContextProperty("unityTrash",top ? nullptr : trashState.get());
                 WorkspaceMenu *workspaceMenu=nullptr;
                 if (!top && workspaces) workspaceMenu=new WorkspaceMenu(workspaces.get(),view.get());
                 view->rootContext()->setContextProperty("unityWorkspaceMenu",workspaceMenu);

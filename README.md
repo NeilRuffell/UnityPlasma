@@ -47,5 +47,6 @@ Read-only current-session inspection: `bash /usr/local/share/unityqt-standalone/
 - [Evidence index](docs/evidence-index.md)
 - [Launcher virtual-desktop isolation](docs/launcher-desktop-isolation.md)
 - [Launcher workspace scroll navigation](docs/launcher-workspace-scroll.md) (candidate)
+- [Launcher Trash state and quicklist](docs/launcher-trash.md)
 
 [Previous version and historical notes](https://github.com/NeilRuffell/UnityPlasma/blob/f3404f6857062049a45a75049e853ee23e215d40/README.md).
