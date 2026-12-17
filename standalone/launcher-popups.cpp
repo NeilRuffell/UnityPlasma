@@ -240,6 +240,15 @@ bool LauncherEntryModel::activate(const QString &desktopId,int itemId)
 
 // --- quicklist contents ----------------------------------------------------
 
+QList<UnityPopup::Item> buildTrashQuicklist(bool empty,bool emptying)
+{
+    UnityPopup::Item item;
+    item.key=QStringLiteral("empty-trash");
+    item.text=QStringLiteral("Empty Trash\u2026");
+    item.enabled=!empty && !emptying;
+    return {item};
+}
+
 QList<UnityPopup::Item> buildQuicklist(const QuicklistInput &input)
 {
     using UnityPopup::Item;
@@ -519,6 +528,8 @@ void LauncherPopupHost::iconClicked()
 
 QList<UnityPopup::Item> LauncherPopupHost::currentItems() const
 {
+    if (m_app.value("kind").toString()==QStringLiteral("trash"))
+        return buildTrashQuicklist(m_app.value("empty").toBool(),m_app.value("emptying").toBool());
     QuicklistInput input;
     input.name=m_app.value("name").toString();
     input.desktopId=m_app.value("desktopId").toString();
@@ -721,6 +732,7 @@ void LauncherPopupHost::activated(const QString &key)
     if (key==QStringLiteral("app")) emit applicationRequested(m_identity);
     else if (key==QStringLiteral("pin")) emit pinRequested(desktopId,!m_app.value("pinned").toBool());
     else if (key==QStringLiteral("quit")) emit quitRequested(m_identity);
+    else if (key==QStringLiteral("empty-trash")) emit trashEmptyRequested();
     else if (key.startsWith(QStringLiteral("window:"))) emit windowRequested(key.mid(7).toInt());
     else if (key.startsWith(QStringLiteral("remote:"))) {
         if (m_entries) m_entries->activate(desktopId,key.mid(7).toInt());

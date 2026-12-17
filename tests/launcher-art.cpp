@@ -111,6 +111,9 @@ int main(int argc,char **argv) {
             p.drawImage(8,8,modulate(back,t,intensity));
         }
         p.drawImage(8,8,modulate(edge,edgeTint,1));
+        // Live Trash: the same tile without its icon; the shell draws the
+        // theme's user-trash / user-trash-full icon and the shine on top.
+        if(QString::fromLatin1(e.id)=="trash" && running==e.running && !tile.save(dir.filePath("tile-trash-shell.png"))) return 6;
         p.drawImage(14,14,icon.scaled(96,96,Qt::KeepAspectRatio,Qt::SmoothTransformation));
         p.drawImage(8,8,shine);
         p.end();

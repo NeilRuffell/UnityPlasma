@@ -38,6 +38,7 @@
 #include <QQmlExpression>
 #include <QQuickItem>
 #include <QQuickView>
+#include <QIcon>
 #include <QScreen>
 #include <QSettings>
 #include <QStandardPaths>
@@ -187,9 +188,27 @@ public:
     Q_INVOKABLE void setPinned(const QString &id,bool pinned) { pinCalls.append(id+":"+(pinned?"true":"false")); }
     Q_INVOKABLE void movePinTo(const QString &,int) {}
     Q_INVOKABLE void movePin(const QString &,int) {}
-    Q_INVOKABLE void openTrash() {}
+    int trashOpened=0;
+    Q_INVOKABLE void openTrash() { ++trashOpened; }
 signals:
     void pinsChanged();
+};
+
+// TrashState stand-in (the real backend is qualified by trash-state-test).
+class MockTrash : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(bool ready MEMBER ready NOTIFY changed)
+    Q_PROPERTY(bool empty MEMBER empty NOTIFY changed)
+    Q_PROPERTY(bool emptying MEMBER emptying NOTIFY changed)
+    Q_PROPERTY(QString iconName READ iconName NOTIFY changed)
+public:
+    bool ready=true,empty=true,emptying=false;
+    int emptyCalls=0;
+    QString iconName() const { return empty ? "user-trash" : "user-trash-full"; }
+    void set(bool e,bool busy=false) { empty=e; emptying=busy; emit changed(); }
+    Q_INVOKABLE bool emptyTrash() { ++emptyCalls; return true; }
+signals:
+    void changed();
 };
 
 class MockDesktopFiles : public QObject {
@@ -314,6 +333,10 @@ void content()
     check(keys(buildQuicklist(one))=="app - pin quit","content-single-window",keys(buildQuicklist(one)));
     one.running=false;one.windows={};
     check(keys(buildQuicklist(one))=="app - pin","content-not-running",keys(buildQuicklist(one)));
+    const auto trashFull=buildTrashQuicklist(false,false),trashEmpty=buildTrashQuicklist(true,false),trashBusy=buildTrashQuicklist(false,true);
+    check(trashFull.size()==1 && trashFull[0].key=="empty-trash" && trashFull[0].text==QStringLiteral("Empty Trash\u2026")
+          && trashFull[0].kind==Item::Label && trashFull[0].enabled,"content-trash-empty-trash-row");
+    check(trashEmpty.size()==1 && !trashEmpty[0].enabled && trashBusy.size()==1 && !trashBusy[0].enabled,"content-trash-row-disabled");
 
     // Separators only between non-empty groups, never leading, trailing or doubled,
     // for every combination of groups and exporter separator noise.
@@ -443,6 +466,85 @@ void collect(QQuickItem *item,QList<QQuickItem*> &out)
     }
 }
 
+// Unity 7.4.5 TrashLauncherIcon: tooltip "Trash", left click opens Trash,
+// right click shows only "Empty Trash…", enabled when the Trash has contents.
+void trashSection(QQuickView &view,LauncherPopupHost &host,MockApplications &applications,MockTrash &trash,
+                  const QList<QQuickItem*> &tiles,const QString &out)
+{
+    QQuickItem *tile=nullptr;
+    for (auto *t:tiles) if (t->property("tileId").toString()=="trash") tile=t;
+    if (!tile) {check(false,"trash-tile-found");return;}
+    auto *ql=host.quicklist();
+    const QPoint c=tile->mapToScene(QPointF(tile->width()/2,tile->height()/2)).toPoint();
+    auto iconOf=[&]{
+        for (auto *child:tile->childItems())
+            if (QString(child->metaObject()->className()).contains("Icon") && child->isVisible()) return child->property("source").toString();
+        return QString();
+    };
+    auto iconValid=[&]{
+        for (auto *child:tile->childItems())
+            if (QString(child->metaObject()->className()).contains("Icon") && child->isVisible()) return child->property("valid").toBool();
+        return false;
+    };
+    auto tileSource=[&]{
+        for (auto *child:tile->childItems())
+            if (child->property("source").toString().contains("generated/tile-")) return child->property("source").toString();
+        return QString();
+    };
+    check(tile->property("tooltipName").toString()=="Trash","trash-tooltip-text",tile->property("tooltipName").toString());
+    check(iconOf()=="user-trash" && tileSource().endsWith("tile-trash-shell.png"),"trash-empty-theme-icon",iconOf()+" "+tileSource());
+    trash.set(false);
+    const bool emptyValid=iconValid();
+    check(waitFor([&]{return iconOf()=="user-trash-full";},1000),"trash-full-theme-icon",iconOf());
+    check(emptyValid && waitFor([&]{return iconValid();},1000),"trash-icons-resolved-by-theme",
+          QIcon::themeName()+" "+QIcon::fallbackThemeName());
+    check(qAbs(tile->width()-54)<0.01 && qAbs(tile->height()-54)<0.01,"trash-tile-geometry-unchanged",
+          QStringLiteral("%1x%2").arg(tile->width()).arg(tile->height()));
+
+    // Empty Trash with contents: enabled, single row, no identity row.
+    QTest::mouseClick(&view,Qt::RightButton,{},c);
+    check(waitFor([&]{return host.quicklistVisible();},1000),"trash-quicklist-opened");
+    auto items=ql->items();
+    check(keys(items)=="empty-trash" && items.value(0).text==QStringLiteral("Empty Trash\u2026") && items.value(0).enabled
+          && !items.value(0).bold,"trash-quicklist-unity-content",keys(items)+" "+items.value(0).text);
+    QTest::qWait(150);
+    ql->grab().save(QDir(out).filePath("trash-quicklist-full.png"));
+    check(ql->activateIndex(0),"trash-quicklist-activate");
+    check(waitFor([&]{return trash.emptyCalls==1;},1000) && !host.quicklistVisible(),"trash-empty-requested-once",
+          QString::number(trash.emptyCalls));
+    check(applications.trashOpened==0,"trash-empty-opens-no-file-manager",QString::number(applications.trashOpened));
+
+    // Running Empty Trash job: disabled, not activatable.
+    trash.set(false,true);
+    QTest::mouseClick(&view,Qt::RightButton,{},c);
+    waitFor([&]{return host.quicklistVisible();},1000);
+    items=ql->items();
+    check(keys(items)=="empty-trash" && !items.value(0).enabled && !ql->activateIndex(0) && trash.emptyCalls==1,
+          "trash-quicklist-disabled-while-emptying");
+    host.closeQuicklist();
+
+    // Empty Trash: row visible but disabled (Unity !empty_).
+    trash.set(true);
+    QTest::mouseClick(&view,Qt::RightButton,{},c);
+    waitFor([&]{return host.quicklistVisible();},1000);
+    items=ql->items();
+    check(keys(items)=="empty-trash" && !items.value(0).enabled,"trash-quicklist-disabled-when-empty");
+    QTest::qWait(150);
+    ql->grab().save(QDir(out).filePath("trash-quicklist-empty.png"));
+    QTest::keyClick(ql,Qt::Key_Escape);
+    check(!host.quicklistVisible() && trash.emptyCalls==1,"trash-quicklist-escape");
+
+    // Left click: unchanged file-manager opening of trash:/.
+    QTest::mouseClick(&view,Qt::LeftButton,{},c);
+    check(waitFor([&]{return applications.trashOpened==1;},1000) && !host.quicklistVisible(),"trash-left-click-opens-trash",
+          QString::number(applications.trashOpened));
+    // Before the first KIO listing completes, the fixture art is kept.
+    trash.ready=false; emit trash.changed();
+    check(waitFor([&]{return tileSource().endsWith("tile-trash.png");},1000),"trash-fixture-art-until-ready",tileSource());
+    trash.ready=true; emit trash.changed();
+    view.grabWindow().copy(0,int(view.height()*view.devicePixelRatio())-int(70*view.devicePixelRatio()),int(64*view.devicePixelRatio()),int(70*view.devicePixelRatio())).save(QDir(out).filePath("trash-tile.png"));
+}
+
 void launcher(const QString &uiDir,const QString &out)
 {
     MockWindows windows; MockApplications applications; MockDesktopFiles desktopFiles;
@@ -458,6 +560,8 @@ void launcher(const QString &uiDir,const QString &out)
     ctx->setContextProperty("unityWallpaperController",nullptr);
     ctx->setContextProperty("unityDashWindow",nullptr);
     ctx->setContextProperty("unityLauncherPopups",&host);
+    MockTrash trash;
+    ctx->setContextProperty("unityTrash",&trash);
     windows.desktop({{"eDP-1","D1"}},"D1");
     windows.set({win(1,"org.kde.kate","D1"),win(2,"org.kde.kate","D1",true),win(3,"org.kde.kate","D2"),win(4,"org.kde.dolphin","D1")});
     view.setResizeMode(QQuickView::SizeRootObjectToView);
@@ -616,6 +720,7 @@ void launcher(const QString &uiDir,const QString &out)
     items=ql->items();
     check(!host.quicklistVisible(),"launcher-desktop-switch-closes-quicklist",keys(items));
     host.closeQuicklist();
+    trashSection(view,host,applications,trash,tiles,out);
 }
 }
 
