@@ -90,6 +90,9 @@ LauncherSurface {
     workspaceEnabled: unityNativeActions && !!unityWorkspaces && unityWorkspaces.available
     workspaceNumber: workspaceEnabled ? unityWorkspaces.currentNumber : 0
     workspaceName: workspaceEnabled ? unityWorkspaces.currentName : ""
+    onWorkspaceScrolled: step => {
+        if (workspaceEnabled) unityWorkspaces.navigate(step)
+    }
     onWorkspacesRequested: y => {
         if (workspaceEnabled && unityWorkspaceMenu) unityWorkspaceMenu.openAt(y)
     }

@@ -1,5 +1,9 @@
 # Remaining work and acceptance gates
 
+## Launcher workspace scroll navigation — candidate, not merged, 16 December 2026
+
+Branch `claude/launcher-workspace-scroll` (from main `5f4f8d5`); shell-only, no re-login. Operator-requested enhancement, not Unity 7 parity. A vertical wheel over the Workspaces icon moves to the previous or next desktop in KWin's numerical order and honours KWin's `navigationWrappingAround`. One detent moves one desktop, a touchpad gesture moves at most one, and horizontal input does nothing. It uses the existing `WorkspaceBackend` and the same native `current` switch as the workspace menu. Host offscreen fixture: PASS at 5 DPRs. Nested KWin 6.7.5: 28/28. **Physical validation outstanding.** See [launcher-workspace-scroll.md](launcher-workspace-scroll.md).
+
 ## Plasma application actions in launcher quicklists — accepted for merge, 17 December 2026
 
 Physical qualification at `d30fd041b8c2164832596ca2860f6fd963773dfa` (16 December 2026 local): `unityplasma-standalone-application-actions-zOoqR68L.zip` reports PASS 0 (8 skipped), five host fixture scales passing, valid current activity and saved state, loaded tracker, Kate Recent Files displayed and two activation markers; operator confirmed successful opening. Earlier physical logs confirmed Dolphin new-window and Places activation and Chrome desktop actions. Media and Mute were not physically qualified; host fixture audio skipped (no private sound server), while cloud audio fixture passed as reported. Ark Recent Files was not individually retested. Operator authorized merge.
