@@ -32,11 +32,18 @@ Files changed: `containments/panel/contents/ui/PanelSurface.qml` and `standalone
 - **Application name** comes from one resolver, `ApplicationIdentity` (`standalone/application-identity.*`), exposed to the panel as `unityApplicationIdentity`. It maps a window's Wayland `app_id` and client PID to the window's desktop entry and shows that entry's localized `Name` (KService). It checks, in order:
   1. the desktop ID equal to the `app_id`, the xdg-shell convention;
   2. the desktop ID named by the client's own sandbox scope in `/proc/PID/cgroup`. snapd's `snap.<snap>.<app>-<uuid>.scope` maps to `<snap>_<app>.desktop`, and Flatpak's `app-flatpak-<id>-N.scope` maps to `<id>.desktop`. These scopes are created by snapd and Flatpak for the application itself. Ordinary `app-*.scope` units are deliberately ignored, because they can belong to the launcher or the terminal that started a process;
-  3. the single desktop entry whose `StartupWMClass` equals the `app_id`, ignoring case. If two entries match, it does not guess.
+  3. the single desktop entry whose `StartupWMClass` equals the `app_id`, ignoring case. If two entries match, this step does not guess;
+  4. the desktop ID named by the client's systemd XDG application launch scope. The forms are `app-[<launcher>-]<desktop ID>-<random>.scope` and `app-[<launcher>-]<desktop ID>[@<random>].service`, with `-` inside the ID escaped as `\x2d` ([systemd desktop environment integration](https://systemd.io/DESKTOP_ENVIRONMENTS/)). KIO and other XDG launchers create this scope for the desktop entry they start, but every child process inherits it. So it is used only when the window's process is the launch itself, and both of these must hold:
+     - it has no controlling terminal (`/proc/PID/stat` `tty_nr` is 0), which rejects programs started from a shell in a terminal's scope;
+     - every process in the scope (`/sys/fs/cgroup/<scope>/cgroup.procs`) that started before it is one of its ancestors. This rejects windows that a still-running application spawned later, and still allows a wrapper script or an exec chain.
+
+     A unique `StartupWMClass` wins over the scope. The scope can settle an ambiguous `StartupWMClass`, because it names the entry that was actually launched.
 
   `NoDisplay` entries still name their application. Without a matching entry the `app_id` is shown, and the caption only when the window publishes no `app_id` and no sandbox scope matches. Each new window identity logs one `UNITYQT_APP_IDENTITY app_id pid -> desktop-id method` journal line. There are no per-application patches, aliases, exceptions or offsets.
 
-  **Chromium root cause (17 December 2026).** The first candidate matched `app_id` only against the launcher catalog's desktop IDs and `StartupWMClass`. Ubuntu's Chromium is a snap:
+  **Chromium root cause, second correction (17 December 2026).** On the host, Chromium is not a snap. Its window has `app_id` `chromium-browser` and runs in `app-org.chromium.Chromium-235835.scope`, a launch scope that KIO created for `org.chromium.Chromium.desktop`. Steps 1–3 could not match, and step 4 did not exist, so the resolver returned none. Step 4 was added to the same resolver.
+
+  **Chromium root cause, first assumption (superseded).** The first candidate matched `app_id` only against the launcher catalog's desktop IDs and `StartupWMClass`. Ubuntu's Chromium is a snap:
   - its desktop entry is `chromium_chromium.desktop` with `StartupWMClass=chromium` ([Launchpad bug 1750243](https://bugs.launchpad.net/ubuntu/+source/chromium-browser/+bug/1750243));
   - its Wayland `app_id` is `chromium-browser`.
 
@@ -50,7 +57,12 @@ Files changed: `containments/panel/contents/ui/PanelSurface.qml` and `standalone
 
 ## Evidence
 
-Resolver fixture `tests/application-identity-test.cpp` runs on the real KService with private XDG directories that hold only fixture desktop entries. Cloud run on the extracted Kubuntu 26.10 KService (`tools/cloud-verify/run-application-identity-test.sh`): **RESULT PASS, 21/21.** It covers:
+Resolver fixture `tests/application-identity-test.cpp` runs on the real KService with private XDG directories that hold only fixture desktop entries. Cloud run on the extracted Kubuntu 26.10 KService (`tools/cloud-verify/run-application-identity-test.sh`): **RESULT PASS, 43/43.** It covers:
+- the observed `app-org.chromium.Chromium-235835.scope` with `app_id` `chromium-browser` resolving to "Chromium" for the launched process, and rejected from a terminal or as a later child of a running application;
+- generic launch scopes: localized, launcher-prefixed, escaped dash, `.service` with and without an instance, an unknown ID, a non-application unit;
+- the precedence of the exact ID and a unique `StartupWMClass` over the scope, and the scope settling an ambiguous `StartupWMClass`;
+- a terminal-launched tool and a child of a terminal tab, which are not named after the terminal;
+- the launched-process rule on synthetic process tables: leader, wrapper parent, a later child of a running app, outside the scope, a sibling started in the same tick;
 - Chromium's snap case: `app_id` `chromium-browser` resolves to `chromium_chromium.desktop` "Chromium" through its snap scope;
 - Chromium with no scope is not guessed;
 - Chromium by desktop ID and by `StartupWMClass`;
@@ -59,7 +71,7 @@ Resolver fixture `tests/application-identity-test.cpp` runs on the real KService
 - a unique `StartupWMClass` with different case, and an ambiguous one that is not guessed;
 - a Flatpak scope, including an escaped dash;
 - snap names containing dashes, and a snap service unit;
-- terminal and launcher `app-*` scopes rejected;
+- unverified launch scopes rejected;
 - an unknown snap, an empty `app_id`, no match, the live `/proc` path and the cache.
 
 Offscreen fixture `tests/panel-menu-layout-test.cpp` loads the real `StandalonePanel.qml` and `PanelSurface.qml` with mock backends and `unityNativeActions: true`, so nothing is forced for determinism. Cloud run on the extracted Kubuntu 26.10 Qt 6.11.2 runtime (`tools/cloud-verify/run-menu-layout-test.sh`): **RESULT PASS, 28/28 checks at each of DPR 1, 1.25, 1.5, 1.75 and 2.** The 28th check, that the window controls load, runs when the original artwork is staged. It covers:

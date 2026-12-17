@@ -7,7 +7,7 @@ Branch `claude/project-thread-4p3fva`; shell-only, no re-login. This is an opera
 - the global menu is always visible, starting right after the name's rendered width;
 - a maximized window shows its window controls in place of the name, with the menu at its existing position.
 
-Fonts, spacing, controls and the menu code are unchanged. The physical layout checks passed. Chromium showed `chromium-browser`, because a snap's desktop ID differs from its `app_id`; a generic app_id/PID resolver now fixes this, with a resolver fixture of 21/21. Cloud offscreen fixture: 28/28 at DPR 1–2. The first physical run failed one fixture assertion at 1.75; that was an assertion rounding defect, now fixed with no runtime change. Panel drag and icon regressions pass. **Physical validation outstanding**; command and details in [persistent-global-menu.md](persistent-global-menu.md).
+Fonts, spacing, controls and the menu code are unchanged. The physical layout checks passed. Chromium showed `chromium-browser`, because a snap's desktop ID differs from its `app_id`; a generic app_id/PID resolver now fixes this, with a resolver fixture of 43/43. On the host Chromium was not a snap, so the second round added verified systemd application launch scopes to the same resolver. Cloud offscreen fixture: 28/28 at DPR 1–2. The first physical run failed one fixture assertion at 1.75; that was an assertion rounding defect, now fixed with no runtime change. Panel drag and icon regressions pass. **Physical validation outstanding**; command and details in [persistent-global-menu.md](persistent-global-menu.md).
 
 ## Launcher icon reordering (Unity 7 animated drag) — physically accepted, not merged, 17 December 2026
 

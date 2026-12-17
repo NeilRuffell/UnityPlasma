@@ -15,7 +15,7 @@
 
 | Area | Branch | Evidence status |
 |---|---|---|
-| Persistent global menu and application name | claude/project-thread-4p3fva | Offscreen `run-application-identity-test.sh` 21/21; `run-menu-layout-test.sh` 28/28 at each of DPR 1–2 (staged artwork); host archive `unityplasma-standalone-panel-menu-1PzuMkmn.zip` at `d96da19` failed one 1.75 assertion (assertion defect, fixed); `run-drag-test.sh` PASS at DPR 1–2; `run-icon-test.sh` PASS at 1, 1.5, 2. Physical validation outstanding. [Details](persistent-global-menu.md) |
+| Persistent global menu and application name | claude/project-thread-4p3fva | Offscreen `run-application-identity-test.sh` 43/43; `run-menu-layout-test.sh` 28/28 at each of DPR 1–2 (staged artwork); host archive `unityplasma-standalone-panel-menu-1PzuMkmn.zip` at `d96da19` failed one 1.75 assertion (assertion defect, fixed); `run-drag-test.sh` PASS at DPR 1–2; `run-icon-test.sh` PASS at 1, 1.5, 2. Physical validation outstanding. [Details](persistent-global-menu.md) |
 | Launcher tooltips and quicklists; indicator/tray tooltip removal | claude/project-thread-71o2ky | Offscreen `run-launcher-popups-test.sh` 88/88 at each of DPR 1–2 plus static checks; `run-launcher-desktop-test.sh` PASS with 5/5 mutations; nested KWin `nested-launcher-popups.sh` 45/45 (scales 1 and 1.5). Physical `unityplasma-standalone-launcher-popups-aGzEhBhh.zip` at `c6f5d3c`: host fixture 5/5 scales, operator accepted; archive exit 1 (5 checker failures, reconciled as tooling defects); corrected checker gives PASS 0 with 1 inconclusive. [Details](launcher-popups.md#physical-results--16-december-2026) |
 
 ## Current physical checkpoints

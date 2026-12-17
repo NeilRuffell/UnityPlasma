@@ -203,7 +203,8 @@ PanelSurface {
     // The panel names the active application, not its document title: the
     // localized Name of the window's desktop entry, from the shell's single
     // app_id/PID resolver (standalone/application-identity.h; desktop ID, then
-    // the snap/Flatpak sandbox scope, then a unique StartupWMClass). No
+    // the snap/Flatpak sandbox scope, then a unique StartupWMClass, then a
+    // verified systemd application launch scope). No
     // per-application aliases. Without a desktop entry the app_id is shown,
     // and the caption only when the window publishes no app_id at all.
     function applicationName(row) {
