@@ -1,0 +1,4 @@
+[Desktop Entry]
+Type=Application
+Name=Audio Fixture
+Exec=sh -c 'echo audio > "@MARKER@"'

@@ -15,9 +15,9 @@ OUT=$SP/launcher-popups-test
 rm -rf "$B" "$OUT"; mkdir -p "$B/ui/generated" "$OUT"; cd "$B"
 Q=$S/usr/include/x86_64-linux-gnu/qt6
 INC="-I$B -I$SRC/standalone -I$Q -I$S/usr/lib/x86_64-linux-gnu/qt6/mkspecs/linux-g++"
-for m in QtCore QtGui QtDBus QtWidgets QtQml QtQuick QtTest QtQmlIntegration QtQmlMeta QtQmlModels QtOpenGL QtNetwork; do INC="$INC -I$Q/$m"; done
+for m in QtCore QtGui QtDBus QtWidgets QtQml QtQuick QtTest QtQmlIntegration QtQmlMeta QtQmlModels QtOpenGL QtNetwork QtXml; do INC="$INC -I$Q/$m"; done
 INC="$INC -I$Q/QtGui/6.11.2 -I$Q/QtGui/6.11.2/QtGui"
-for k in KConfig KConfigCore KCoreAddons KService KIO KIOCore KIOGui KJobWidgets KWindowSystem; do INC="$INC -I$S/usr/include/KF6/$k"; done
+for k in KConfig KConfigCore KCoreAddons KService KIO KIOCore KIOGui KIOFileWidgets KIOWidgets KJobWidgets KWindowSystem KBookmarks KCompletion KWidgetsAddons Solid; do INC="$INC -I$S/usr/include/KF6/$k"; done
 MOC="$R $S/usr/lib/qt6/libexec/moc $INC -I$S/usr/include"
 CXX="g++ -std=c++20 -fPIC -O1 -Wall -Wextra -Wno-deprecated-declarations -DQT_NO_DEBUG -DQT_GUI_LIB -DQT_WIDGETS_LIB -DQT_TESTLIB_LIB -DUNITYQT_HAVE_WINDOW_EFFECTS $INC -idirafter $S/usr/include"
 $MOC -o launcher-popups-test.moc "$SRC/tests/launcher-popups-test.cpp"
@@ -27,12 +27,14 @@ for f in unity-popup launcher-popups application-catalog; do
   $CXX -c moc_$f.cpp -o moc_$f.o & $CXX -c "$SRC/standalone/$f.cpp" -o $f.o & wait
   objs+=(moc_$f.o $f.o)
 done
+$CXX -I$S/usr/include/KF6/Solid/solid -c "$SRC/standalone/application-actions.cpp" -o application-actions.o
+objs+=(application-actions.o)
 $CXX -c "$SRC/tests/launcher-popups-test.cpp" -o launcher-popups-test.o
 g++ -o launcher-popups-test launcher-popups-test.o "${objs[@]}" -L$S/usr/lib/x86_64-linux-gnu \
-  -lKF6Service -lKF6KIOGui -lKF6KIOCore -lKF6ConfigCore -lKF6CoreAddons -lKF6WindowSystem \
+  -lKF6Service -lKF6KIOGui -lKF6KIOFileWidgets -lKF6KIOCore -lKF6ConfigCore -lKF6CoreAddons -lKF6WindowSystem \
   -lQt6Test -lQt6Quick -lQt6Qml -lQt6Widgets -lQt6Gui -lQt6DBus -lQt6Core \
   -Wl,-rpath-link,$S/usr/lib/x86_64-linux-gnu -Wl,-rpath-link,$S/lib/x86_64-linux-gnu -Wl,--unresolved-symbols=ignore-in-shared-libs
-cp "$SRC/containments/launcher/contents/ui/LauncherSurface.qml" "$SRC/standalone/StandaloneLauncher.qml" ui/
+cp "$SRC/containments/launcher/contents/ui/LauncherSurface.qml" "$SRC/standalone/StandaloneLauncher.qml" "$SRC/standalone/LauncherMediaPlayers.qml" ui/
 echo 'var files = {};' > ui/generated/assets.js
 FIXTURE=org.unityqt.popupfixture.desktop
 rc=0

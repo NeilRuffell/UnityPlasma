@@ -83,7 +83,7 @@ start_shell() {
         return 1
     fi
     awk '$6 ~ /^\/usr\/.*\.so/ {print $6}' "/proc/$pid/maps" | sort -u > "$dest/runtime-library-paths.txt"
-    ! grep -Ei '/lib(plasma|KF6Plasma)' "$dest/runtime-library-paths.txt"
+    ! grep -Ei '/lib(plasma\.so|plasmaquick\.so|KF6Plasma)' "$dest/runtime-library-paths.txt"
 }
 stop_shell() {
     local dest="$1" rc=0
@@ -212,7 +212,7 @@ if [[ "${UNITYQT_APP_GATE:-}" == 1 ]]; then
     done
     dash_request 9 observe
     awk '$6 ~ /^\/usr\/.*\.so/ {print $6}' "/proc/$pid/maps" | sort -u > "$dir/after/dash-runtime-library-paths.txt"
-    ! grep -Ei '/lib(plasma|KF6Plasma)' "$dir/after/dash-runtime-library-paths.txt"
+    ! grep -Ei '/lib(plasma\.so|plasmaquick\.so|KF6Plasma)' "$dir/after/dash-runtime-library-paths.txt"
     python3 "$root/tools/check-standalone-dash.py" "$dir" > "$dir/dash-check.log" 2>&1
 fi
 if [[ "${UNITYQT_DESKTOP_GATE:-}" == 1 ]]; then
@@ -243,7 +243,7 @@ PY
         sleep 1
     done
     awk '$6 ~ /^\/usr\/.*\.so/ {print $6}' "/proc/$pid/maps" | sort -u > "$dir/after/menu-runtime-library-paths.txt"
-    ! grep -Ei '/lib(plasma|KF6Plasma|taskmanager)' "$dir/after/menu-runtime-library-paths.txt"
+    ! grep -Ei '/lib(plasma\.so|plasmaquick\.so|KF6Plasma|taskmanager)' "$dir/after/menu-runtime-library-paths.txt"
     menu_rc=0
     python3 "$root/tools/check-standalone-menu.py" "$dir" > "$dir/menu-check.log" 2>&1 || menu_rc=$?
 fi
@@ -265,7 +265,7 @@ if [[ "${UNITYQT_TRAY_GATE:-}" == 1 ]]; then
         sleep 1
     done
     awk '$6 ~ /^\/usr\/.*\.so/ {print $6}' "/proc/$pid/maps" | sort -u > "$dir/after/tray-runtime-library-paths.txt"
-    ! grep -Ei '/lib(plasma|KF6Plasma|taskmanager)' "$dir/after/tray-runtime-library-paths.txt"
+    ! grep -Ei '/lib(plasma\.so|plasmaquick\.so|KF6Plasma|taskmanager)' "$dir/after/tray-runtime-library-paths.txt"
     python3 "$root/tools/check-standalone-tray.py" "$dir" > "$dir/tray-check.log" 2>&1 || tray_rc=$?
 fi
 if [[ "${UNITYQT_SESSION_CONTROLS_GATE:-}" == 1 ]]; then
@@ -315,7 +315,7 @@ if [[ "${UNITYQT_RELEASE_GATE:-}" == 1 ]]; then
     snapshot "$dir/release" release
     heartbeat > "$dir/release/heartbeat.txt"
     awk '$6 ~ /^\/usr\/.*\.so/ {print $6}' "/proc/$pid/maps" | sort -u > "$dir/release/runtime-library-paths.txt"
-    if grep -Ei '/lib(plasma|KF6Plasma|taskmanager)' "$dir/release/runtime-library-paths.txt"; then exit 1; fi
+    if grep -Ei '/lib(plasma\.so|plasmaquick\.so|KF6Plasma|taskmanager)' "$dir/release/runtime-library-paths.txt"; then exit 1; fi
     python3 "$root/tools/check-standalone-release.py" "$dir" > "$dir/release-check.log" 2>&1
     kill "$pid"
     release_rc=0; wait "$pid" || release_rc=$?

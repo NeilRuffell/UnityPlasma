@@ -1,5 +1,7 @@
 #include "launcher-popups.h"
 #include "application-catalog.h"
+#include "application-actions.h"
+#include <QMetaProperty>
 #include <QDBusArgument>
 #include <QDBusMessage>
 #include <QDBusObjectPath>
@@ -277,6 +279,13 @@ QList<UnityPopup::Item> buildQuicklist(const QuicklistInput &input)
         item.text=row.value("text").toString();
         if (!item.text.isEmpty()) actions.append(item);
     }
+    if (input.newInstance) {
+        // Plasma ContextMenu startNewInstanceItem (CanLaunchNewInstance).
+        Item item;
+        item.key=QStringLiteral("new-instance");
+        item.text=QStringLiteral("Open New Window");
+        actions.append(item);
+    }
     // Separators only where required: none leading, trailing or repeated.
     QList<Item> compact;
     for (const auto &item:actions) {
@@ -285,6 +294,65 @@ QList<UnityPopup::Item> buildQuicklist(const QuicklistInput &input)
     }
     while (!compact.isEmpty() && compact.last().kind==Item::Separator) compact.removeLast();
     if (!compact.isEmpty()) groups.append(compact);
+
+    // Plasma loadDynamicLaunchActions: places for file managers, otherwise
+    // recent documents. Unity has no section headings; the heading is a
+    // disabled row so the group stays identifiable without new artwork.
+    auto heading=[](const QString &key,const QString &text){
+        Item item; item.key=key; item.text=text; item.enabled=false; item.accel=false; return item;
+    };
+    auto plain=[](const QString &key,const QString &text){
+        Item item; item.key=key; item.text=text; item.accel=false;
+        item.maxWidth=UnityPopup::MaximumWindowLabelWidth; return item;
+    };
+    QList<Item> documents;
+    if (!input.places.isEmpty()) {
+        documents.append(heading(QStringLiteral("heading:places"),QStringLiteral("Places")));
+        for (int i=0;i<input.places.size();++i) {
+            const auto row=input.places[i].toMap();
+            if (row.value("groupStart").toBool()) {Item sep;sep.kind=Item::Separator;documents.append(sep);}
+            documents.append(plain(QStringLiteral("place:")+QString::number(i),row.value("title").toString()));
+        }
+        if (input.morePlaces>0)
+            documents.append(plain(QStringLiteral("places:more"),input.morePlaces==1 ? QStringLiteral("1 more Place…")
+                                   : QStringLiteral("%1 more Places…").arg(input.morePlaces)));
+    } else if (!input.recents.isEmpty()) {
+        documents.append(heading(QStringLiteral("heading:recent"),input.recentTitle));
+        for (int i=0;i<input.recents.size();++i)
+            documents.append(plain(QStringLiteral("recent:")+QString::number(i),input.recents[i].toMap().value("title").toString()));
+        Item sep; sep.kind=Item::Separator; documents.append(sep);
+        documents.append(plain(QStringLiteral("recent:forget"),input.forgetTitle));
+    }
+    if (!documents.isEmpty()) groups.append(documents);
+
+    // Plasma media controls (Mpris2Model::playerForLauncherUrl), shown only
+    // for at most one window, and Mute for an application with audio streams.
+    QList<Item> media;
+    const auto &m=input.media;
+    if (!m.isEmpty() && m.value("canControl").toBool() && input.windows.size()<=1) {
+        const bool playing=m.value("playing").toBool();
+        Item previous=plain(QStringLiteral("media:previous"),QStringLiteral("Previous Track"));
+        previous.enabled=m.value("canGoPrevious").toBool();
+        const bool pause=playing && m.value("canPause").toBool();
+        Item play=plain(QStringLiteral("media:playpause"),pause ? QStringLiteral("Pause") : QStringLiteral("Play"));
+        play.enabled=playing ? m.value("canPause").toBool() : m.value("canPlay").toBool();
+        Item next=plain(QStringLiteral("media:next"),QStringLiteral("Next Track"));
+        next.enabled=m.value("canGoNext").toBool();
+        Item stop=plain(QStringLiteral("media:stop"),QStringLiteral("Stop"));
+        stop.enabled=m.value("canStop").toBool();
+        media<<previous<<play<<next<<stop;
+        // "If we don't have a window associated with the player but we can
+        // raise it": only a launcher item, which never offers a new instance.
+        if (!input.running && !input.newInstance && m.value("canRaise").toBool())
+            media.append(plain(QStringLiteral("media:raise"),QStringLiteral("Restore")));
+    }
+    if (input.audio>=0) {
+        Item mute=plain(QStringLiteral("audio:mute"),QStringLiteral("Mute"));
+        mute.kind=Item::Check;
+        mute.active=input.audio==1;
+        media.append(mute);
+    }
+    if (!media.isEmpty()) groups.append(media);
 
     Item identity;
     identity.key=QStringLiteral("app");
@@ -324,6 +392,13 @@ QList<UnityPopup::Item> buildQuicklist(const QuicklistInput &input)
         quit.key=quitKey.isEmpty() ? QStringLiteral("quit") : quitKey;
         quit.text=QStringLiteral("Quit");
         shell.append(quit);
+    } else if (!input.media.isEmpty() && input.media.value("canControl").toBool() && input.media.value("canQuit").toBool()) {
+        // Plasma: a player without a window that can quit gets Quit; it takes
+        // the place of the shell Quit, so there is never more than one.
+        Item quit;
+        quit.key=QStringLiteral("media:quit");
+        quit.text=QStringLiteral("Quit");
+        shell.append(quit);
     }
     if (!shell.isEmpty()) groups.append(shell);
 
@@ -341,6 +416,9 @@ LauncherPopupHost::LauncherPopupHost(QWindow *launcher,ApplicationCatalog *catal
     : QObject(launcher),m_launcher(launcher),m_catalog(catalog),m_entries(entries)
 {
     m_tooltip=new UnityPopup::Tooltip(launcher);
+    // Connect to the sound server once, so streams are known before the first
+    // quicklist opens; afterwards PulseAudio events only, no polling.
+    ApplicationActions::audioAvailable();
     m_quicklist=new UnityPopup::Quicklist(launcher);
     // TooltipManager TOOLTIPS_SHOW_TIMEOUT_LENGTH.
     m_hoverTimer.setSingleShot(true);
@@ -439,6 +517,22 @@ QList<UnityPopup::Item> LauncherPopupHost::currentItems() const
         if (m_entries) input.remoteRows=m_entries->quicklist(input.desktopId);
         if (m_catalog) input.desktopActions=m_catalog->desktopActions(input.desktopId);
     }
+    input.newInstance=m_newInstance;
+    input.places=m_placeRows;
+    input.morePlaces=m_morePlaces;
+    for (const auto &recent:m_recents) input.recents.append(QVariantMap{{"title",recent.first.isLocalFile() && !recent.first.fileName().isEmpty()
+        ? recent.first.fileName() : recent.first.toDisplayString()}});
+    input.recentTitle=m_recentTitle;
+    input.forgetTitle=m_forgetTitle;
+    if (m_player) {
+        static const char *names[]={"canControl","canGoPrevious","canGoNext","canPlay","canPause","canStop","canQuit","canRaise"};
+        for (const char *name:names) input.media.insert(QString::fromLatin1(name),m_player->property(name).toBool());
+        // Mpris::PlaybackStatus::Playing
+        input.media.insert("playing",m_player->property("playbackStatus").toInt()==2);
+    }
+    int streams=0,muted=0;
+    for (const auto &stream:m_streams) if (stream) {++streams; if (stream->property("muted").toBool()) ++muted;}
+    if (streams) input.audio=muted==streams ? 1 : 0;
     return buildQuicklist(input);
 }
 
@@ -451,6 +545,8 @@ bool LauncherPopupHost::openQuicklist(const QString &identity,const QVariantMap 
     m_app=app;
     const QString desktopId=app.value("desktopId").toString();
     if (m_entries && !desktopId.isEmpty()) m_entries->aboutToShow(desktopId);
+    m_anchor=QPoint(anchorX,anchorY);
+    collectApplicationActions();
     const auto items=currentItems();
     // The launcher layer surface is anchored to its output's bottom edge, so
     // its height is the monitor bottom in launcher coordinates.
@@ -458,6 +554,138 @@ bool LauncherPopupHost::openQuicklist(const QString &identity,const QVariantMap 
     qInfo().noquote()<<"UNITYQT_QUICKLIST_OPEN"<<QJsonDocument(QJsonObject::fromVariantMap(evidence())).toJson(QJsonDocument::Compact);
     emit stateChanged();
     return shown;
+}
+
+void LauncherPopupHost::watch(QObject *object,const QList<const char *> &properties)
+{
+    if (!object) return;
+    const QMetaObject *meta=object->metaObject();
+    const int slot=metaObject()->indexOfMethod("refreshQuicklist()");
+    for (const char *name:properties) {
+        const int index=meta->indexOfProperty(name);
+        if (index<0) continue;
+        const QMetaMethod notify=meta->property(index).notifySignal();
+        if (notify.isValid()) m_watches.append(connect(object,notify,this,metaObject()->method(slot)));
+    }
+    m_watches.append(connect(object,&QObject::destroyed,this,&LauncherPopupHost::refreshQuicklist));
+}
+
+void LauncherPopupHost::refreshQuicklist()
+{
+    // Player capabilities, playback state and mute follow the live models
+    // while the quicklist is open, as Plasma's bindings do.
+    if (!quicklistVisible()) return;
+    m_quicklist->updateItems(currentItems());
+    qInfo().noquote()<<"UNITYQT_QUICKLIST_UPDATE"<<QJsonDocument(QJsonObject::fromVariantMap(evidence())).toJson(QJsonDocument::Compact);
+}
+
+void LauncherPopupHost::collectApplicationActions()
+{
+    for (const auto &c:std::as_const(m_watches)) disconnect(c);
+    m_watches.clear();
+    m_newInstance=false;
+    m_placeRows.clear(); m_placeUrls.clear(); m_morePlaces=0;
+    m_recents.clear(); m_recentAgent.clear();
+    m_player=nullptr; m_streams.clear();
+    const QString desktopId=m_app.value("desktopId").toString();
+    const KService::Ptr service=m_catalog && !desktopId.isEmpty() ? m_catalog->service(desktopId) : KService::Ptr();
+    const QVariantList windows=m_app.value("windows").toList();
+    const bool running=m_app.value("running").toBool();
+    QStringList capabilities;
+    if (service) {
+        // CanLaunchNewInstance is a window-task role; launcher items report false.
+        m_newInstance=running && ApplicationActions::canLaunchNewInstance(service);
+        const auto places=ApplicationActions::places(service,m_showAllPlaces);
+        for (const auto &place:places.rows) {
+            m_placeRows.append(QVariantMap{{"title",place.title},{"groupStart",place.groupStart}});
+            m_placeUrls.append(place.url);
+        }
+        m_morePlaces=places.more;
+        if (places.rows.isEmpty()) {
+            const auto recents=ApplicationActions::recentDocuments(service);
+            for (const auto &recent:recents.rows) m_recents.append({recent.url,recent.mimeType});
+            m_recentAgent=recents.agent;
+            m_recentTitle=ApplicationActions::recentTitle(recents.kind);
+            m_forgetTitle=ApplicationActions::forgetTitle(recents.kind);
+        }
+    }
+    if (m_mediaPlayers && !desktopId.isEmpty()) {
+        QVariant player;
+        const uint pid=windows.size()==1 ? windows.first().toMap().value("pid").toUInt() : 0;
+        QMetaObject::invokeMethod(m_mediaPlayers,"playerFor",Q_RETURN_ARG(QVariant,player),
+                                  Q_ARG(QVariant,desktopId),Q_ARG(QVariant,pid));
+        m_player=player.value<QObject *>();
+        watch(m_player,{"canControl","canGoPrevious","canGoNext","canPlay","canPause","canStop","canQuit","canRaise","playbackStatus"});
+    }
+    if (!windows.isEmpty()) {
+        // Task.qml: only window tasks have audio streams.
+        QVariantList pids;
+        for (const auto &w:windows) pids.append(w.toMap().value("pid"));
+        for (QObject *stream:ApplicationActions::audioStreams(desktopId,m_app.value("name").toString(),pids)) {
+            m_streams.append(stream);
+            watch(stream,{"muted"});
+        }
+    }
+    if (m_newInstance) capabilities<<"new-instance";
+    if (!m_placeUrls.isEmpty()) capabilities<<"places";
+    if (!m_recents.isEmpty()) capabilities<<"recent";
+    if (m_player) capabilities<<"media";
+    if (!m_streams.isEmpty()) capabilities<<"audio";
+    qInfo().noquote()<<"UNITYQT_APPLICATION_ACTIONS"<<QJsonDocument(QJsonObject{{"desktopId",desktopId},
+        {"capabilities",QJsonArray::fromStringList(capabilities)},{"mediaModel",m_mediaPlayers!=nullptr},
+        {"audioModel",ApplicationActions::audioAvailable()}}).toJson(QJsonDocument::Compact);
+}
+
+void LauncherPopupHost::activateApplicationAction(const QString &key,const QString &desktopId)
+{
+    const KService::Ptr service=m_catalog ? m_catalog->service(desktopId) : KService::Ptr();
+    bool ok=false;
+    if (key==QStringLiteral("new-instance")) {
+        // WaylandTasksModel::requestNewInstance -> runApp: ApplicationLauncherJob(service).
+        ok=m_catalog && m_catalog->launch(desktopId);
+    } else if (key.startsWith(QStringLiteral("place:"))) {
+        const int i=key.mid(6).toInt();
+        if (m_catalog && service && i>=0 && i<m_placeUrls.size())
+            ok=m_catalog->launchService(desktopId,service,{m_placeUrls[i]});
+    } else if (key==QStringLiteral("places:more")) {
+        // Backend::showAllPlaces reopens the menu with every place.
+        const QString identity=m_identity;
+        const QVariantMap app=m_app;
+        const QPoint anchor=m_anchor;
+        QTimer::singleShot(0,this,[this,identity,app,anchor]{
+            m_showAllPlaces=true;
+            openQuicklist(identity,app,anchor.x(),anchor.y());
+            m_showAllPlaces=false;
+        });
+        ok=true;
+    } else if (key==QStringLiteral("recent:forget")) {
+        ApplicationActions::forgetRecentDocuments(m_recentAgent);
+        ok=!m_recentAgent.isEmpty();
+    } else if (key.startsWith(QStringLiteral("recent:"))) {
+        const int i=key.mid(7).toInt();
+        if (m_catalog && service && i>=0 && i<m_recents.size()) {
+            const auto handler=ApplicationActions::serviceForRecent(service,m_recents[i].second);
+            if (handler) ok=m_catalog->launchService(desktopId,handler,{m_recents[i].first});
+        }
+    } else if (key.startsWith(QStringLiteral("media:"))) {
+        static const QHash<QString,const char *> methods{{"media:previous","Previous"},{"media:next","Next"},
+            {"media:stop","Stop"},{"media:quit","Quit"},{"media:raise","Raise"}};
+        if (m_player) {
+            const char *method=methods.value(key,nullptr);
+            if (key==QStringLiteral("media:playpause")) {
+                const bool playing=m_player->property("playbackStatus").toInt()==2;
+                method=playing && m_player->property("canPause").toBool() ? "Pause" : "Play";
+            }
+            ok=method && QMetaObject::invokeMethod(m_player,method);
+        }
+    } else if (key==QStringLiteral("audio:mute")) {
+        // Task.toggleMuted: unmute all if all are muted, else mute all.
+        bool allMuted=!m_streams.isEmpty();
+        for (const auto &stream:m_streams) if (stream && !stream->property("muted").toBool()) allMuted=false;
+        for (const auto &stream:m_streams)
+            if (stream) ok=stream->setProperty("muted",!allMuted) || ok;
+    }
+    qInfo()<<"UNITYQT_APPLICATION_ACTION_ACTIVATE"<<desktopId<<key<<ok;
 }
 
 void LauncherPopupHost::closeQuicklist()
@@ -478,7 +706,7 @@ void LauncherPopupHost::activated(const QString &key)
         if (m_entries) m_entries->activate(desktopId,key.mid(7).toInt());
     } else if (key.startsWith(QStringLiteral("action:"))) {
         if (m_catalog) m_catalog->launchAction(desktopId,key.mid(7));
-    }
+    } else activateApplicationAction(key,desktopId);
 }
 
 QVariantMap LauncherPopupHost::evidence() const

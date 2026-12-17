@@ -8,6 +8,7 @@
 #include <QPointer>
 #include <QSet>
 #include <QByteArray>
+#include <QUrl>
 
 class ApplicationCatalog final : public QObject {
     Q_OBJECT
@@ -41,6 +42,11 @@ public:
     // [{name, text, icon}]. Executed through KIO, never by parsing Exec.
     Q_INVOKABLE QVariantList desktopActions(const QString &identity) const;
     Q_INVOKABLE bool launchAction(const QString &identity,const QString &action);
+    // Resolved catalog service (null if unknown or NoDisplay).
+    KService::Ptr service(const QString &identity) const {return m_services.value(identity);}
+    // ApplicationLauncherJob(service) with URLs, behind the launch gate of
+    // `identity` (the launcher application the action belongs to).
+    bool launchService(const QString &identity,const KService::Ptr &service,const QList<QUrl> &urls);
 signals:
     void launchStatusChanged();
     void pinsChanged();

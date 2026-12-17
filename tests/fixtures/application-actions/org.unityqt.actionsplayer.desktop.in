@@ -1,0 +1,4 @@
+[Desktop Entry]
+Type=Application
+Name=Player Fixture
+Exec=sh -c 'echo player > "@MARKER@"'

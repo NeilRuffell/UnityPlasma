@@ -55,6 +55,21 @@ if(UNITY_STANDALONE_TEST)
     # Compositor blur behind Unity popups (KWindowEffects), as Unity's blurred
     # CairoBaseWindow background; without it the documented opaque tint is used.
     find_package(KF6WindowSystem QUIET)
+    # Plasma's recent-documents source for launcher quicklists (optional; the
+    # quicklist omits recent documents without it, see docs/application-actions.md).
+    find_package(PlasmaActivitiesStats QUIET)
+    # Per-application audio streams for the quicklist Mute row (optional).
+    find_package(KF6PulseAudioQt QUIET)
+    function(unityqt_application_actions target)
+        if(TARGET KF6::PulseAudioQt)
+            target_link_libraries(${target} PRIVATE KF6::PulseAudioQt)
+            target_compile_definitions(${target} PRIVATE UNITYQT_HAVE_PULSEAUDIO_QT)
+        endif()
+        if(TARGET Plasma::ActivitiesStats)
+            target_link_libraries(${target} PRIVATE Plasma::ActivitiesStats)
+            target_compile_definitions(${target} PRIVATE UNITYQT_HAVE_ACTIVITY_STATS)
+        endif()
+    endfunction()
     enable_language(C)
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client)
@@ -96,8 +111,10 @@ if(UNITY_STANDALONE_TEST)
         standalone/desktop-files.cpp standalone/desktop-files.h
         standalone/unity-popup.cpp standalone/unity-popup.h
         standalone/launcher-popups.cpp standalone/launcher-popups.h
+        standalone/application-actions.cpp standalone/application-actions.h
         "${protocol_header}" "${protocol_code}" "${desktop_header}" "${desktop_code}")
     set_target_properties(unityqt-shell-probe PROPERTIES AUTOMOC ON)
+    unityqt_application_actions(unityqt-shell-probe)
     if(TARGET KF6::WindowSystem)
         target_link_libraries(unityqt-shell-probe PRIVATE KF6::WindowSystem)
         target_compile_definitions(unityqt-shell-probe PRIVATE UNITYQT_HAVE_WINDOW_EFFECTS)
@@ -121,8 +138,10 @@ if(UNITY_STANDALONE_TEST)
         standalone/desktop-files.cpp standalone/desktop-files.h
         standalone/unity-popup.cpp standalone/unity-popup.h
         standalone/launcher-popups.cpp standalone/launcher-popups.h
+        standalone/application-actions.cpp standalone/application-actions.h
         "${protocol_header}" "${protocol_code}" "${desktop_header}" "${desktop_code}")
     set_target_properties(unityqt-shell PROPERTIES AUTOMOC ON)
+    unityqt_application_actions(unityqt-shell)
     target_compile_definitions(unityqt-shell PRIVATE UNITYQT_RELEASE_RUNTIME)
     if(TARGET KF6::WindowSystem)
         target_link_libraries(unityqt-shell PRIVATE KF6::WindowSystem)
@@ -166,14 +185,35 @@ if(UNITY_STANDALONE_TEST)
         add_executable(launcher-popups-test tests/launcher-popups-test.cpp
             standalone/unity-popup.cpp standalone/unity-popup.h
             standalone/launcher-popups.cpp standalone/launcher-popups.h
+            standalone/application-actions.cpp standalone/application-actions.h
             standalone/application-catalog.cpp standalone/application-catalog.h)
         set_target_properties(launcher-popups-test PROPERTIES AUTOMOC ON)
+        unityqt_application_actions(launcher-popups-test)
         target_include_directories(launcher-popups-test PRIVATE standalone)
         target_link_libraries(launcher-popups-test PRIVATE Qt6::Quick Qt6::Widgets Qt6::DBus Qt6::Test
-            KF6::Service KF6::KIOGui KF6::ConfigCore)
+            KF6::Service KF6::KIOGui KF6::KIOFileWidgets KF6::ConfigCore)
         if(TARGET KF6::WindowSystem)
             target_link_libraries(launcher-popups-test PRIVATE KF6::WindowSystem)
             target_compile_definitions(launcher-popups-test PRIVATE UNITYQT_HAVE_WINDOW_EFFECTS)
+        endif()
+        # Offscreen fixture for the generic Plasma application actions
+        # (new instance, places, recent documents, MPRIS, audio mute).
+        find_package(PlasmaActivities QUIET)
+        if(TARGET Plasma::ActivitiesStats AND TARGET Plasma::Activities AND TARGET KF6::PulseAudioQt)
+            add_executable(application-actions-test tests/application-actions-test.cpp
+                standalone/unity-popup.cpp standalone/unity-popup.h
+                standalone/launcher-popups.cpp standalone/launcher-popups.h
+                standalone/application-actions.cpp standalone/application-actions.h
+                standalone/application-catalog.cpp standalone/application-catalog.h)
+            set_target_properties(application-actions-test PROPERTIES AUTOMOC ON)
+            unityqt_application_actions(application-actions-test)
+            target_include_directories(application-actions-test PRIVATE standalone)
+            target_link_libraries(application-actions-test PRIVATE Qt6::Quick Qt6::Widgets Qt6::DBus Qt6::Test
+                Plasma::Activities KF6::Service KF6::KIOGui KF6::KIOFileWidgets KF6::ConfigCore)
+            if(TARGET KF6::WindowSystem)
+                target_link_libraries(application-actions-test PRIVATE KF6::WindowSystem)
+                target_compile_definitions(application-actions-test PRIVATE UNITYQT_HAVE_WINDOW_EFFECTS)
+            endif()
         endif()
     endif()
     # libunity-style LauncherEntry/D-BusMenu exporter for physical qualification.

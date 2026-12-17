@@ -96,3 +96,17 @@ the Depends of `kwin-wayland` and `kwin-common` resolved into the sysroot
 (`sysroot.py` with those dependency names).
 
     tools/cloud-verify/nested-launcher-reorder.sh $BIN $BASELINE_UI $UNITY_CLOUD_DIR/nested-reorder
+
+## Plasma application actions in quicklists
+
+Additionally extract `libplasmaactivitiesstats-dev libplasmaactivities-dev kactivitymanagerd
+libqt6sql6-sqlite libkf6pulseaudioqt-dev pulseaudio pulseaudio-utils qt6-base-private-dev` (sysroot.py),
+and copy only `usr/lib/x86_64-linux-gnu/qt6/qml/org/kde/plasma/private/mpris` from the
+`plasma-workspace` deb. If `mkspecs/linux-g++/qplatformdefs.h` is missing, take it and
+`mkspecs/common/posix/qplatformdefs.h` from qtbase v6.11.2. Then:
+
+    tools/cloud-verify/run-application-actions-test.sh
+
+Five scales; per scale a private bus, the real kactivitymanagerd, a private PulseAudio
+server with one pacat stream, and the real libkmpris QML module. See
+[application-actions.md](../../docs/application-actions.md).
