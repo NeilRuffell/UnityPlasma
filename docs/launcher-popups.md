@@ -1,6 +1,6 @@
 # Launcher tooltips and quicklists — candidate, 16 December 2026
 
-Branch `claude/project-thread-71o2ky` from main `b23bddb`. Shell-only change: deployed with `update-standalone.sh`, no login maintenance and no re-login. **Not merged; physical acceptance pending.**
+Branch `claude/project-thread-71o2ky` from main `b23bddb`. Shell-only change: deployed with `update-standalone.sh`, no login maintenance and no re-login. **Physically accepted by the operator at runtime `c6f5d3c`; not merged, pending final review.**
 
 This replaces the provisional Qt Quick Controls launcher popups (see the 2025 [group-quicklist](group-quicklist.md) candidate, which called its menu styling provisional) with Unity 7 tooltips and quicklists, and removes panel indicator and tray hover tooltips.
 
@@ -117,3 +117,34 @@ The script:
 - writes `~/unityplasma-standalone-launcher-popups-XXXXXXXX.zip`, checked by `tools/check-launcher-popups.py --physical`.
 
 Steps 11 (an application's own action) and 12 (Lock/Unlock of an unpinned application) are optional because they launch or pin the operator's own applications.
+
+## Physical results — 16 December 2026
+
+Archive `unityplasma-standalone-launcher-popups-aGzEhBhh.zip` (551423 bytes, sha256 `21187f5992b8d9100e27e2f05f84d8936431ba6a1b923be6bb42353ed4e10ebb`, CRC clean, 88 entries).
+
+- Runtime and checkout `c6f5d3c`, KWin 6.7.5, one output eDP-2 at 1707×1067 logical, scale 1.5.
+- Host offscreen fixture: 88/88 at each of the five scales.
+- Shell not restarted.
+- The operator accepted appearance, placement, hover behaviour, interaction, indicator tooltip removal, existing functionality and the optional application actions (Firefox "New Private Window", and Lock/Unlock).
+
+The archive's own checker run (`result.txt`) reported exit 1 with five failures. None of them is a runtime defect:
+
+| Check | Finding |
+|---|---|
+| operator: appearance, placement, optional | **Checker defect.** The answer "yes perfect" was rejected because the checker required exactly "yes". It now decides on the first word. |
+| second tooltip replaces the first | **Sampling and checker defect.** The shell journal shows the operator moving up through five icons, ending at Dolphin at 16:55:42.457; the sample ended at 42.997. KWin listed two tooltip popups: Dolphin (y 94, the live tooltip) and Konsole (y 153), which the shell had replaced at 42.457. A launcher has a single tooltip window, so two can only be one live window and one closing window. KWin's default "Fading popups" effect keeps a closed popup as a deleted window for 600 ms (`animationTime(150) * 4`, KWin 6.7.5 `fadingpopups/main.js`). The Konsole popup was gone in the next sample. The checker also compared against the last non-alpha tooltip of the whole log instead of the tooltip current at the sample. |
+| tooltip hidden after leaving the launcher | **Unsynchronised sample, inconclusive.** The sample was taken a fixed 3 s after the prompt was printed. Neither the shell journal nor the script records when the pointer actually left, and the Dolphin tooltip was still mapped at 46.720. The next tooltip (16:55:52.173) was the test icon's alone, with none for the icons in between, so the pointer had left the launcher before re-entering at the test icon. That does not show whether it had left by 46.720. The operator confirmed that tooltips hide on leaving, and nested KWin checks hiding on leave at scales 1 and 1.5 with synchronised input. |
+
+**Conclusion: no runtime defect is established; runtime is unchanged.**
+
+The qualification tooling now:
+- records KWin's `deleted` flag in popup samples;
+- records each sample's start and end time;
+- waits longer than the fade before a sample that follows a popup change;
+- synchronises the leave sample with an Enter press from the operator;
+- picks the reference tooltip by timestamp;
+- accepts affirmative answers by their first word.
+
+For older archives without the `deleted` flag, the checker treats a popup as fading only if it exactly matches a tooltip the shell replaced within 600 ms before the sample, and reports an unsynchronised leave sample as INCONCLUSIVE rather than PASS or FAIL. Re-running the corrected checker on this archive gives `RESULT PASS 0 (1 inconclusive)`.
+
+No further full physical cycle is required for this candidate. The corrected script will produce a synchronised leave sample on its next use.

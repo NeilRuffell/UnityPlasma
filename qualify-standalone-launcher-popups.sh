@@ -87,7 +87,18 @@ wait_marker() {
     done
     echo "  (timed out waiting; continuing)"; return 1
 }
-dump() { sleep "${2:-.6}"; python3 tools/live-desktop-fixture.py popups "$run/kwin-$1.json" || echo "dump $1 failed" >> "$run/errors.txt"; echo "$1 $(date +%Y-%m-%dT%H:%M:%S.%3N)" >> "$run/steps.txt"; }
+# KWin sample after DELAY seconds. steps.txt records when the sample began and
+# ended, for reconciliation with the shell journal. Closed popups stay in KWin's
+# stacking order as deleted windows during the 600 ms "Fading popups" effect;
+# the dump records KWin's deleted flag and samples taken after a popup change
+# wait longer than that.
+dump() {
+    local start
+    sleep "${2:-.6}"
+    start=$(date +%Y-%m-%dT%H:%M:%S.%3N)
+    python3 tools/live-desktop-fixture.py popups "$run/kwin-$1.json" || echo "dump $1 failed" >> "$run/errors.txt"
+    echo "$1 $start $(date +%Y-%m-%dT%H:%M:%S.%3N)" >> "$run/steps.txt"
+}
 for n in A1 A2; do
     build/standalone/unityqt-desktop-fixture org.unityqt.alpha "UnityQt LQP $n" "$run/fixture-stop" 1200 > "$run/fixture-$n.log" 2>&1 &
     pids+=($!)
@@ -112,9 +123,10 @@ Follow each step; the script continues by itself when the shell reports it.
 EOF
 wait_marker UNITYQT_LAUNCHER_TOOLTIP org.unityqt.alpha && dump tooltip-alpha
 echo " 2. Move the pointer straight to your first pinned icon ($pinned_name). Its tooltip should replace the first at once."
-wait_marker UNITYQT_LAUNCHER_TOOLTIP "${pinned%.desktop}" && dump tooltip-second .3
+wait_marker UNITYQT_LAUNCHER_TOOLTIP "${pinned%.desktop}" && dump tooltip-second 1
 echo " 3. Move the pointer off the launcher onto the desktop and leave it there."
-sleep 3; dump tooltip-gone 0
+read -r -p '    Press Enter here once the pointer rests on the desktop: ' _
+dump tooltip-gone 1
 echo " 4. Right-click the test icon. Do not click anything yet."
 wait_marker UNITYQT_QUICKLIST_OPEN org.unityqt.alpha && dump quicklist-alpha
 echo " 5. Press Down, Down, Enter on the keyboard (selects the first test window)."

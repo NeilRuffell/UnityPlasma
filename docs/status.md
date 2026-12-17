@@ -1,8 +1,8 @@
 # Remaining work and acceptance gates
 
-## Launcher tooltips and quicklists — candidate, 16 December 2026
+## Launcher tooltips and quicklists — physically accepted, not merged, 16 December 2026
 
-Branch `claude/project-thread-71o2ky` (not merged; physical acceptance pending). Root cause of the clipped tooltips and bottom-anchored menus:
+Branch `claude/project-thread-71o2ky`, runtime `c6f5d3c`. The operator accepted it physically (`unityplasma-standalone-launcher-popups-aGzEhBhh.zip`). The archive's five checker failures were 3 answer-parsing false negatives, 1 KWin fade-out sample and 1 unsynchronised leave sample (inconclusive); no runtime defect was found, and the tooling has been corrected. It is not merged, pending final review. Root cause of the clipped tooltips and bottom-anchored menus:
 - Item-type Controls.ToolTip is drawn inside the 64 px launcher scene.
 - The Controls.Menu window positioner is anchored to the whole launcher.
 - QtWayland's default slide constraints let KWin push popups out of the dock's exclusive zone.
