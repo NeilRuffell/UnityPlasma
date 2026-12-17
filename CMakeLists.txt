@@ -52,6 +52,9 @@ if(UNITY_STANDALONE_TEST)
     find_package(KF6KIO REQUIRED)
     find_package(KF6GuiAddons REQUIRED)
     find_package(KF6Config REQUIRED)
+    # Compositor blur behind Unity popups (KWindowEffects), as Unity's blurred
+    # CairoBaseWindow background; without it the documented opaque tint is used.
+    find_package(KF6WindowSystem QUIET)
     enable_language(C)
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client)
@@ -91,8 +94,14 @@ if(UNITY_STANDALONE_TEST)
         standalone/workspace-backend.cpp standalone/workspace-backend.h
         standalone/wallpaper-controller.cpp standalone/wallpaper-controller.h
         standalone/desktop-files.cpp standalone/desktop-files.h
+        standalone/unity-popup.cpp standalone/unity-popup.h
+        standalone/launcher-popups.cpp standalone/launcher-popups.h
         "${protocol_header}" "${protocol_code}" "${desktop_header}" "${desktop_code}")
     set_target_properties(unityqt-shell-probe PROPERTIES AUTOMOC ON)
+    if(TARGET KF6::WindowSystem)
+        target_link_libraries(unityqt-shell-probe PRIVATE KF6::WindowSystem)
+        target_compile_definitions(unityqt-shell-probe PRIVATE UNITYQT_HAVE_WINDOW_EFFECTS)
+    endif()
     target_include_directories(unityqt-shell-probe PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
     target_link_libraries(unityqt-shell-probe PRIVATE PkgConfig::WAYLAND_CLIENT KF6::Service KF6::KIOGui KF6::KIOWidgets KF6::KIOFileWidgets KF6::GuiAddons KF6::ConfigCore)
     target_link_libraries(unityqt-shell-probe PRIVATE Qt6::Quick Qt6::Widgets Qt6::DBus LayerShellQt::Interface)
@@ -110,9 +119,15 @@ if(UNITY_STANDALONE_TEST)
         standalone/workspace-backend.cpp standalone/workspace-backend.h
         standalone/wallpaper-controller.cpp standalone/wallpaper-controller.h
         standalone/desktop-files.cpp standalone/desktop-files.h
+        standalone/unity-popup.cpp standalone/unity-popup.h
+        standalone/launcher-popups.cpp standalone/launcher-popups.h
         "${protocol_header}" "${protocol_code}" "${desktop_header}" "${desktop_code}")
     set_target_properties(unityqt-shell PROPERTIES AUTOMOC ON)
     target_compile_definitions(unityqt-shell PRIVATE UNITYQT_RELEASE_RUNTIME)
+    if(TARGET KF6::WindowSystem)
+        target_link_libraries(unityqt-shell PRIVATE KF6::WindowSystem)
+        target_compile_definitions(unityqt-shell PRIVATE UNITYQT_HAVE_WINDOW_EFFECTS)
+    endif()
     target_include_directories(unityqt-shell PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
     target_link_libraries(unityqt-shell PRIVATE PkgConfig::WAYLAND_CLIENT KF6::Service KF6::KIOGui KF6::KIOWidgets KF6::KIOFileWidgets KF6::GuiAddons KF6::ConfigCore
         Qt6::Quick Qt6::Widgets Qt6::DBus LayerShellQt::Interface)
@@ -142,7 +157,24 @@ if(UNITY_STANDALONE_TEST)
         add_executable(launcher-desktop-test tests/launcher-desktop-test.cpp)
         set_target_properties(launcher-desktop-test PROPERTIES AUTOMOC ON)
         target_link_libraries(launcher-desktop-test PRIVATE Qt6::Quick Qt6::Test)
+        # Offscreen fixture for launcher tooltips and quicklists (no KWin):
+        # geometry, chrome, content, KIO actions, pins, LauncherEntry exporter.
+        add_executable(launcher-popups-test tests/launcher-popups-test.cpp
+            standalone/unity-popup.cpp standalone/unity-popup.h
+            standalone/launcher-popups.cpp standalone/launcher-popups.h
+            standalone/application-catalog.cpp standalone/application-catalog.h)
+        set_target_properties(launcher-popups-test PROPERTIES AUTOMOC ON)
+        target_include_directories(launcher-popups-test PRIVATE standalone)
+        target_link_libraries(launcher-popups-test PRIVATE Qt6::Quick Qt6::Widgets Qt6::DBus Qt6::Test
+            KF6::Service KF6::KIOGui KF6::ConfigCore)
+        if(TARGET KF6::WindowSystem)
+            target_link_libraries(launcher-popups-test PRIVATE KF6::WindowSystem)
+            target_compile_definitions(launcher-popups-test PRIVATE UNITYQT_HAVE_WINDOW_EFFECTS)
+        endif()
     endif()
+    # libunity-style LauncherEntry/D-BusMenu exporter for physical qualification.
+    add_executable(unityqt-launcher-entry-fixture tests/launcher-entry-fixture.cpp)
+    target_link_libraries(unityqt-launcher-entry-fixture PRIVATE Qt6::DBus)
     # Plain windows with chosen app ids for launcher desktop qualification.
     add_executable(unityqt-desktop-fixture tests/desktop-fixture.cpp)
     target_link_libraries(unityqt-desktop-fixture PRIVATE Qt6::Widgets)

@@ -8,6 +8,8 @@ windows) are ever changed; other windows are only read.
   state OUT.json                  desktops (ids in order), current id, fixture windows
   place CAPTION SPEC              SPEC: comma-separated desktop indexes, or "all"
   alloff CAPTION                  clear on-all-desktops (KWin puts it on the current desktop)
+  popups OUT.json                 read-only: outputs, docks, popups and the active window
+                                  (launcher popup qualification)
 """
 import json, os, pathlib, re, subprocess, sys, tempfile, time, uuid
 
@@ -67,6 +69,13 @@ def main():
         print(json.dumps(run(find(a[1]) + body + " OUT({ok:true,caption:t.caption,all:t.onAllDesktops,desktops:t.desktops.map(function(x){return x.id;})});")))
     elif a[:1] == ["alloff"] and len(a) == 2:
         print(json.dumps(run(find(a[1]) + " t.onAllDesktops=false; OUT({ok:true,caption:t.caption,desktops:t.desktops.map(function(x){return x.id;})});")))
+    elif a[:1] == ["popups"] and len(a) == 2:
+        data = run("var o=[]; for (var w of workspace.stackingOrder) if (w.dock||w.popupWindow||w.active)"
+                   " o.push({caption:w.caption,popup:w.popupWindow,dock:w.dock,active:w.active,deleted:!!w.deleted,x:w.x,y:w.y,w:w.width,h:w.height,"
+                   "output:w.output?w.output.name:''});"
+                   " OUT({screens:workspace.screens.map(function(s){return {name:s.name,x:s.geometry.x,y:s.geometry.y,"
+                   "w:s.geometry.width,h:s.geometry.height,scale:s.devicePixelRatio};}),windows:o});")
+        pathlib.Path(a[1]).write_text(json.dumps(data, indent=2) + "\n")
     else:
         print(__doc__); return 2
     return 0

@@ -66,7 +66,7 @@ class MockIndicators : public QObject {
     Q_PROPERTY(QVariantList items READ items CONSTANT)
 public:
     QVariantList items() const {
-        return {QVariantMap{{"id","network"},{"icon","network-wired"},{"tip","Network"}}};
+        return {QVariantMap{{"id","network"},{"icon","network-wired"},{"accessibleName","Network"}}};
     }
 };
 
@@ -77,7 +77,7 @@ public:
     QStringList activated;
     QVariantList items() const {
         return {QVariantMap{{"key","tray-1"},{"pid",4242},{"iconName","audio-volume-high"},{"source",""},
-            {"title","Tray"},{"tooltipTitle","Tray"},{"tooltipText",""},{"menuOnly",false},{"status","Active"}}};
+            {"title","Tray"},{"menuOnly",false},{"status","Active"}}};
     }
     Q_INVOKABLE bool activate(const QString &k,int,int) { activated.append(k); return true; }
     Q_INVOKABLE bool secondary(const QString &,int,int) { return true; }

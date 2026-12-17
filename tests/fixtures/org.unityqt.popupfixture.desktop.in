@@ -1,0 +1,18 @@
+[Desktop Entry]
+Type=Application
+Name=Popup Fixture
+Exec=sh -c 'echo app > "@MARKER@"'
+Actions=new-window;private;hidden;
+
+[Desktop Action new-window]
+Name=Open a New Window
+Exec=sh -c 'echo new-window > "@MARKER@"'
+
+[Desktop Action private]
+Name=New Private Window
+Exec=sh -c 'echo private > "@MARKER@"'
+
+[Desktop Action hidden]
+Name=Hidden Action
+NoDisplay=true
+Exec=sh -c 'echo hidden > "@MARKER@"'

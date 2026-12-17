@@ -11,6 +11,12 @@
 | First UX runtime (superseded) | codex/desktop-ux | `3f3abf6db88d7ddd61da52ccae77af108d9900e1`; host fixtures 195/195 and guarded update PASS, outer gate FAIL: label/Trash-drop defects and second copy absent at ambiguous post-Undo checkpoint. `unityplasma-standalone-desktop-ux-mIOHq7C0.zip`. |
 | Superseded functional desktop icons/file management | codex/functional-desktop | Runtime `7fb823d5fa7e5ce926350ee72815915f07fcf02e`; cloud/host fixtures 100/100 each; physical operator gate PASS, guarded update PASS; `unityplasma-standalone-functional-desktop-E3C8TTII.zip`. Nested Wayland and multi-output pending; superseded following operator UX feedback. [Details](functional-desktop.md) |
 
+## Cloud-only candidates
+
+| Area | Branch | Evidence status |
+|---|---|---|
+| Launcher tooltips and quicklists; indicator/tray tooltip removal | claude/project-thread-71o2ky | Offscreen `run-launcher-popups-test.sh` 88/88 at each of DPR 1–2 plus static checks; `run-launcher-desktop-test.sh` PASS with 5/5 mutations; nested KWin `nested-launcher-popups.sh` 45/45 (scales 1 and 1.5). Physical `unityplasma-standalone-launcher-popups-aGzEhBhh.zip` at `c6f5d3c`: host fixture 5/5 scales, operator accepted; archive exit 1 (5 checker failures, reconciled as tooling defects); corrected checker gives PASS 0 with 1 inconclusive. [Details](launcher-popups.md#physical-results--16-december-2026) |
+
 ## Current physical checkpoints
 
 | Area | Revision | Evidence status |

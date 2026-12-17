@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Window
-import QtQuick.Controls as Controls
 import org.kde.kirigami as Kirigami
 
 PanelSurface {
@@ -58,7 +57,7 @@ PanelSurface {
                     source: indicator.modelData.icon
                 }
                 Accessible.role: Accessible.Button
-                Accessible.name: modelData.tip
+                Accessible.name: modelData.accessibleName
                 function openMenu() {
                     if (!unityIndicatorMenu) return false
                     const p=mapToItem(surface,0,0)
@@ -72,9 +71,6 @@ PanelSurface {
                     enabled: !!unityIndicatorMenu
                     onClicked: indicator.openMenu()
                 }
-                Controls.ToolTip.visible: indicatorMouse.containsMouse && !indicatorMouse.pressed
-                Controls.ToolTip.delay: 600
-                Controls.ToolTip.text: indicator.modelData.tip
             }
         }
     }
@@ -132,15 +128,6 @@ PanelSurface {
                         wheel.accepted=unityTrayModel.scroll(trayItem.modelData.key,vertical?d.y:d.x,vertical?"vertical":"horizontal")
                     }
                 }
-                // Standard themed tooltip; escape exporter text rather than interpreting markup.
-                function escaped(value) {
-                    return (value || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
-                }
-                readonly property string tip: escaped(modelData.tooltipTitle || modelData.title) +
-                    (modelData.tooltipText ? "<br>"+escaped(modelData.tooltipText) : "")
-                Controls.ToolTip.visible: trayMouse.containsMouse && !!tip && !trayMouse.pressed
-                Controls.ToolTip.delay: 600
-                Controls.ToolTip.text: tip
                 readonly property bool iconReady: modelData.source ? pixmap.status===Image.Ready : !!modelData.iconName
                 Image {
                     id: pixmap
@@ -191,7 +178,7 @@ PanelSurface {
                 status:item.modelData.status,ready:item.iconReady,
                 pixmap:!!item.modelData.source,w:item.modelData.iconWidth,h:item.modelData.iconHeight,
                 iconCenter:item.modelData.iconCenter,iconToken:Qt.md5(item.modelData.source || ""),
-                tooltipTitle:item.modelData.tooltipTitle,menuPath:item.modelData.menuPath})
+                menuPath:item.modelData.menuPath})
         }
         return JSON.stringify({primary:unityTrayPrimary,visible:surface.trayAttached,rows:rows})
     }

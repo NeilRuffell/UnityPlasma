@@ -66,3 +66,15 @@ Checked by `tools/check-launcher-desktops.py`. Window placement goes through
 
 Additionally extract `breeze-icon-theme` and `qt6-svg-plugins` with `dpkg-deb -x` into the sysroot, then
 `SCALES="1 1.25 1.5 1.75 2" tools/cloud-verify/run-icon-test.sh`. See [panel-icon-size.md](../../docs/panel-icon-size.md).
+
+Launcher tooltips and quicklists, offscreen (geometry and chrome at DPR 1–2,
+quicklist content, KIO desktop actions, pins, LauncherEntry/D-BusMenu exporter on
+a private dbus-daemon, real launcher QML with the real popup host):
+
+    tools/cloud-verify/run-launcher-popups-test.sh
+
+Nested KWin (scale 1 and 1.5): BIN holds `release`, `desktop-fixture` and
+`drag-driver` (`drag-driver.c`; `-` reads commands from stdin so one fake pointer
+persists for a whole phase). Checked by `tools/check-launcher-popups.py --nested`:
+
+    tools/cloud-verify/nested-launcher-popups.sh $BIN $UNITY_CLOUD_DIR/nested-popups

@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls as Controls
 import org.kde.kirigami as Kirigami
 import "generated/assets.js" as Art
 
@@ -30,6 +29,10 @@ Item {
     signal pinChangeRequested(string id, bool pinned)
     signal pinMoveRequested(string id, int delta)
     signal pinDropRequested(string id, int index)
+    // Unity tooltip/quicklist host (C++ Wayland popups); null in fixtures.
+    property var popupHost: null
+    property bool dashOpen: false
+    property var applicationNameFor: function(id) { return "" }
     property string draggedPin: ""
     property int dragTarget: -1
     property real draggedCenterY: 0
@@ -46,7 +49,8 @@ Item {
     }
     function beginPinDrag(identity,centerY) {
         if (!customPinMode || availablePins.indexOf(identity)<0) return false
-        quicklist.close()
+        closeQuicklist()
+        hoverTile(null)
         draggedPin=identity
         updatePinDrag(centerY)
         return true
@@ -75,15 +79,11 @@ Item {
             }
         }
     }
-    readonly property string menuPinKey: !customPinMode ? "" :
-        menuIdentity.startsWith("pin:") ? menuIdentity.slice(4) :
-        menuWindows.length ? pinIdentityForApp(menuWindows[0].appId) : ""
-    readonly property int menuPinIndex: availablePins.indexOf(menuPinKey)
     signal pinLaunchRequested(string id)
     signal dashRequested()
     function requestDash() {
         if (liveMode && dashReady) {
-            quicklist.close()
+            closeQuicklist()
             dashRequested()
         }
     }
@@ -116,95 +116,91 @@ Item {
     }
     property string menuIdentity: ""
     readonly property var menuWindows: entriesFor(menuIdentity)
-    readonly property bool quicklistOpen: quicklist.visible
-    function openQuicklist(identity, anchor) {
-        if (!liveMode || !anchor) return
-        menuIdentity=identity
-        var pos=anchor.mapToItem(root,anchor.width+5,0)
-        quicklist.x=pos.x
-        quicklist.y=pos.y
-        quicklist.open()
+    readonly property bool quicklistOpen: !!popupHost && popupHost.quicklistVisible
+    function closeQuicklist() { if (popupHost) popupHost.closeQuicklist() }
+    // Unity LauncherIcon::GetTipPosition: icon centre x + icon_size/2 + 1, centre y.
+    function tipPosition(item) {
+        const c=item.mapToItem(root,item.width/2,item.height/2)
+        return Qt.point(Math.round(c.x+iconSize/2+1),Math.round(c.y))
     }
-    function openGroup(identity) {
+    function desktopIdFor(identity) {
+        if (identity.startsWith("pin:")) return identity.slice(4)
+        const list=entriesFor(identity)
+        return list.length ? pinIdentityForApp(list[0].appId) : ""
+    }
+    function openQuicklist(identity, anchor) {
+        if (!liveMode || !anchor || !popupHost || !identity) return
+        menuIdentity=identity
+        const desktopId=desktopIdFor(identity)
+        const list=entriesFor(identity)
+        const tip=tipPosition(anchor)
+        popupHost.openQuicklist(identity,{
+            name: applicationNameFor(desktopId) || anchor.tooltipName || "",
+            desktopId: customPinMode ? desktopId : "",
+            pinned: availablePins.indexOf(desktopId)>=0,
+            running: list.length>0,
+            windows: list.map(e=>({key:e.key,caption:e.caption,active:!!e.active}))
+        },tip.x,tip.y)
+    }
+    function tileFor(identity) {
         for (const repeater of [customRepeater,liveRepeater]) {
             for (let i=0;i<repeater.count;++i) {
                 const tile=repeater.itemAt(i)
-                if (tile && tile.groupIdentity===identity) { openQuicklist(identity,tile);return }
+                if (tile && tile.groupIdentity===identity) return tile
             }
         }
+        return null
+    }
+    function openGroup(identity) {
+        const tile=tileFor(identity)
+        if (tile) openQuicklist(identity,tile)
     }
     function requestGroup(identity,anchor) {
         const group=entriesFor(identity)
         if (windowSpreadEnabled && group.length>1) {
-            quicklist.close()
+            closeQuicklist()
             windowSpreadRequested(identity,group.map(e=>e.key))
         } else openQuicklist(identity,anchor)
     }
+    // Unity's bold application row activates the icon like a primary click.
+    function activateGroup(identity) {
+        const tile=tileFor(identity)
+        if (tile) tile.activate()
+    }
     function chooseWindow(key) {
-        if (!menuWindows.some(e => e.key===key)) return
-        quicklist.close()
+        if (!entries.some(e => e.key===key)) return
+        closeQuicklist()
         Qt.callLater(function(){ if(entries.some(e=>e.key===key)) windowSelected(key) })
     }
-    function closeGroup() {
-        var keys=menuWindows.map(e=>e.key)
-        quicklist.close()
+    function closeGroup(identity) {
+        var keys=entriesFor(identity===undefined ? menuIdentity : identity).map(e=>e.key)
+        closeQuicklist()
         Qt.callLater(function(){ for (var key of keys) if(entries.some(e=>e.key===key)) windowCloseRequested(key) })
     }
-    function captureQuicklist(callback) {
-        return quicklist.visible && quicklist.contentItem
-            ? quicklist.contentItem.grabToImage(callback) : false
+    Connections {
+        target: root.popupHost
+        ignoreUnknownSignals: true
+        function onWindowRequested(key) { root.chooseWindow(key) }
+        function onApplicationRequested(identity) { root.activateGroup(identity) }
+        function onPinRequested(id,pinned) { if (id) root.pinChangeRequested(id,pinned) }
+        function onQuitRequested(identity) { root.closeGroup(identity) }
     }
-    Controls.Menu {
-        id: quicklist
-        parent: root
-        popupType: Controls.Popup.Window
-        width: 240
-        // Native menu is a functional baseline; historical Unity styling is pending.
-        Instantiator {
-            model: root.menuWindows
-            delegate: Controls.MenuItem {
-                required property var modelData
-                text: modelData.caption
-                onTriggered: root.chooseWindow(modelData.key)
-            }
-            onObjectAdded: (index, object) => quicklist.insertItem(index,object)
-            onObjectRemoved: (index, object) => quicklist.removeItem(object)
-        }
-        Controls.MenuItem {
-            text: "Open"
-            visible: root.menuIdentity.startsWith("pin:") && root.menuWindows.length===0
-            height: visible ? implicitHeight : 0
-            enabled: visible && root.pinEnabled(root.menuIdentity.slice(4))
-            onTriggered: root.requestPin(root.menuIdentity.slice(4))
-        }
-        Controls.MenuItem {
-            text: root.menuPinIndex>=0 ? "Unlock from Launcher" : "Keep in Launcher"
-            visible: root.menuPinKey!==""
-            height: visible ? implicitHeight : 0
-            enabled: visible
-            onTriggered: root.pinChangeRequested(root.menuPinKey,root.menuPinIndex<0)
-        }
-        Controls.MenuItem {
-            text: "Move Up"
-            visible: root.menuPinIndex>=0 && root.customPinMode
-            height: visible ? implicitHeight : 0
-            enabled: root.menuPinIndex>0
-            onTriggered: root.pinMoveRequested(root.menuPinKey,-1)
-        }
-        Controls.MenuItem {
-            text: "Move Down"
-            visible: root.menuPinIndex>=0 && root.customPinMode
-            height: visible ? implicitHeight : 0
-            enabled: visible && root.menuPinIndex<root.availablePins.length-1
-            onTriggered: root.pinMoveRequested(root.menuPinKey,1)
-        }
-        Controls.MenuItem {
-            text: "Quit"
-            enabled: root.menuWindows.length>0
-            visible: enabled
-            height: visible ? implicitHeight : 0
-            onTriggered: root.closeGroup()
-        }
+    // TooltipManager input: the icon under the pointer.
+    property Item hoveredTile: null
+    function hoverTile(item) {
+        hoveredTile=item
+        if (!popupHost) return
+        if (!item || draggedPin) { popupHost.hoverIcon("","",0,0,false); return }
+        const tip=tipPosition(item)
+        popupHost.hoverIcon(item.hoverId,item.tooltipName,tip.x,tip.y,item.hoverId==="dash" && dashOpen)
+    }
+    function hoverLeft(item) { if (hoveredTile===item) hoverTile(null) }
+    function refreshHover() { if (hoveredTile) hoverTile(hoveredTile) }
+    onDraggedPinChanged: if (draggedPin) hoverTile(null)
+    HoverHandler {
+        id: launcherHover
+        enabled: !!root.popupHost
+        onHoveredChanged: if (!hovered && root.popupHost) { root.hoveredTile=null; root.popupHost.launcherHovered(false) }
     }
     function pinEnabled(id) { return pinRunning(id) || availablePins.indexOf(id)>=0 }
     readonly property int liveSlots: Math.max(0, Math.floor((height - 10 - tileSize - 5*pitch)/pitch))
@@ -266,7 +262,17 @@ Item {
         property var taskIcon: ""
         property string displayName: ""
         readonly property string tooltipName: displayName || (tileId === "dash" ? "Dash" :
-            tileId === "trash" ? "Trash" : groupWindows.length ? groupWindows[0].caption : "")
+            tileId === "trash" ? "Trash" : root.applicationNameFor(root.desktopIdFor(groupIdentity)) ||
+            (groupWindows.length ? groupWindows[0].caption : ""))
+        readonly property string hoverId: groupIdentity || tileId
+        // Primary activation, shared by the pointer and the quicklist identity row.
+        function activate() {
+            if (tileId==="dash") root.requestDash()
+            else if (tileId==="trash") root.trashRequested()
+            else if (liveTask && groupWindows.length>1) root.requestGroup(groupIdentity,tile)
+            else if (liveTask) root.requestTask(groupWindows[0].key)
+            else root.requestPin(pinKey,tile)
+        }
         property string customPinIdentity: ""
         readonly property bool draggingThis: customPinIdentity!=="" && root.draggedPin===customPinIdentity
         readonly property bool dropTarget: customPinIdentity!=="" && root.draggedPin!=="" &&
@@ -331,14 +337,16 @@ Item {
         MouseArea {
             id: pointer
             anchors.fill: parent
-            hoverEnabled: root.customPinMode
+            hoverEnabled: root.liveMode
             property point pressRoot: Qt.point(0,0)
             property real centerOffset: 0
             property bool mayDrag: false
             property bool dragConsumed: false
             // A pin owns its pointer grab; ordinary tasks still permit Flickable scrolling.
             preventStealing: tile.customPinIdentity!==""
+            onContainsMouseChanged: containsMouse ? root.hoverTile(tile) : root.hoverLeft(tile)
             onPressed: mouse => {
+                if (root.popupHost) root.popupHost.iconClicked()
                 dragConsumed=false
                 mayDrag=mouse.button===Qt.LeftButton && tile.customPinIdentity!==""
                 pressRoot=mapToItem(root,mouse.x,mouse.y)
@@ -370,28 +378,16 @@ Item {
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             onClicked: mouse => {
                 if (dragConsumed) return
-                if (tile.tileId==="dash") {
-                    if (mouse.button===Qt.LeftButton) root.requestDash()
+                if (tile.tileId==="dash" || tile.tileId==="trash") {
+                    if (mouse.button===Qt.LeftButton) tile.activate()
                     return
                 }
-                if (tile.tileId==="trash") {
-                    if (mouse.button===Qt.LeftButton) root.trashRequested()
-                    return
-                }
-                if (mouse.button===Qt.RightButton) {
-                    root.openQuicklist(tile.groupIdentity,tile)
-                } else if (tile.liveTask && tile.groupWindows.length>1) {
-                    root.requestGroup(tile.groupIdentity,tile)
-                } else if (tile.liveTask) root.requestTask(tile.groupWindows[0].key)
-                else root.requestPin(tile.pinKey,tile)
+                if (mouse.button===Qt.RightButton) root.openQuicklist(tile.groupIdentity,tile)
+                else tile.activate()
             }
         }
         Accessible.role: Accessible.Button
         Accessible.name: tooltipName
-        Controls.ToolTip.visible: root.customPinMode && pointer.containsMouse && !pointer.pressed &&
-            !root.quicklistOpen && !root.draggedPin && !!tile.tooltipName
-        Controls.ToolTip.delay: 650
-        Controls.ToolTip.text: tile.tooltipName.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
         Image {
             id: runningMarker
             visible: tile.markerCount===1
@@ -443,6 +439,7 @@ Item {
         clip: root.customPinMode
         boundsBehavior: Flickable.StopAtBounds
         flickableDirection: Flickable.VerticalFlick
+        onContentYChanged: Qt.callLater(root.refreshHover)
         Column {
             id: launcherColumn
             x: (root.width-width)/2
@@ -513,6 +510,8 @@ Item {
                 font.bold: true
             }
         }
+        readonly property string tooltipName: "Workspace: "+root.workspaceName
+        readonly property string hoverId: "workspaces"
         Accessible.role: Accessible.Button
         Accessible.name: "Workspaces"
         Accessible.onPressAction: root.workspacesRequested(Math.round(y))
@@ -520,11 +519,10 @@ Item {
             id: workspaceMouse
             anchors.fill: parent
             hoverEnabled: true
+            onContainsMouseChanged: containsMouse ? root.hoverTile(workspaceButton) : root.hoverLeft(workspaceButton)
+            onPressed: if (root.popupHost) root.popupHost.iconClicked()
             onClicked: root.workspacesRequested(Math.round(workspaceButton.y))
         }
-        Controls.ToolTip.visible: workspaceMouse.containsMouse
-        Controls.ToolTip.delay: 600
-        Controls.ToolTip.text: ("Workspace: "+root.workspaceName).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
     }
     Tile {
         id: trashTile

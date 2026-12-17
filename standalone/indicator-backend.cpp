@@ -336,7 +336,8 @@ void IndicatorBackend::openSettings(const QString &module){
 }
 QVariantList IndicatorBackend::items() const {
     QVariantList result;
-    auto add=[&](const QString &id,const QString &icon,const QString &tip){result.append(QVariantMap{{"id",id},{"icon",icon},{"tip",tip}});};
+    // The descriptive text is the accessible name only; indicators have no hover tooltip.
+    auto add=[&](const QString &id,const QString &icon,const QString &name){result.append(QVariantMap{{"id",id},{"icon",icon},{"accessibleName",name}});};
     if(m_network.contains("State")){
         const bool wifi=m_network.value("PrimaryConnectionType").toString()=="802-11-wireless";
         const bool connected=m_network.value("State").toInt()>=50;

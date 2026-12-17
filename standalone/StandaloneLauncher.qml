@@ -41,6 +41,13 @@ LauncherSurface {
     }
     readonly property var pinnedIds: unityNativeActions && unityApplications ? unityApplications.pinIds : []
     customPinMode: unityNativeActions
+    popupHost: typeof unityLauncherPopups !== "undefined" ? unityLauncherPopups : null
+    dashOpen: !!unityDashWindow && unityDashWindow.visible
+    applicationNameFor: function(id) {
+        if (!id || !unityApplications) return ""
+        const row=unityApplications.catalog.find(e=>e.identity===id)
+        return row ? row.name : ""
+    }
     windowSpreadEnabled: unityNativeActions
     property int pendingSpread: 0
     property string pendingSpreadIdentity: ""
@@ -148,7 +155,11 @@ LauncherSurface {
         console.info("UNITYQT_LAUNCHER_DESKTOP "+evidence)
     }
     onLocalWindowsChanged: Qt.callLater(logDesktopEvidence)
-    onCurrentDesktopChanged: Qt.callLater(logDesktopEvidence)
+    onCurrentDesktopChanged: {
+        // A desktop switch invalidates an open quicklist's window rows.
+        closeQuicklist()
+        Qt.callLater(logDesktopEvidence)
+    }
     function fixtureRow() {
         for (const row of localWindows)
             if (row.caption==="UnityQt Reload Fixture") return row
