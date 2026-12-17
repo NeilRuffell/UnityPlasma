@@ -112,6 +112,7 @@ if(UNITY_STANDALONE_TEST)
         standalone/unity-popup.cpp standalone/unity-popup.h
         standalone/launcher-popups.cpp standalone/launcher-popups.h
         standalone/application-actions.cpp standalone/application-actions.h
+        standalone/activity-session.cpp standalone/activity-session.h
         "${protocol_header}" "${protocol_code}" "${desktop_header}" "${desktop_code}")
     set_target_properties(unityqt-shell-probe PROPERTIES AUTOMOC ON)
     unityqt_application_actions(unityqt-shell-probe)
@@ -139,6 +140,7 @@ if(UNITY_STANDALONE_TEST)
         standalone/unity-popup.cpp standalone/unity-popup.h
         standalone/launcher-popups.cpp standalone/launcher-popups.h
         standalone/application-actions.cpp standalone/application-actions.h
+        standalone/activity-session.cpp standalone/activity-session.h
         "${protocol_header}" "${protocol_code}" "${desktop_header}" "${desktop_code}")
     set_target_properties(unityqt-shell PROPERTIES AUTOMOC ON)
     unityqt_application_actions(unityqt-shell)
@@ -204,6 +206,7 @@ if(UNITY_STANDALONE_TEST)
                 standalone/unity-popup.cpp standalone/unity-popup.h
                 standalone/launcher-popups.cpp standalone/launcher-popups.h
                 standalone/application-actions.cpp standalone/application-actions.h
+                standalone/activity-session.cpp standalone/activity-session.h
                 standalone/application-catalog.cpp standalone/application-catalog.h)
             set_target_properties(application-actions-test PROPERTIES AUTOMOC ON)
             unityqt_application_actions(application-actions-test)

@@ -11,8 +11,13 @@
 # Evidence: build capabilities, host offscreen fixture at 1-2 scale, shell
 # journal markers, operator answers; one ZIP in $HOME, checked by
 # tools/check-application-actions.py --physical.
+# Usage: qualify-standalone-application-actions.sh [--recent]
+#   --recent  targeted run: activity-manager state, the automated fixture and
+#             the Recent Files step only (other live steps are not repeated).
 set -euo pipefail
 cd "$(dirname "$0")"
+target=all
+if [[ ${1:-} == --recent ]]; then target=recent; elif [[ $# != 0 ]]; then echo "Usage: $0 [--recent]" >&2; exit 2; fi
 unit=plasma-plasmashell.service
 [[ -f "$XDG_RUNTIME_DIR/systemd/user/$unit.d/99-unityqt-session.conf" ]] || { echo "Run inside the UnityQt session." >&2; exit 1; }
 mkdir -p evidence sandbox
@@ -48,6 +53,7 @@ if [[ $(cat "$root/revision" 2>/dev/null) != "$(git rev-parse HEAD)" ]]; then
     exit 1
 fi
 
+echo "$target" > "$dir/target.txt"
 # 1. Capabilities of the installed runtime (all optional at build time).
 {
     ldd "$root/unityqt-shell" | grep -Ei 'PlasmaActivitiesStats|PulseAudioQt' || :
@@ -55,6 +61,28 @@ fi
     ls "$qml/org/kde/plasma/private/mpris/qmldir" 2>&1 || :
     ls "$root/launcher/contents/ui/LauncherMediaPlayers.qml" 2>&1 || :
 } > "$dir/capabilities.txt"
+# Activity-manager state (read-only): the daemon's answers, its activity list in
+# kactivitymanagerdrc and the saved last-used id in kactivitymanagerdstaterc.
+python3 - "$dir/activity-state.json" <<'PY'
+import configparser,json,os,pathlib,subprocess,sys
+def call(m):
+    r=subprocess.run(["busctl","--user","--json=short","call","org.kde.ActivityManager","/ActivityManager/Activities",
+                      "org.kde.ActivityManager.Activities",m],capture_output=True,text=True,timeout=10)
+    return json.loads(r.stdout)["data"][0] if r.returncode==0 else "error: "+r.stderr.strip()
+def ini(path,group,key=None):
+    c=configparser.RawConfigParser(strict=False); c.optionxform=str
+    try: c.read(path)
+    except configparser.Error as e: return "unreadable: %s"%e
+    if not c.has_section(group): return None if key else []
+    return c.get(group,key,fallback=None) if key else list(c[group].keys())
+cfg=pathlib.Path(os.environ.get("XDG_CONFIG_HOME") or pathlib.Path.home()/".config")
+st=pathlib.Path(os.environ.get("XDG_STATE_HOME") or pathlib.Path.home()/".local/state")
+state={"daemonCurrent":call("CurrentActivity"),"daemonActivities":call("ListActivities"),
+       "configActivities":ini(cfg/"kactivitymanagerdrc","activities"),
+       "savedCurrent":ini(st/"kactivitymanagerdstaterc","main","currentActivity"),
+       "legacySavedCurrent":ini(cfg/"kactivitymanagerdrc","main","currentActivity")}
+json.dump(state,open(sys.argv[1],"w"),indent=2)
+PY
 
 # 2. Host offscreen fixture (evidence level: fixture), five scales, private
 #    session bus, fresh XDG paths, the real kactivitymanagerd on that bus and,
@@ -73,6 +101,10 @@ if cmake --build build/standalone --target application-actions-test -j2 > "$dir/
         for f in tests/fixtures/application-actions/*.desktop.in; do
             n=$(basename "$f" .in); sed "s|@MARKER@|$d/marker|g" "$f" > "$d/data/applications/$n"
         done
+        activity=$(cat /proc/sys/kernel/random/uuid); stale=$(cat /proc/sys/kernel/random/uuid)
+        mkdir -p "$d/state"
+        printf '[activities]\n%s=Fixture Activity\n' "$activity" > "$d/config/kactivitymanagerdrc"
+        printf '[main]\ncurrentActivity=%s\n' "$stale" > "$d/state/kactivitymanagerdstaterc"
         cat > "$d/inner.sh" <<'SH'
 set -u
 d=$1 scale=$2 kamd=$3 out=$4 ui=$5
@@ -94,7 +126,8 @@ kill $(jobs -p) 2>/dev/null
 exit $rc
 SH
         env -u DBUS_SESSION_BUS_ADDRESS -u WAYLAND_DISPLAY -u DISPLAY -u PULSE_SERVER HOME="$d" XDG_CONFIG_HOME="$d/config" \
-            XDG_DATA_HOME="$d/data" XDG_CACHE_HOME="$d/cache" XDG_RUNTIME_DIR="$d/rt" \
+            XDG_DATA_HOME="$d/data" XDG_CACHE_HOME="$d/cache" XDG_RUNTIME_DIR="$d/rt" XDG_STATE_HOME="$d/state" \
+            UNITYQT_FIXTURE_ACTIVITY="$activity" \
             QT_QPA_PLATFORM="offscreen:configfile=$fixture/screens.json" QT_SCALE_FACTOR=$scale QT_QUICK_BACKEND=software \
             dbus-run-session -- bash "$d/inner.sh" "$d" "$scale" "$kamd" "$dir" "$fixture/ui" \
             > "$dir/fixture-$scale.log" 2>&1 || fixture_rc=1
@@ -127,19 +160,24 @@ cat <<'EOF'
 Use your own applications. Each step names the capability, not an application;
 examples are only suggestions. The script continues by itself when the shell
 reports the step; press Enter to skip a step you cannot do.
-
+EOF
+if [[ $target == all ]]; then
+cat <<'EOF'
  1. Open a file manager window (for example Dolphin). Right-click its launcher
     icon: expect "Open New Window" and a "Places" group. Click "Open New Window".
 EOF
 step 1; wait_marker UNITYQT_APPLICATION_ACTION_ACTIVATE new-instance
 echo " 2. Right-click the file manager icon again and click a place (for example Home)."
 step 2; wait_marker UNITYQT_APPLICATION_ACTION_ACTIVATE "place:"
+fi
 cat <<'EOF'
- 3. In an application that records recent files (for example a text editor),
+ 3. The shell has selected a current activity (see activity-state.json).
+    In an application that records recent files (for example a text editor),
     open a file, keep the application running, then right-click its icon:
     expect "Recent Files". Click one of the listed files.
 EOF
 step 3; wait_marker UNITYQT_APPLICATION_ACTION_ACTIVATE "recent:"
+if [[ $target == all ]]; then
 cat <<'EOF'
  4. Start playback in a media-capable application (a music player, or a video
     in a browser with a single window). Right-click its icon: expect Previous
@@ -165,15 +203,19 @@ cat <<'EOF'
 EOF
 read -r -p '    Press Enter here when done: ' _
 step 8
+fi
 ask() { local a; read -r -p "$1 [yes / skipped / describe the problem]: " a; printf '%s' "$a"; }
+newinstance=skipped places=skipped media=skipped mute=skipped redundant=skipped preserved=skipped appearance=skipped
+if [[ $target == all ]]; then
 newinstance=$(ask 'Step 1: did "Open New Window" open a second window of the file manager?')
 places=$(ask 'Step 2: did the place open in that file manager?')
-recent=$(ask 'Step 3: did the recent file open in that application?')
 media=$(ask 'Steps 4-5: did playback pause and resume, and did the label follow (Pause/Play)?')
 mute=$(ask 'Step 6: was the application muted and then audible again?')
 redundant=$(ask 'Step 7: no duplicate "Open New Window", and no new-instance/media/Mute rows for a pinned, not running application?')
 preserved=$(ask 'Step 8: did tooltips, application actions, window rows, Lock/Unlock, Quit and pin reordering behave as before?')
 appearance=$(ask 'Did the new rows look like ordinary Unity quicklist rows (headings greyed, ticks for Mute)?')
+fi
+recent=$(ask 'Step 3: did the recent file open in that application?')
 python3 - "$dir/operator.json" "$newinstance" "$places" "$recent" "$media" "$mute" "$redundant" "$preserved" "$appearance" <<'PY'
 import json,sys
 keys=("newinstance","places","recent","media","mute","redundant","preserved","appearance")
@@ -181,7 +223,7 @@ json.dump(dict(zip(keys,sys.argv[2:])),open(sys.argv[1],"w"),indent=2)
 PY
 journalctl --user --no-pager -o json "_SYSTEMD_INVOCATION_ID=$inv" | python3 -c '
 import datetime,json,sys
-keep=("UNITYQT_QUICKLIST_","UNITYQT_APPLICATION_","UNITYQT_LAUNCHER_PINS","UNITYQT_RELEASE_READY","UNITYQT_LAUNCHER_TOOLTIP")
+keep=("UNITYQT_QUICKLIST_","UNITYQT_APPLICATION_","UNITYQT_ACTIVITY_","UNITYQT_LAUNCHER_PINS","UNITYQT_RELEASE_READY","UNITYQT_LAUNCHER_TOOLTIP")
 for line in sys.stdin:
     e=json.loads(line); m=e.get("MESSAGE")
     if not isinstance(m,str) or not any(k in m for k in keep): continue

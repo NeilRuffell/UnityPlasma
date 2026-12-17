@@ -72,11 +72,32 @@ def physical(d):
     report("PASS" if alive == "alive" else "FAIL", "shell-not-restarted", alive)
 
     lines = (d / "run/shell.log").read_text(errors="replace").splitlines() if (d / "run/shell.log").exists() else []
+    target = (d / "target.txt").read_text().strip() if (d / "target.txt").exists() else "all"
+    if target != "all":
+        report("INFO", "targeted-run", target)
+
+    # Activity manager: the shell must leave the daemon with a listed current activity.
+    st = json.loads((d / "activity-state.json").read_text()) if (d / "activity-state.json").exists() else None
+    if st is None:
+        report("FAIL", "activity-state-recorded")
+    else:
+        cur, listed = st.get("daemonCurrent"), st.get("daemonActivities")
+        ok = isinstance(cur, str) and cur and not cur.startswith("error") and isinstance(listed, list) and cur in listed
+        report("PASS" if ok else "FAIL", "activity-daemon-current-valid", f"current={cur!r} activities={listed}")
+        saved = st.get("savedCurrent")
+        report("PASS" if saved == cur else "FAIL", "activity-saved-state-matches", f"saved={saved!r}")
+    session = [l for l in lines if "UNITYQT_ACTIVITY_CURRENT" in l or ("UNITYQT_ACTIVITY_INITIALIZED" in l and '"ok":true' in l)]
+    report("PASS" if session else "FAIL", "journal-activity-session", session[0].split(" ", 1)[1] if session else "no marker")
+    if any("UNITYQT_ACTIVITY_INITIALIZED" in l for l in lines):
+        report("INFO", "activity-limbo-found-at-startup", "the daemon had no current activity; the shell selected one")
     acts = activations(lines)
     answers = json.loads((d / "operator.json").read_text()) if (d / "operator.json").exists() else {}
 
     def live(name, answer_key, keys, count=1, launch_tag=None):
         answer = first_word(answers.get(answer_key, ""))
+        if target != "all" and name != target:
+            report("SKIP", name, "not in targeted run")
+            return
         hits = [a for a in acts if any(a[2] == k or (k.endswith(":") and a[2].startswith(k)) for k in keys) and a[3]]
         if answer == "skipped" and not hits:
             report("SKIP", name, "operator skipped")
@@ -109,12 +130,15 @@ def physical(d):
             launcher_rows += 1
         if len(windows) >= 2 and any(k.startswith("media:") and k != "media:quit" for k in keys):
             media_many += 1
-    report("PASS" if lists else "FAIL", "journal-quicklists-recorded", f"{len(lists)} quicklist states")
+    report("PASS" if lists or target != "all" else "FAIL", "journal-quicklists-recorded", f"{len(lists)} quicklist states")
     report("PASS" if not dup_quit else "FAIL", "invariant-single-quit", str(dup_quit))
     report("PASS" if not dup_new else "FAIL", "invariant-no-duplicate-new-window", str(dup_new))
     report("PASS" if not launcher_rows else "FAIL", "invariant-no-window-actions-for-launcher-items", str(launcher_rows))
     report("PASS" if not media_many else "FAIL", "invariant-no-media-for-two-windows", str(media_many))
     for key in ("redundant", "preserved", "appearance"):
+        if target != "all":
+            report("SKIP", f"operator-{key}", "not in targeted run")
+            continue
         report("PASS" if first_word(answers.get(key, "")) == "yes" else "FAIL", f"operator-{key}", answers.get(key, ""))
 
     fails = results.count("FAIL")

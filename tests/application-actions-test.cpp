@@ -9,6 +9,12 @@
 //                 the KIO launch it triggers (marker file).
 //   places        FileManager category -> KFilePlacesModel rows; activation
 //                 opens the place URL in the application (marker file).
+//   activity      The daemon is started from a seeded state whose saved
+//                 last-used activity is not one of its activities (its limbo
+//                 state: empty CurrentActivity, nothing recorded or returned).
+//                 The shell's ActivitySession must start it, leave limbo through
+//                 SetCurrentActivity, repair the saved state and leave a valid
+//                 current activity alone.
 //   recent        Resources recorded by the real kactivitymanagerd on the
 //                 private bus, the what-to-remember privacy setting, opening
 //                 through KIO and "Forget".
@@ -30,6 +36,8 @@
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
 #include <QDBusObjectPath>
+#include <QDBusReply>
+#include <QSignalSpy>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
@@ -45,6 +53,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <functional>
+#include "activity-session.h"
 #include "application-actions.h"
 #include "application-catalog.h"
 #include "launcher-popups.h"
@@ -234,6 +243,43 @@ void places(ApplicationCatalog &catalog,LauncherPopupHost &host,const QString &m
     check(waitFor([&]{return markerText(marker)=="files "+QDir::homePath();},8000),"places-opened-in-application",markerText(marker));
 }
 
+QString daemonCurrent()
+{
+    const QDBusReply<QString> r=QDBusConnection::sessionBus().call(QDBusMessage::createMethodCall(
+        "org.kde.ActivityManager","/ActivityManager/Activities","org.kde.ActivityManager.Activities","CurrentActivity"));
+    return r.isValid() ? r.value() : QStringLiteral("<error>");
+}
+
+void activity(ApplicationCatalog &catalog,const QString &out)
+{
+    // Seeded by the runner: one activity (generated id, passed as
+    // UNITYQT_FIXTURE_ACTIVITY) and a stale saved last-used id.
+    const QString seeded=qEnvironmentVariable("UNITYQT_FIXTURE_ACTIVITY");
+    const bool started=waitFor([&]{return daemonCurrent()!="<error>";},10000);
+    check(started && daemonCurrent().isEmpty(),"activity-limbo-reproduced","current='"+daemonCurrent()+"'");
+    // In limbo the statistics plugin records nothing and Activity::current()
+    // matches nothing: the physical defect.
+    const QString doc=QDir(out).filePath("limbo.txt");
+    {QFile f(doc); if (f.open(QIODevice::WriteOnly)) f.write("limbo\n");}
+    KActivities::ResourceInstance::notifyAccessed(QUrl::fromLocalFile(doc),QStringLiteral("org.unityqt.actionsmulti"));
+    QTest::qWait(1500);
+    check(ApplicationActions::recentDocuments(catalog.service(A)).rows.isEmpty(),"activity-limbo-hides-recent-files");
+
+    ActivitySession session;
+    QSignalSpy ready(&session,&ActivitySession::ready);
+    check(ready.wait(10000) || !ready.isEmpty(),"activity-session-ready");
+    const auto args=ready.isEmpty() ? QList<QVariant>() : ready.first();
+    check(args.value(0).toString()==seeded && args.value(1).toBool(),"activity-session-left-limbo",args.value(0).toString());
+    check(waitFor([&]{return daemonCurrent()==seeded;}),"activity-daemon-current-is-listed-activity",daemonCurrent());
+    const QString state=QDir(QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation)).filePath("kactivitymanagerdstaterc");
+    check(waitFor([&]{QFile f(state); return f.open(QIODevice::ReadOnly) && f.readAll().contains(("currentActivity="+seeded).toUtf8());},5000),
+          "activity-saved-state-repaired");
+    ActivitySession second;
+    QSignalSpy again(&second,&ActivitySession::ready);
+    check((again.wait(5000) || !again.isEmpty()) && again.first().value(0).toString()==seeded && !again.first().value(1).toBool(),
+          "activity-valid-current-left-alone");
+}
+
 void recents(ApplicationCatalog &catalog,LauncherPopupHost &host,const QString &out,const QString &marker)
 {
     // Record two resources for the generic agent through the real daemon.
@@ -400,6 +446,7 @@ int main(int argc,char **argv)
     LauncherPopupHost host(&surface,&catalog,nullptr);
     newInstance(catalog,host,marker);
     places(catalog,host,marker);
+    activity(catalog,out);
     recents(catalog,host,out,marker);
 
     // Absent service models: no media or audio rows, nothing else changes.

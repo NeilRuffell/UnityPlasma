@@ -59,11 +59,64 @@ Separators are placed only between non-empty groups.
 - PulseAudioQt connects once when the launcher starts. Without a running sound server, PulseAudioQt's own reconnection applies.
 - The audio PID-match cache is per shell process, like Plasma's per-applet cache.
 
+## Activity-manager limbo — correction, 17 December 2026
+
+### Physical finding
+
+On the host, Recent Files was empty for Kate and Ark, although both had `ResourceScoreCache` and `ResourceEvent` records under activity `a41b6535-…`, with correct agents, both libraries linked and history enabled. `org.kde.ActivityManager.Activities.CurrentActivity` returned an empty string, so `Activity::current()` matched nothing.
+
+### Root cause (kactivitymanagerd 6.7.5, reproduced in the cloud)
+
+- `Activities::Private::loadLastActivity` restores the saved last-used activity from `~/.local/state/kactivitymanagerdstaterc` `[main] currentActivity`.
+- `setCurrentActivity` returns false for an identifier that is not in the activity list (`kactivitymanagerdrc [activities]`). The daemon then stays in its "limbo" state: `CurrentActivity` is empty, and there is no fallback.
+- In limbo, the statistics plugin also stops recording: `StatsPlugin::addEvents` returns early when `currentActivity().isEmpty()`.
+- Only a client calling `SetCurrentActivity` leaves limbo.
+- The daemon chooses an activity itself only when no saved id exists (the first of its list) or on first start (it creates and selects "Default").
+
+Reproduced with the sysroot daemon on a private bus:
+- one listed activity and no saved id: current is that activity;
+- one listed activity and a saved id that is not listed: current is `""`.
+
+A UnityQt session has no plasmashell, so nothing in it acts as the session's activity client. Stock plasmashell does not leave limbo either: it only starts the daemon. Before this correction the shell neither started nor checked the daemon.
+
+Why the saved id on this host stopped matching the activity list is not recorded. It could be an earlier deletion or a restored config file. The targeted run records the activity list, the saved id and the daemon's answers in `activity-state.json`, so the state is captured from now on.
+
+### Correction: `standalone/activity-session.{h,cpp}`
+
+The live shell now has an `ActivitySession`, built on QtDBus only:
+- At startup it calls `CurrentActivity`, which D-Bus-activates the daemon the way plasmashell's `KActivities::Controller` does.
+- If the answer is empty and the daemon has activities, it calls the public `SetCurrentActivity` with the first identifier of the daemon's own `ListActivities`. That is the name-sorted order used by Next and Previous Activity. The daemon then writes its saved state itself, so the repair persists.
+- A valid current activity is never changed.
+- With no activities it only waits, because the daemon's first start creates and selects its default activity.
+- It never creates, removes or renames activities, and never touches the statistics database.
+- It re-checks when the daemon re-registers on the bus or emits an empty `CurrentActivityChanged`. It has no timers.
+- Log markers: `UNITYQT_ACTIVITY_CURRENT`, `UNITYQT_ACTIVITY_INITIALIZED`, `UNITYQT_ACTIVITY_LIMBO` and `UNITYQT_ACTIVITY_UNAVAILABLE`.
+
+Privacy and isolation are unchanged:
+- the `Activity::current()` filter stays;
+- history recorded in another activity is shown only when that activity is current;
+- `what-to-remember` is still honoured;
+- no identifier is hard-coded.
+
+If the host's list contains several activities and `a41b…` is not the first by name, its older history stays in that activity until the user switches to it, exactly as in Plasma.
+
+### Why the first fixture missed it
+
+Each run started kactivitymanagerd with fresh XDG paths. That takes the daemon's first-start path, which creates and selects a default activity, so a current activity always existed. No test seeded an existing activity list with a non-matching saved id, and no test asserted the daemon's current activity, so the precondition was assumed rather than checked.
+
+The fixture now seeds that state per scale with generated identifiers. It requires, in order:
+1. `CurrentActivity` is empty (`activity-limbo-reproduced`).
+2. A resource accessed in limbo is neither recorded nor shown (`activity-limbo-hides-recent-files`).
+3. `ActivitySession` selects the listed activity and the daemon reports it.
+4. The saved state is repaired.
+5. A second session leaves a valid current activity alone.
+6. The recent-files checks run as before.
+
 ## Results (cloud, 17 December 2026)
 
 Evidence levels are stated per line; none of this is physical evidence.
 
-- **Offscreen fixture** `tools/cloud-verify/run-application-actions-test.sh` (`tests/application-actions-test.cpp`, generic fixtures in `tests/fixtures/application-actions/`): 66/66 at each of QT_SCALE_FACTOR 1, 1.25, 1.5, 1.75 and 2.
+- **Offscreen fixture** `tools/cloud-verify/run-application-actions-test.sh` (`tests/application-actions-test.cpp`, generic fixtures in `tests/fixtures/application-actions/`): 73/73 at each of QT_SCALE_FACTOR 1, 1.25, 1.5, 1.75 and 2, including the 7 activity checks. The first candidate had 66/66, without them.
   - Private bus, the real kactivitymanagerd, a private PulseAudio server with a pacat stream, and the real libkmpris QML module with a generic MPRIS player on the bus.
   - Every capability is tested present and absent.
   - Every row is activated and its effect observed: KIO launch marker files (new instance, place URL, recent file path), the activity database emptied by Forget, MPRIS method calls received by the player, and the sink-input Mute state read back with `pactl`.
@@ -79,6 +132,23 @@ Evidence levels are stated per line; none of this is physical evidence.
 - Cloud sysroot note: the extracted Kubuntu packages lack Qt's `mkspecs/linux-g++/qplatformdefs.h`, so it was fetched from qtbase v6.11.2 for the cloud compile only. `update-mime-database` is run on the extracted sysroot because KSycoca's MIME offers need its output.
 
 ## Physical qualification
+
+### Targeted re-run after the activity correction
+
+Already-installed packages need nothing more. From the UnityQt session (shell-only, no logout):
+
+```bash
+cd ~/Projects/UnityPlasma/source && git pull --ff-only && bash update-standalone.sh && bash qualify-standalone-application-actions.sh --recent
+```
+
+The `--recent` run:
+- records `activity-state.json`;
+- reruns the automated host fixture, which now includes the seeded limbo;
+- asks for only one live step: open a file in an application that records history, then use its Recent Files row.
+
+Steps already accepted are reported as SKIP ("not in targeted run").
+
+### Full procedure
 
 **Prerequisite (once, before updating):** the two optional development packages.
 

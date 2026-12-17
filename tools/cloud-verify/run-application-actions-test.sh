@@ -26,7 +26,7 @@ MOC="$R $S/usr/lib/qt6/libexec/moc $INC -I$S/usr/include"
 CXX="g++ -std=c++20 -fPIC -O1 -Wall -Wextra -Wno-deprecated-declarations -DQT_NO_DEBUG -DQT_GUI_LIB -DQT_WIDGETS_LIB -DQT_TESTLIB_LIB -DUNITYQT_HAVE_WINDOW_EFFECTS -DUNITYQT_HAVE_ACTIVITY_STATS -DUNITYQT_HAVE_PULSEAUDIO_QT $INC -idirafter $S/usr/include"
 $MOC -o application-actions-test.moc "$SRC/tests/application-actions-test.cpp"
 objs=()
-for f in unity-popup launcher-popups application-catalog; do
+for f in unity-popup launcher-popups application-catalog activity-session; do
   $MOC -o moc_$f.cpp "$SRC/standalone/$f.h"
   $CXX -c moc_$f.cpp -o moc_$f.o & $CXX -c "$SRC/standalone/$f.cpp" -o $f.o & wait
   objs+=(moc_$f.o $f.o)
@@ -49,13 +49,19 @@ for scale in ${SCALES:-1 1.25 1.5 1.75 2}; do
   for f in "$SRC"/tests/fixtures/application-actions/*.desktop.in; do
     n=$(basename "$f" .in); sed "s|@MARKER@|$marker|g" "$f" > "$d/data/applications/$n"
   done
+  # Activity-manager limbo: one activity, and a saved last-used id that is not
+  # one of them (both generated, never fixed UUIDs).
+  activity=$(cat /proc/sys/kernel/random/uuid); stale=$(cat /proc/sys/kernel/random/uuid)
+  mkdir -p "$d/home/.local/state"
+  printf '[activities]\n%s=Fixture Activity\n' "$activity" > "$d/home/.config/kactivitymanagerdrc"
+  printf '[main]\ncurrentActivity=%s\n' "$stale" > "$d/home/.local/state/kactivitymanagerdstaterc"
   printf '<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN" "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">\n<busconfig><type>session</type><listen>unix:path=%s</listen><auth>EXTERNAL</auth><policy context="default"><allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/></policy></busconfig>\n' "$d/rt/bus" > "$d/bus.conf"
   E=(UNITY_CLOUD_DIR=$SP HOME=$d/home XDG_CONFIG_HOME=$d/home/.config XDG_DATA_HOME=$d/data XDG_CACHE_HOME=$d/cache
      XDG_RUNTIME_DIR=$d/rt XDG_DATA_DIRS=$S/usr/share XDG_CONFIG_DIRS=$S/etc/xdg PATH=$S/usr/bin:/usr/bin:/bin
      DBUS_SESSION_BUS_ADDRESS=unix:path=$d/rt/bus LANG=C.UTF-8 FONTCONFIG_FILE=/etc/fonts/fonts.conf
      PULSE_RUNTIME_PATH=$d/rt/pulse PULSE_SERVER=unix:$d/rt/pulse/native PULSE_STATE_PATH=$d/home/pulse
      QT_QPA_PLATFORM=offscreen:configfile=$d/screens.json QT_SCALE_FACTOR=$scale QT_QUICK_BACKEND=software
-     QT_PLUGIN_PATH=$L/qt6/plugins QML_IMPORT_PATH=$L/qt6/qml "UNITYQT_PACTL=$R $S/usr/bin/pactl")
+     QT_PLUGIN_PATH=$L/qt6/plugins QML_IMPORT_PATH=$L/qt6/qml "UNITYQT_PACTL=$R $S/usr/bin/pactl" UNITYQT_FIXTURE_ACTIVITY=$activity)
   env -i "${E[@]}" $R $S/usr/bin/dbus-daemon --config-file="$d/bus.conf" --nofork > "$d/dbus.log" 2>&1 & dbus=$!
   for _ in $(seq 40); do [[ -S $d/rt/bus ]] && break; sleep .1; done
   env -i "${E[@]}" $R $L/libexec/kactivitymanagerd > "$d/kamd.log" 2>&1 & kamd=$!

@@ -14,7 +14,7 @@ These are shown in Unity rendering, with no application-specific rules. Cloud ev
 - popups, desktop-isolation and reorder regressions pass;
 - the release shell links without libPlasma or libtaskmanager.
 
-Physical qualification needs three -dev packages first. See [application-actions.md](application-actions.md).
+Physical qualification found an empty current activity, which emptied Recent Files. kactivitymanagerd stays in limbo when its saved last-used activity is not in its list, and no session client fixed that. The shell now starts the daemon and selects the first listed activity through `SetCurrentActivity`; the fixture reproduces limbo (now 73/73). Targeted re-run: `--recent`. See [application-actions.md](application-actions.md#activity-manager-limbo--correction-17-december-2026).
 
 ## Launcher icon reordering (Unity 7 animated drag) — physically accepted, not merged, 17 December 2026
 
