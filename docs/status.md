@@ -1,6 +1,10 @@
 # Remaining work and acceptance gates
 
-## Persistent global menu and application name — physically accepted, accepted for merge, 17 December 2026
+## Launcher workspace scroll navigation — physically accepted, merged into main (PR #5), 16 December 2026
+
+Branch `claude/launcher-workspace-scroll` (from main `5f4f8d5`); shell-only, no re-login. Operator-requested enhancement, not Unity 7 parity. A vertical wheel over the Workspaces icon moves to the previous or next desktop in KWin's numerical order and honours KWin's `navigationWrappingAround`. One detent moves one desktop, a touchpad gesture moves at most one, and horizontal input does nothing. It uses the existing `WorkspaceBackend` and the same native `current` switch as the workspace menu. Host offscreen fixture: PASS at 5 DPRs. Nested KWin 6.7.5: 28/28. Physically accepted by the operator at `0ebb9d0` (single monitor, 2 desktops, wrap off); journal check PASS after a checker correction. Merged into main with operator approval (PR #5). See [launcher-workspace-scroll.md](launcher-workspace-scroll.md).
+
+## Persistent global menu and application name — physically accepted, merged into main (PR #4), 17 December 2026
 
 Branch `claude/project-thread-4p3fva`; shell-only, no re-login. This is an operator-directed departure from Unity 7's hover reveal:
 - the panel shows the active application's name, not the document title;
