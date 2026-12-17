@@ -26,7 +26,7 @@ Unity 7.4.5 `launcher/Launcher.cpp`:
 | Dragged icon itself | `LauncherDragWindow`, its own window, follows the pointer; the slot is not drawn (`arg.skip`) | Wayland drag-and-drop icon surface; the tile is hidden |
 | Drop | `EndIconDrag`: order already live in the model, `Stick`/save; drag window animates into the slot (`QUICK_ANIMATION_SPEED 0.3` per 15 ms tick, at least 5 px: an ease-out) | One `pinDropRequested` write; the tile settles from the drop point with `Easing.OutQuad` over 125 ms |
 | Cancel | `drag_cancel_request` (Escape, keyboard grabbed by the drag window) reorders back to the original neighbour | Escape (compositor drag cancel) or release anywhere but the launcher restores the original order |
-| Reduced animation | `low_gfx` sets these durations to 0 | KDE animation speed through Kirigami (below) |
+| Reduced animation | `low_gfx` sets these durations to 0 | Not applied: fixed Unity durations (operator direction, 17 December) |
 | Automatic scroll | `SCROLL_AREA_HEIGHT = 24` | Unchanged existing 24 px band; timer now runs only inside the band |
 
 ## Design
@@ -37,21 +37,29 @@ Unity 7.4.5 `launcher/Launcher.cpp`:
 - **Stable logical coordinates.** The insertion slot is `round((centerY − firstSlotCenter()) / 59)`. `firstSlotCenter()` maps the Column origin, which carries the scroll position but no delegate transforms, never an animated tile. A mutation test that uses the first tile's animated position is detected.
 - **Dragged icon outside the launcher.** The tile is grabbed once with `grabToImage`, at the window's device pixel ratio; Qt sets the image's ratio. The grab starts a Qt Quick `Drag.Automatic` drag carrying only `application/x-unityqt-launcher-pin`. Qt Wayland gives it to KWin as the `wl_data_device` drag icon, so the compositor moves it with the pointer anywhere, without clipping and without a client frame per motion. A `DropArea` with that key covers the launcher. Its enter, move and leave drive the gap, and its drop commits. No other client accepts the private type: desktop and Trash drop areas require file URLs. KWin remains the compositor; there is no KWin effect.
 - **Drop.** At the drop, one `movePinTo`/`savePins` write runs. The gap stays until the new order arrives, which is one model rebuild, as before. Then the offsets are cleared without animation and the dropped tile settles from the drop point. A pin missing from the catalog keeps its persistent position: `pinIndexForTarget` maps the visible slot to the `pinIds` index. If no new order arrives within 1 s, the gap is released and the evidence records `drop-timeout`.
-- **Animation speed.** `animationDuration` binds `Kirigami.Units.longDuration`. In the KDE platform plugin (qqc2-desktop-style 6.29 `PlasmaDesktopUnits`) that is `200 × AnimationDurationFactor`, at least 1 ms. A `KConfigWatcher` updates it live. The reorder uses that duration (200 ms at normal speed, Unity's value). The gap close uses 5/8 of it (125 ms). At 1 ms (animations disabled) the Behaviors are switched off and positions change at once.
+- **Durations.** Fixed at Unity's values: 200 ms slide, 125 ms gap close and settle. The first candidate scaled them with `Kirigami.Units.longDuration`, which is KDE's animation speed; the operator directed its removal after physical acceptance. KDE's global speed therefore does not affect this feature.
 - **Performance.** During pointer movement nothing changes unless the slot changes: no model rebuild, no configuration write, no new delegates or textures. Animations are stopped Behaviors once settled. The scroll timer runs only in the edge band. The one image grab is per drag.
 
-Evidence lines (journal): `UNITYQT_LAUNCHER_DRAG` is written once per state change: start, slot change, leave or enter, drop or cancel. It is never written per motion, and carries the duration in use. `UNITYQT_LAUNCHER_DRAG_FRAMES` is written per drag: frames, longest gap between frames, and frames in the final second after the last animation could end (must be 0). The frame counter is connected only during a drag and its settle window.
+Evidence lines (journal): `UNITYQT_LAUNCHER_DRAG` is written once per state change: start, slot change, leave or enter, drop or cancel. It is never written per motion. `UNITYQT_LAUNCHER_DRAG_FRAMES` is written per drag. It records:
+- frames, and the longest gap between frames;
+- frames in the final second after the last animation could end (`settledFrames`);
+- how many of those frames had a reorder animation still running (`settledAnimatingFrames`), read directly from each tile's animations;
+- tiles still animating at the end (`animatingTiles`);
+- other launcher changes in that second (`settledOtherChanges`: windows/markers, hover, pin rows, Dash, background).
+
+A defect is a running animation, not a frame alone. The window counts every redraw of the launcher, including legitimate ones such as a running marker changing when the operator focuses the terminal. The frame counter and change watcher are connected only during a drag and its settle window.
 
 ## Deviations
 
 - No recording was available. Timing and behaviour follow source, not a matched capture; no fidelity claim.
+- KDE's animation speed setting does not apply, including Instant. Unity's `low_gfx` mode is not reproduced.
 - Unity's drag-out threshold is 24 px beyond the launcher edge. Here the gap closes when the pointer leaves the launcher surface, because the launcher only receives drag positions over its own surface.
 - Unity starts a launcher scroll (`ACTION_DRAG_LAUNCHER`) when the first movement is vertical. Here any 15 px movement starts the icon drag, as before; scrolling remains wheel and edge-scroll.
 - At the drop, Qt removes the compositor drag icon immediately. The settle is the launcher tile animating from the drop point, not a separate window flying back. After a cancel outside the launcher, the tile reappears in its slot as the gap reopens; no fly-back from the desktop.
 - During the drag, KWin shows its drag-and-drop cursor (for example "not allowed" over the desktop), not Unity's plain pointer.
 - Dropping a pin on Trash does not unpin it (Unity `remove_request`); out of scope for this change.
 
-## Results (cloud, 17 December 2026)
+## Results of the first candidate (cloud, 17 December 2026)
 
 No physical result yet.
 
@@ -93,6 +101,29 @@ No physical result yet.
 
 The nested binary (`tests/launcher-reorder-nested.cpp`) and the drag driver are built only by the cloud harness; see `tools/cloud-verify/README.md`.
 
+## Physical acceptance and corrections (17 December 2026)
+
+The operator accepted the physical drag behaviour and appearance. The operator's report had two outstanding items:
+- **Baseline CPU comparison missing.** Accepted as inconclusive and not repeated.
+- **Settled-frame check failed.** The archive was not available to this review. The first candidate's evidence counted every launcher frame in the settle window, with no attribution: a frame from a legitimate change, such as the terminal becoming active and moving a running marker, could not be told apart from a lingering animation. The tooling now measures running reorder animations on the tiles directly and records other launcher changes in that window. Its checker:
+  - fails only on a running animation;
+  - reports unattributed frames as inconclusive;
+  - treats older archives' settled frames as inconclusive.
+
+  In the cloud, every drag ended with 0 animating tiles and 0 settled frames: offscreen at five scales, and nested KWin over 4 drags, Escape and release-outside included.
+
+Corrections on the branch:
+- The durations are Unity's fixed 200/125 ms; the KDE speed integration is removed.
+- Tiles report their animation state.
+- The evidence attributes settled frames.
+- The tests, checker and qualification script are updated; the speed steps are removed.
+
+Cloud evidence after the corrections:
+- Offscreen fixture: 46/46 at each of DPR 1, 1.25, 1.5, 1.75 and 2. Mutations: 8/8 detected, including "wrong duration" and "animation never stops".
+- Nested KWin 6.7.5: 10/10.
+
+No other runtime behaviour changed. With the accepted durations, the runtime differs only in the removed speed scaling, so no repeat physical test is required.
+
 ## Physical qualification
 
 From the UnityQt session (shell-only, no logout):
@@ -104,12 +135,11 @@ cd ~/Projects/UnityPlasma/source && git fetch origin claude/project-thread-j8v93
 The script:
 1. While the installed shell is still the baseline, measures its idle CPU (20 s) and its CPU during two operator drags. Then it runs `update-standalone.sh`, which asks for sudo, and keeps that update's evidence.
 2. Builds and runs the offscreen fixture at five scales.
-3. Measures candidate idle CPU, then guides ten short steps, waiting for the shell's own journal markers:
+3. Measures candidate idle CPU, then guides seven short steps, waiting for the shell's own journal markers:
    - drags with direction changes;
    - first and last slots;
    - leave and re-enter, then release outside;
    - Escape;
-   - slow and instant animation speed, which the operator sets in System Settings and restores;
    - optional second monitor or scrolling launcher.
 4. Measures idle CPU again, asks nine questions and writes `~/unityplasma-standalone-launcher-reorder-XXXXXXXX.zip`. `tools/check-launcher-reorder.py --physical` checks it.
 

@@ -110,6 +110,8 @@ say(seg(2)[-1:]==["cancel"] and "leave" in seg(2),"drag3-release-outside-cancels
 say(seg(3)[-1:]==["drop"],"drag4-hold-drop-first"," ".join(seg(3)))
 fin=c.get("final")
 say(fin and fin[0]=="e,a,missing,c,d,b" and fin[1]=="2" and fin[2]=="","final-order-two-writes",str(fin))
+say(len(fr)==4 and all(f["animatingTiles"]==0 and f["settledAnimatingFrames"]==0 for f in fr),"no-animation-running-when-settled",
+    json.dumps([[f["animatingTiles"],f["settledAnimatingFrames"]] for f in fr]))
 say(len(fr)==4 and all(f["settledFrames"]==0 for f in fr),"animations-settle-to-zero-frames",json.dumps([f["settledFrames"] for f in fr]))
 say(c["idle-before"]["frames"]==0 and c["idle-after"]["frames"]==0,"idle-no-frames",
     f'{c["idle-before"]["frames"]}/{c["idle-after"]["frames"]}')

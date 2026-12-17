@@ -41,11 +41,12 @@ PY
   if grep -q "^RESULT FAIL" <<<"$out"; then echo "MUTATION $1 DETECTED ($(grep -c '^FAIL' <<<"$out") failing checks)"
   else echo "MUTATION $1 NOT DETECTED"; rc=1; fi
 }
-mutate no-animation 'enabled: root.reorderAnimated; NumberAnimation { duration: root.reorderDuration' 'enabled: false; NumberAnimation { duration: root.reorderDuration'
+mutate no-animation 'enabled: root.reorderAnimated; NumberAnimation { id: shiftAnimation;' 'enabled: false; NumberAnimation { id: shiftAnimation;'
 mutate animated-coordinates 'function firstSlotCenter() { return launcherColumn.mapToItem(root,0,tileSize/2).y }' 'function firstSlotCenter() { const t=customRepeater.itemAt(0); return t ? t.mapToItem(root,0,t.height/2).y : 0 }'
 mutate no-gap-close 'readonly property real liveOffset: dragSource>=0 && !dragInside ? -pitch : 0' 'readonly property real liveOffset: 0'
 mutate unity-deadzone 'readonly property int dragDeadzone: 15' 'readonly property int dragDeadzone: 3'
-mutate ignore-speed 'property int animationDuration: Kirigami.Units.longDuration' 'property int animationDuration: 200; onAnimationDurationChanged: animationDuration=200'
+mutate wrong-duration 'readonly property int reorderDuration: 200' 'readonly property int reorderDuration: 300'
+mutate animation-never-stops 'readonly property bool animating: shiftAnimation.running' 'readonly property bool animating: true || shiftAnimation.running'
 mutate drop-ignores-hidden-pins 'return target<rows.length ? ids.indexOf(rows[target].identity)' 'return target<rows.length ? target'
 mutate scroll-timer-always 'running: root.scrollEdge' 'running: root.draggedPin!==""'
 echo "OVERALL $([[ $rc == 0 ]] && echo PASS || echo FAIL)"

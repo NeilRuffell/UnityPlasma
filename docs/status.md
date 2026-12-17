@@ -1,6 +1,8 @@
 # Remaining work and acceptance gates
 
-## Launcher icon reordering (Unity 7 animated drag) — candidate, awaiting physical qualification, 17 December 2026
+## Launcher icon reordering (Unity 7 animated drag) — physically accepted, not merged, 17 December 2026
+
+Operator accepted the physical behaviour and appearance. Follow-up corrections: fixed Unity durations, with KDE speed integration removed; settled-frame evidence now attributed. The baseline CPU comparison is accepted as inconclusive. See [launcher-reorder.md](launcher-reorder.md#physical-acceptance-and-corrections-17-december-2026). Original candidate summary:
 
 Branch `claude/project-thread-j8v93b`; shell-only, no re-login. Dragging a pinned icon now behaves as follows:
 - Neighbours slide apart to show the insertion slot: 200 ms linear, Unity 7.4.5 `CENTER_SAVED`.
@@ -8,7 +10,7 @@ Branch `claude/project-thread-j8v93b`; shell-only, no re-login. Dragging a pinne
 - Leaving the launcher closes the gap and returning reopens it: 125 ms.
 - Escape or a release elsewhere restores the order. A drop persists once.
 
-The drag starts after 15 px or a 250 ms hold, as in Unity. Durations follow `Kirigami.Units.longDuration`, which scales with KDE's animation speed; Instant disables the animations. Persistent order is untouched during the drag, and slots come from logical Column coordinates.
+The drag starts after 15 px or a 250 ms hold, as in Unity. Durations were initially scaled by KDE's animation speed; that integration is now removed. Persistent order is untouched during the drag, and slots come from logical Column coordinates.
 
 No recording was received; upstream source is the reference. Cloud evidence, not physical:
 - Offscreen fixture: 49/49 at DPR 1–2, with 7/7 mutations detected.

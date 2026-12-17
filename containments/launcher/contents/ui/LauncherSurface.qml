@@ -43,13 +43,10 @@ Item {
     readonly property string pinDragMime: "application/x-unityqt-launcher-pin"
     readonly property int dragDeadzone: 15          // MOUSE_DEADZONE
     readonly property int dragHoldInterval: 250     // START_DRAGICON_DURATION
-    // Kirigami.Units follows KDE's global animation speed (qqc2-desktop-style
-    // KConfigAnimationSpeedProvider: 200 ms x AnimationDurationFactor, at
-    // least 1 ms); 1 ms means animations are disabled.
-    property int animationDuration: Kirigami.Units.longDuration
-    readonly property int reorderDuration: animationDuration                 // ANIM_DURATION 200 (CENTER_SAVED)
-    readonly property int dragOutDuration: Math.round(animationDuration*5/8) // ANIM_DURATION_SHORT 125 (drag_icon_animation_)
-    readonly property bool reorderAnimated: animationDuration>1 && !settlingDrop
+    // Unity's own fixed durations (operator direction: no KDE speed scaling).
+    readonly property int reorderDuration: 200  // ANIM_DURATION (CENTER_SAVED)
+    readonly property int dragOutDuration: 125  // ANIM_DURATION_SHORT (drag_icon_animation_)
+    readonly property bool reorderAnimated: !settlingDrop
     property bool settlingDrop: false
     // Fixtures without a platform drag set this false and deliver drag events themselves.
     property bool systemDrag: true
@@ -71,6 +68,12 @@ Item {
     // no delegate transforms.
     function firstSlotCenter() { return launcherColumn.mapToItem(root,0,tileSize/2).y }
     function slotCenter(index) { return firstSlotCenter()+index*pitch }
+    function animatingTiles() {
+        let n=0
+        for (const repeater of [customRepeater,liveRepeater])
+            for (let i=0;i<repeater.count;++i) { const t=repeater.itemAt(i); if (t && t.animating) ++n }
+        return n
+    }
     // Row offset = removal of the dragged row (closes its slot) + insertion gap
     // at dragTarget. The removal and the target gap animate as a reorder
     // (CENTER_SAVED, 200 ms); leaving or re-entering the launcher collapses or
@@ -83,7 +86,7 @@ Item {
     readonly property real liveOffset: dragSource>=0 && !dragInside ? -pitch : 0
     function dragEvidence(kind) {
         pinDragEvidence({event:kind,identity:draggedPin,source:dragSource,target:dragTarget,inside:dragInside,
-                         duration:animationDuration})
+                         duration:reorderDuration})
     }
     function setDragInside(inside) {
         if (dragInside===inside) return
@@ -462,14 +465,16 @@ Item {
         transform: [
             Translate {
                 y: tile.reorderShift
-                Behavior on y { enabled: root.reorderAnimated; NumberAnimation { duration: root.reorderDuration; easing.type: Easing.Linear } }
+                Behavior on y { enabled: root.reorderAnimated; NumberAnimation { id: shiftAnimation; duration: root.reorderDuration; easing.type: Easing.Linear } }
             },
             Translate {
                 y: tile.gapShift
-                Behavior on y { enabled: root.reorderAnimated; NumberAnimation { duration: root.dragOutDuration; easing.type: Easing.Linear } }
+                Behavior on y { enabled: root.reorderAnimated; NumberAnimation { id: gapAnimation; duration: root.dragOutDuration; easing.type: Easing.Linear } }
             },
             Translate { id: landingShift }
         ]
+        // Qualification evidence: true while any of this tile's reorder animations runs.
+        readonly property bool animating: shiftAnimation.running || gapAnimation.running || landingAnimation.running
         // Unity LauncherDragWindow returns to the icon's slot (quick ease-out).
         function land(centerY) {
             const from=centerY-root.slotCenter(index)

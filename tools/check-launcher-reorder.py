@@ -106,18 +106,26 @@ def main():
     evs = window("escape")
     check([e["event"] for e in evs if e["event"] in finals][-1:] == ["cancel"], "step-escape-cancels", summary(evs))
 
-    durations = {name: {e.get("duration") for e in window(name) if e["event"] == "start"} for name in ("drag-top", "slow", "instant")}
-    normal = min(durations["drag-top"] or {0})
-    slow = max(durations["slow"] or {0})
-    instant = min(durations["instant"] or {0})
-    check(normal > 1 and slow > normal and instant == 1, "kde-animation-speed-respected",
-          f"normal {durations['drag-top']} slow {durations['slow']} instant {durations['instant']}")
-    env = (src / "environment.txt").read_text(errors="replace")
-    factors = re.findall(r"AnimationDurationFactor(?: after)? (\S*)", env)
-    check(len(factors) == 2 and factors[0] == factors[1], "animation-speed-restored", str(factors))
-
-    check(bool(frames) and all(f["settledFrames"] == 0 for f in frames), "animations-settle-to-zero-frames",
-          f"{len(frames)} drags; settled frames {[f['settledFrames'] for f in frames]}")
+    # Fixed Unity durations (200 ms slide). Archives from the earlier candidate
+    # also ran Kirigami animation-speed steps; those are no longer checked.
+    starts = [d for d in drags if d["event"] == "start"]
+    durations = sorted({d.get("duration") for d in starts})
+    print("INFO start durations", durations)
+    # Settled-frame attribution. A frame in the final second is a defect only
+    # if a reorder animation is still running (measured on the tiles). Frames
+    # with another recorded launcher change (window markers, hover, pin rows)
+    # are legitimate redraws. Older archives carry no attribution.
+    check(bool(frames), "drag-frame-evidence-present", f"{len(frames)} drags")
+    for i, f in enumerate(frames):
+        name = f"drag-{i + 1}-settled"
+        detail = (f"settledFrames {f['settledFrames']} animating {f.get('settledAnimatingFrames')}/"
+                  f"{f.get('animatingTiles')} other {f.get('settledOtherChanges')}")
+        if "animatingTiles" in f:
+            check(f["animatingTiles"] == 0 and f["settledAnimatingFrames"] == 0, name + "-no-animation-running", detail)
+            if f["settledFrames"] and not f["settledOtherChanges"]:
+                unresolved(name + "-unattributed-frames", detail)
+        elif f["settledFrames"]:
+            unresolved(name + "-unattributed-frames", detail + " (archive predates attribution)")
     if frames:
         print("INFO frames", json.dumps([{k: f[k] for k in ("frames", "maxIntervalMs", "elapsedMs", "longDuration")} for f in frames]))
 

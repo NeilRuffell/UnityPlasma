@@ -7,9 +7,8 @@
 #      update-standalone.sh (guarded shell-only update; asks for sudo).
 #   2. Host offscreen fixture at 1, 1.25, 1.5, 1.75 and 2 scale.
 #   3. Candidate idle CPU, guided operator drags (the script waits for the
-#      shell's own journal markers), animation-speed steps, idle CPU again.
-# No input is injected and no setting is changed by the script; the operator
-# changes the animation speed in System Settings and restores it. Drags are
+#      shell's own journal markers), idle CPU again.
+# No input is injected and no setting is changed by the script. Drags are
 # arranged so the pin order ends as it started.
 # Evidence: one ZIP in $HOME, checked by tools/check-launcher-reorder.py.
 set -euo pipefail
@@ -40,7 +39,6 @@ root=/usr/local/share/unityqt-standalone
     git rev-parse HEAD; git status --porcelain --untracked-files=no
     echo "installed $(cat "$root/revision" 2>&1 || :)"
     dpkg-query -W kwin-wayland qt6-base-dev qt6-wayland libkirigami6 qml6-module-org-kde-desktop 2>&1 || :
-    echo "AnimationDurationFactor $(kreadconfig6 --group KDE --key AnimationDurationFactor 2>&1 || :)"
     kscreen-doctor -o 2>&1 | sed 's/\x1b\[[0-9;]*m//g' || :
 } > "$dir/environment.txt"
 [[ -z $(git status --porcelain --untracked-files=no) ]] || { echo "Checkout has local changes." | tee "$dir/result.txt"; exit 1; }
@@ -159,22 +157,7 @@ step outside-release; wait_marker UNITYQT_LAUNCHER_DRAG '"event":"cancel'
 echo " 6. Drag any pinned icon to another place and, still holding it, press Escape."
 step escape; wait_marker UNITYQT_LAUNCHER_DRAG '"event":"cancel'
 cat <<'EOF'
- 7. Open System Settings > General Behavior (Workspace Behavior > General
-    Behavior) and drag "Animation speed" fully to the SLOW end; Apply.
-    Then drag any pinned icon over two places and release it where it started.
-EOF
-step slow; wait_marker UNITYQT_LAUNCHER_DRAG '"event":"drop'
-cat <<'EOF'
- 8. Set "Animation speed" to INSTANT (fully to the fast end); Apply. Drag
-    an icon over two places and release it where it started (no animation).
-EOF
-step instant; wait_marker UNITYQT_LAUNCHER_DRAG '"event":"drop'
-echo " 9. Restore \"Animation speed\" to the value you had before; Apply."
-read -r -p '    Press Enter when restored: ' _
-step restored
-echo "AnimationDurationFactor after $(kreadconfig6 --group KDE --key AnimationDurationFactor 2>&1 || :)" >> "$dir/environment.txt"
-cat <<'EOF'
-10. Optional: if you have a second monitor, drag a pinned icon on that
+ 7. Optional: if you have a second monitor, drag a pinned icon on that
     monitor's launcher and release it where it started.
     If your launcher has more icons than fit (it scrolls), drag an icon to
     the launcher's bottom edge and hold: it scrolls; release where it started.
@@ -192,12 +175,11 @@ outside=$(ask 'Did the gap close outside the launcher and reopen at the right pl
 direction=$(ask 'Were quick direction changes smooth and responsive (no jumps or lag)?')
 drops=$(ask 'Did drops land where shown and keep the new order (steps 1-4)?')
 cancel=$(ask 'Did releasing on the desktop and Escape put the icon back without changing the order?')
-speed=$(ask 'Was the motion slower at slow speed and immediate at instant speed?')
 preserved=$(ask 'Do icons, running markers, quicklists, tooltips and clicks still look and work as before?')
 monitors=$(ask 'Second monitor / scrolling launcher: did it work? (yes / not applicable / describe)')
-python3 - "$dir/operator.json" "$follow" "$gap" "$outside" "$direction" "$drops" "$cancel" "$speed" "$preserved" "$monitors" <<'PY'
+python3 - "$dir/operator.json" "$follow" "$gap" "$outside" "$direction" "$drops" "$cancel" "$preserved" "$monitors" <<'PY'
 import json,sys
-keys=("follow","gap","outside","direction","drops","cancel","speed","preserved","monitors")
+keys=("follow","gap","outside","direction","drops","cancel","preserved","monitors")
 json.dump(dict(zip(keys,sys.argv[2:])),open(sys.argv[1],"w"),indent=2)
 PY
 journalctl --user --no-pager -o json "_SYSTEMD_INVOCATION_ID=$inv" | python3 -c '

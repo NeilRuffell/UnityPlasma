@@ -79,17 +79,9 @@ int main(int argc,char **argv)
     std::printf("INFO dpr %.2f\n",view.devicePixelRatio());
     const int pitch=59;
 
-    // Kirigami's duration facility drives every animation.
-    {
-        QQmlComponent units(view.engine());
-        units.setData("import QtQuick\nimport org.kde.kirigami as Kirigami\nQtObject { property int d: Kirigami.Units.longDuration }",QUrl());
-        std::unique_ptr<QObject> o(units.create());
-        const int kd=o ? o->property("d").toInt() : -1;
-        check(kd>0 && eval("animationDuration").toInt()==kd && eval("reorderDuration").toInt()==kd
-              && eval("dragOutDuration").toInt()==qRound(kd*5/8.0) && eval("reorderAnimated").toBool(),
-              "durations-from-kirigami-units",QString("longDuration %1 reorder %2 dragOut %3").arg(kd)
-              .arg(eval("reorderDuration").toInt()).arg(eval("dragOutDuration").toInt()));
-    }
+    // Unity 7.4.5 fixed durations: ANIM_DURATION 200 ms, ANIM_DURATION_SHORT 125 ms.
+    check(eval("reorderDuration").toInt()==200 && eval("dragOutDuration").toInt()==125 && eval("reorderAnimated").toBool(),
+          "unity-fixed-durations",QString("reorder %1 dragOut %2").arg(eval("reorderDuration").toInt()).arg(eval("dragOutDuration").toInt()));
     QSignalSpy rowsRebuilt(root,SIGNAL(customPinRowsChanged()));
     QSignalSpy evidence(root,SIGNAL(pinDragEvidence(QVariant)));
     auto tiles=[&]{
@@ -291,30 +283,22 @@ int main(int argc,char **argv)
         check(frames.count()==0,"idle-after-settle-no-frames",QString::number(frames.count()));
     }
 
-    // 8. Animation speed: disabled (Kirigami 1 ms) is instantaneous; 2x is slower.
-    root->setProperty("animationDuration",1);
-    check(!eval("reorderAnimated").toBool(),"animations-disabled-flag");
+    // 8. Direct animation state: tiles report running reorder animations,
+    //    and none remain once settled (independent of frame counting).
     eval(QString("beginPinDrag('c',%1)").arg(center(2)));
     root->setProperty("dragIconShown",true);
     {
         std::unique_ptr<QMimeData> m(mime("c"));
         dragEnter(m.get(),pinPoint(4));
-        check(settled({0,0,0,-pitch,-pitch},0),"disabled-gap-immediate",shifts());
-        dragLeave();
-        check(settled({0,0,0,-pitch,-pitch},-pitch),"disabled-close-immediate",shifts());
-        eval("finishPinDrag(false)");
-        check(settled({0,0,0,0,0},0),"disabled-restore-immediate",shifts());
-        root->setProperty("animationDuration",400);
-        eval(QString("beginPinDrag('c',%1)").arg(center(2)));
-        root->setProperty("dragIconShown",true);
-        dragEnter(m.get(),pinPoint(4));
-        QTest::qWait(250);
-        const double mid=shift(tiles().first[3]);
-        QTest::qWait(300);
-        check(mid<-1 && mid>-pitch+1 && settled({0,0,0,-pitch,-pitch},0),"slow-speed-400ms",QString("at 250 ms %1").arg(mid));
+        QTest::qWait(60);
+        const int during=eval("animatingTiles()").toInt();
+        QTest::qWait(dur+60);
+        const int after=eval("animatingTiles()").toInt();
+        check(during>0 && after==0 && settled({0,0,0,-pitch,-pitch},0),"animating-tiles-reported-then-zero",
+              QString("during %1 after %2").arg(during).arg(after));
         eval("finishPinDrag(false)"); dragLeave();
-        root->setProperty("animationDuration",200);
-        QTest::qWait(500);
+        QTest::qWait(dur+100);
+        check(eval("animatingTiles()").toInt()==0 && settled({0,0,0,0,0},0),"cancel-settles-no-animations");
     }
 
     // 9. Automatic scrolling with an overflowing launcher (12 pins, short view).
