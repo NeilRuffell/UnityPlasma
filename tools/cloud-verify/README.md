@@ -51,6 +51,11 @@ It writes review captures to `$UNITY_CLOUD_DIR/build-menulayout/layout-<scale>-*
 
     SCALES="1 1.25 1.5 1.75 2" tools/cloud-verify/run-menu-layout-test.sh
 
+Application name resolver (real KService on private fixture XDG directories;
+needs `libkf6service-dev` in the sysroot):
+
+    tools/cloud-verify/run-application-identity-test.sh
+
 ## Launcher virtual-desktop isolation
 
 Offscreen fixture (real launcher QML, five scales, then five mutated copies that

@@ -5,6 +5,7 @@
 // menu position, maximized controls placement, focus changes, missing menus,
 // long names and constrained widths; it does not exercise KWin or D-BusMenu.
 #include <QFile>
+#include <QHash>
 #include <QGuiApplication>
 #include <QQmlContext>
 #include <QQmlExpression>
@@ -60,14 +61,21 @@ public:
     }
 };
 
-class MockApplications : public QObject {
+// Stands in for ApplicationIdentity (tested separately in
+// application-identity-test): a fixed app_id -> desktop entry Name table, as
+// the resolver would return it, including a desktop ID that differs from the
+// app_id (resolved by sandbox scope in the real resolver).
+class MockIdentity : public QObject {
     Q_OBJECT
-    Q_PROPERTY(QVariantList catalog READ catalog CONSTANT)
 public:
-    QVariantList catalog() const {
-        return {QVariantMap{{"identity","org.example.Short"},{"name","Ed"},{"startupWMClass",""}},
-                QVariantMap{{"identity","org.example.Writer"},{"name","Example Document Writer Professional Edition"},{"startupWMClass",""}},
-                QVariantMap{{"identity","wmclass-app"},{"name","Class Matched"},{"startupWMClass","ClassApp"}}};
+    QStringList calls;
+    Q_INVOKABLE QVariantMap resolve(const QString &appId,int pid) {
+        calls.append(appId+"/"+QString::number(pid));
+        static const QHash<QString,QString> names={{"org.example.Short","Ed"},
+            {"org.example.Writer","Example Document Writer Professional Edition"},
+            {"mismatched-app-id","Class Matched"}};
+        if (!names.contains(appId)) return {};
+        return {{"desktopId",appId+".desktop"},{"name",names.value(appId)},{"method","mock"}};
     }
 };
 
@@ -100,13 +108,13 @@ int main(int argc,char **argv)
     QGuiApplication app(argc,argv);
     if (app.arguments().size()<2) { std::fprintf(stderr,"usage: panel-menu-layout-test PANEL_UI_DIR [CAPTURE_PREFIX]\n"); return 2; }
     const QString capturePrefix=app.arguments().value(2);
-    MockWindows windows; MockMenus menus; MockPopup popup; MockApplications apps;
+    MockWindows windows; MockMenus menus; MockPopup popup; MockIdentity identity;
     QQuickView view;
     auto *ctx=view.rootContext();
     ctx->setContextProperty("unityWindowBackend",&windows);
     ctx->setContextProperty("unityMenuBackend",&menus);
     ctx->setContextProperty("unityMenuPopup",&popup);
-    ctx->setContextProperty("unityApplications",&apps);
+    ctx->setContextProperty("unityApplicationIdentity",&identity);
     ctx->setContextProperty("unityIndicators",nullptr);
     ctx->setContextProperty("unityIndicatorMenu",nullptr);
     ctx->setContextProperty("unityTrayModel",nullptr);
@@ -204,8 +212,9 @@ int main(int argc,char **argv)
     check(eval("controlsVisible").toBool() && !eval("titleItem.visible").toBool() && !eval("menuVisible").toBool(),"no-menus-maximized-controls-only",state());
 
     // 6. Name resolution fallbacks.
-    windows.set({row(3,"ClassApp")}); settle();
-    check(eval("titleText").toString()=="Class Matched","startup-wm-class-match",state());
+    windows.set({row(3,"mismatched-app-id")}); settle();
+    check(eval("titleText").toString()=="Class Matched" && identity.calls.contains("mismatched-app-id/1003"),
+          "resolver-name-for-mismatched-app-id",identity.calls.join(","));
     windows.set({row(4,"org.example.unknown")}); settle();
     check(eval("titleText").toString()=="org.example.unknown","no-desktop-entry-app-id",state());
     windows.set({row(5,"")}); settle();

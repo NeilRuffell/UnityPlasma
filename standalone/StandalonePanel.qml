@@ -200,26 +200,18 @@ PanelSurface {
     }
 
     readonly property var activeRow: localWindows.find(e=>e.active && !e.minimized) || null
-    // The panel names the active application, not its document title. The
-    // name is the desktop entry's localized Name, matched to the Wayland app_id
-    // the same generic way the launcher matches exact desktop IDs (desktop ID,
-    // then a unique StartupWMClass); no per-application aliases or exceptions.
-    // Without a desktop entry the app_id is shown, and the caption only when
-    // the window publishes no app_id at all.
-    function normalizeAppId(id) {
-        return String(id || "").toLowerCase().replace(/\.desktop$/, "")
-    }
+    // The panel names the active application, not its document title: the
+    // localized Name of the window's desktop entry, from the shell's single
+    // app_id/PID resolver (standalone/application-identity.h; desktop ID, then
+    // the snap/Flatpak sandbox scope, then a unique StartupWMClass). No
+    // per-application aliases. Without a desktop entry the app_id is shown,
+    // and the caption only when the window publishes no app_id at all.
     function applicationName(row) {
         if (!row) return ""
-        const id=normalizeAppId(row.appId)
-        const catalog=typeof unityApplications !== "undefined" && unityApplications ? unityApplications.catalog : []
-        if (id) {
-            const exact=catalog.find(e=>normalizeAppId(e.identity)===id)
-            if (exact && exact.name) return exact.name
-            const matches=catalog.filter(e=>normalizeAppId(e.startupWMClass)===id)
-            if (matches.length===1 && matches[0].name) return matches[0].name
-            return String(row.appId).replace(/\.desktop$/i, "")
-        }
+        const resolver=typeof unityApplicationIdentity !== "undefined" ? unityApplicationIdentity : null
+        const entry=resolver && (row.appId || row.pid>0) ? resolver.resolve(String(row.appId || ""),row.pid || 0) : null
+        if (entry && entry.name) return entry.name
+        if (row.appId) return String(row.appId).replace(/\.desktop$/i, "")
         return row.caption || ""
     }
     titleText: activeRow ? applicationName(activeRow) : "Ubuntu Desktop"

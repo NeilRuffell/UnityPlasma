@@ -29,11 +29,18 @@ Files changed: `containments/panel/contents/ui/PanelSurface.qml` and `standalone
   - otherwise the name gets whatever the menus leave, but never less than a third of that space;
   - an elided name ends with "…" (`Text.ElideRight` on the label and its outline);
   - menus past the indicators are clipped by the existing menu host, exactly as before.
-- **Application name** (StandalonePanel `applicationName`). This is the desktop entry's localized `Name` from the existing `ApplicationCatalog`, matched to the Wayland `app_id` by exact desktop ID or by a unique `StartupWMClass`. That is the generic rule the launcher also uses, without the launcher's default-pin aliases. Fallbacks:
-  - no visible desktop entry (for example a `NoDisplay` entry): the `app_id` is shown;
-  - no `app_id` at all: the window caption is the only remaining identity, so it is shown.
+- **Application name** comes from one resolver, `ApplicationIdentity` (`standalone/application-identity.*`), exposed to the panel as `unityApplicationIdentity`. It maps a window's Wayland `app_id` and client PID to the window's desktop entry and shows that entry's localized `Name` (KService). It checks, in order:
+  1. the desktop ID equal to the `app_id`, the xdg-shell convention;
+  2. the desktop ID named by the client's own sandbox scope in `/proc/PID/cgroup`. snapd's `snap.<snap>.<app>-<uuid>.scope` maps to `<snap>_<app>.desktop`, and Flatpak's `app-flatpak-<id>-N.scope` maps to `<id>.desktop`. These scopes are created by snapd and Flatpak for the application itself. Ordinary `app-*.scope` units are deliberately ignored, because they can belong to the launcher or the terminal that started a process;
+  3. the single desktop entry whose `StartupWMClass` equals the `app_id`, ignoring case. If two entries match, it does not guess.
 
-  There are no per-application patches, exceptions or offsets.
+  `NoDisplay` entries still name their application. Without a matching entry the `app_id` is shown, and the caption only when the window publishes no `app_id` and no sandbox scope matches. Each new window identity logs one `UNITYQT_APP_IDENTITY app_id pid -> desktop-id method` journal line. There are no per-application patches, aliases, exceptions or offsets.
+
+  **Chromium root cause (17 December 2026).** The first candidate matched `app_id` only against the launcher catalog's desktop IDs and `StartupWMClass`. Ubuntu's Chromium is a snap:
+  - its desktop entry is `chromium_chromium.desktop` with `StartupWMClass=chromium` ([Launchpad bug 1750243](https://bugs.launchpad.net/ubuntu/+source/chromium-browser/+bug/1750243));
+  - its Wayland `app_id` is `chromium-browser`.
+
+  Neither rule matched, so the raw `app_id` was shown. The catalog's `NoDisplay` filter was not the cause, but the resolver no longer depends on that filtered catalog. Chromium now resolves through its snap scope. The host check records the actual entry and cgroup.
 - **Unchanged.**
   - Fonts: `nativeTitleFont`, `nativeLabelFont`, the colours, outlines and render type.
   - Menu entry padding and highlight, and the menu popup, keyboard and submenu code.
@@ -43,6 +50,18 @@ Files changed: `containments/panel/contents/ui/PanelSurface.qml` and `standalone
 
 ## Evidence
 
+Resolver fixture `tests/application-identity-test.cpp` runs on the real KService with private XDG directories that hold only fixture desktop entries. Cloud run on the extracted Kubuntu 26.10 KService (`tools/cloud-verify/run-application-identity-test.sh`): **RESULT PASS, 21/21.** It covers:
+- Chromium's snap case: `app_id` `chromium-browser` resolves to `chromium_chromium.desktop` "Chromium" through its snap scope;
+- Chromium with no scope is not guessed;
+- Chromium by desktop ID and by `StartupWMClass`;
+- an exact ID with a localized `Name[fr]`, a `.desktop` suffix, and the exact ID winning over a scope;
+- a `NoDisplay` entry;
+- a unique `StartupWMClass` with different case, and an ambiguous one that is not guessed;
+- a Flatpak scope, including an escaped dash;
+- snap names containing dashes, and a snap service unit;
+- terminal and launcher `app-*` scopes rejected;
+- an unknown snap, an empty `app_id`, no match, the live `/proc` path and the cache.
+
 Offscreen fixture `tests/panel-menu-layout-test.cpp` loads the real `StandalonePanel.qml` and `PanelSurface.qml` with mock backends and `unityNativeActions: true`, so nothing is forced for determinism. Cloud run on the extracted Kubuntu 26.10 Qt 6.11.2 runtime (`tools/cloud-verify/run-menu-layout-test.sh`): **RESULT PASS, 28/28 checks at each of DPR 1, 1.25, 1.5, 1.75 and 2.** The 28th check, that the window controls load, runs when the original artwork is staged. It covers:
 - the name rather than the caption, and menus visible with and without hover and after the pointer leaves;
 - the menu start equal to the rendered title width, and the offset between two applications equal to the difference in rendered width;
@@ -50,7 +69,7 @@ Offscreen fixture `tests/panel-menu-layout-test.cpp` loads the real `StandaloneP
 - focus changes, click dispatch to the native dropdown, and maximize and restore;
 - maximized controls at x 4 with menus at 65;
 - no exported menu in both states;
-- the desktop ID, `StartupWMClass`, `app_id` and caption fallbacks, and no active window;
+- the resolver's name for an `app_id` that differs from the desktop ID, the `app_id` and caption fallbacks, and no active window;
 - a long name at a 560 px panel (elided, keeping at least a third of the space, with menus inside the panel) and no elision when wide;
 - unchanged title and menu fonts.
 
@@ -68,6 +87,20 @@ Regressions, same runtime and scales: `panel-drag-test` PASS (all checks, includ
   The assertion now uses the title's actual position. No runtime change was made.
 - The "Cannot open generated/panel-42.png" and "assets.js unavailable" messages came from the fixture copying bare QML without the generated panel strips and window artwork; the live shell stages both. The host script and cloud runner now stage the fixture with the shell's own `stage-panel.py` and `stage-window-art.py`. Captures therefore show the real background and controls, and the fixture also checks that the controls load.
 - No operator answers or screen captures were recorded, because the script stops after a fixture failure.
+
+### Second physical round
+
+All eight operator checks passed, as did the layout, drag, live-update and login-stage gates. One defect was found: Chromium was shown as `chromium-browser`. The resolver above fixes it; this is a runtime change. Validate it with:
+
+```bash
+cd ~/Projects/UnityPlasma/source && git pull --ff-only && bash update-standalone.sh && bash qualify-standalone-app-name.sh
+```
+
+The script does the following:
+- runs the resolver fixture and the panel layout fixture at five scales;
+- takes two delayed captures, one of Chromium and one of another application;
+- records the shell's `UNITYQT_APP_IDENTITY` lines with each window process's cgroup and the matched desktop entry;
+- asks three questions.
 
 Not covered in the cloud: KWin, real D-BusMenu exporters, physical pointer and keyboard menu navigation, real application names and fonts, multi-monitor output.
 

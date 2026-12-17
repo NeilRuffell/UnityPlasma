@@ -88,6 +88,7 @@ if(UNITY_STANDALONE_TEST)
         "${fake_input_header}" "${fake_input_code}"
         standalone/window-backend.cpp standalone/window-backend.h
         standalone/application-catalog.cpp standalone/application-catalog.h
+        standalone/application-identity.cpp standalone/application-identity.h
         standalone/menu-backend.cpp standalone/menu-backend.h
         standalone/tray-backend.cpp standalone/tray-backend.h
         standalone/indicator-backend.cpp standalone/indicator-backend.h
@@ -113,6 +114,7 @@ if(UNITY_STANDALONE_TEST)
         standalone/native-menu.cpp standalone/native-menu.h
         standalone/window-backend.cpp standalone/window-backend.h
         standalone/application-catalog.cpp standalone/application-catalog.h
+        standalone/application-identity.cpp standalone/application-identity.h
         standalone/menu-backend.cpp standalone/menu-backend.h
         standalone/tray-backend.cpp standalone/tray-backend.h
         standalone/indicator-backend.cpp standalone/indicator-backend.h
@@ -157,6 +159,12 @@ if(UNITY_STANDALONE_TEST)
         add_executable(panel-menu-layout-test tests/panel-menu-layout-test.cpp)
         set_target_properties(panel-menu-layout-test PROPERTIES AUTOMOC ON)
         target_link_libraries(panel-menu-layout-test PRIVATE Qt6::Quick Qt6::Test)
+        # Window app_id/PID to desktop entry resolution (panel application name).
+        add_executable(application-identity-test tests/application-identity-test.cpp
+            standalone/application-identity.cpp standalone/application-identity.h)
+        set_target_properties(application-identity-test PROPERTIES AUTOMOC ON)
+        target_include_directories(application-identity-test PRIVATE standalone)
+        target_link_libraries(application-identity-test PRIVATE Qt6::Core KF6::Service)
         # Offscreen fixture for launcher virtual-desktop isolation (no KWin).
         add_executable(launcher-desktop-test tests/launcher-desktop-test.cpp)
         set_target_properties(launcher-desktop-test PROPERTIES AUTOMOC ON)
