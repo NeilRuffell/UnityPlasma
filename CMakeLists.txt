@@ -165,13 +165,13 @@ if(UNITY_STANDALONE_TEST)
             standalone/application-identity.cpp standalone/application-identity.h)
         set_target_properties(application-identity-test PROPERTIES AUTOMOC ON)
         target_include_directories(application-identity-test PRIVATE standalone)
-        target_link_libraries(application-identity-test PRIVATE Qt6::Gui KF6::Service KF6::CoreAddons)
+        target_link_libraries(application-identity-test PRIVATE Qt6::Gui KF6::Service KF6::CoreAddons KF6::ConfigCore)
         # Host qualification only: shell resolver vs installed libtaskmanager.
         add_executable(identity-parity-probe tests/identity-parity-probe.cpp
             standalone/application-identity.cpp standalone/application-identity.h)
         set_target_properties(identity-parity-probe PROPERTIES AUTOMOC ON)
         target_include_directories(identity-parity-probe PRIVATE standalone)
-        target_link_libraries(identity-parity-probe PRIVATE Qt6::Gui KF6::Service KF6::CoreAddons ${CMAKE_DL_LIBS})
+        target_link_libraries(identity-parity-probe PRIVATE Qt6::Gui KF6::Service KF6::CoreAddons KF6::ConfigCore ${CMAKE_DL_LIBS})
         # Offscreen fixture for launcher virtual-desktop isolation (no KWin).
         add_executable(launcher-desktop-test tests/launcher-desktop-test.cpp)
         set_target_properties(launcher-desktop-test PROPERTIES AUTOMOC ON)
