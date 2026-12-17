@@ -89,7 +89,13 @@ end)
     report "INFO next $next previous $prev boundary-none $none switch-replies $switches failures $failed"
     (( next>0 && prev>0 )) && report "PASS both directions navigated" || { report "FAIL missing a direction"; rc=1; }
     (( failed==0 )) && report "PASS no failed native switch" || { report "FAIL native switch failures"; rc=1; }
-    (( switches>0 && switches<=next+prev )) && report "PASS native switch replies observed" || { report "FAIL switch replies $switches"; rc=1; }
+    # A switch reply after a navigation marker answers it (rapid detents may
+    # coalesce into one reply); other replies are workspace-menu selections.
+    read -r navreplies menu pending < <(awk '/NAVIGATE -?1 to/ {p=1} /WORKSPACE_ACTION "switch"/ {if (p) {n++; p=0} else m++}
+        END {print n+0, m+0, p+0}' "$dir/journal.log")
+    report "INFO navigation switch replies $navreplies, menu switch replies $menu"
+    (( navreplies>0 && pending==0 )) && report "PASS every navigation answered by a native switch" || { report "FAIL unanswered navigation"; rc=1; }
+    cmp -s "$dir/before-current.txt" "$dir/after-current.txt" && report "INFO ended on the starting desktop" || report "INFO ended on a different desktop"
     if grep -q false "$dir/before-navigationWrappingAround.txt"; then
         (( none>0 )) && report "PASS boundary without wrapping observed" || report "INFO no boundary attempt observed"
     fi

@@ -41,7 +41,13 @@ Physical: `... begin` snapshots KWin's desktop configuration and the shell invoc
   - Offscreen fixture: PASS at all five scales (`evidence/standalone-workspace-scroll-auto-X54fFvsI`).
   - Nested KWin: 28/28 PASS.
 - One fixture defect was found and fixed during development: identical event timestamps made the launcher's Flickable ignore the second wheel pair. No runtime change.
-- Physical: pending.
+- Physical, 16 December 2026: runtime `0ebb9d0`, installed by the guarded shell-only update (`evidence/standalone-live-update-ui2nh5l4`, PASS: identical KWin and existing window identities).
+  - Setup: single monitor, 2 desktops, wrapping off.
+  - The operator reports all six checks good. These were wheel next/previous with the boundary, touchpad gestures, horizontal input, launcher scrolling, and the click menu, tooltip, native animation and OSD.
+  - Journal check (`evidence/standalone-workspace-scroll-physical-cYQWuy1g`): 5 navigations, every one answered by a native switch reply, with no failures. The 3 further replies were workspace-menu selections. One no-wrap boundary was logged at the first desktop. The desktops, rows and wrap setting were unchanged, the shell was not restarted, and it ended on the starting desktop.
+  - A no-wrap boundary at the last desktop was not logged during the physical window; the nested KWin test covers it.
+  - The checker first reported FAIL because it counted menu switches as wheel navigation. That checker defect is corrected, with no runtime change; the raw first verdict is retained as `~/unityplasma-standalone-workspace-scroll-physical-cYQWuy1g-checker-v1.zip`.
+  - Wrapping on was not exercised physically, to leave the operator's setting untouched; the nested KWin test covers it.
 
 ## Limitations
 
